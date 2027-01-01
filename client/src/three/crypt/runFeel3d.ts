@@ -13,6 +13,22 @@ export const HIT_STOP_S = 0.06;
 /** Visual knockback of a hit enemy: distance (world units) and length (s). */
 const KNOCK_U = 0.18;
 const KNOCK_S = 0.16;
+/** 1 JAN: how far (units) and how long (s) a body is thrown out and comes back: a plain blow, the combo's third, a blow on your own doll. */
+export interface Knock { u: number; s: number }
+export const KNOCK: Readonly<Record<'hit' | 'finisher' | 'hurt', Knock>> = {
+  hit: { u: KNOCK_U, s: KNOCK_S },
+  finisher: { u: 0.42, s: 0.28 },
+  hurt: { u: 0.3, s: 0.26 },
+};
+/** The foe jumps this far (units) at the touch of the blade and hangs there through the hit-stop. */
+export const STRUCK_U = 0.07;
+/** A killed body is thrown this far (units) in this long (s), along the blow. */
+export const FLING_U = 0.55;
+const FLING_S = 0.3;
+/** Your doll bends back this far (rad) from a blow. */
+const LEAN_RAD = 0.34;
+/** The share of a slash that is its wind-up: you already tapped, so the blade starts at the blow and lands with the number. */
+export const SLASH_LEAD = 0.13;
 
 /** Plays the swing ('swing' sword, 'chop' pickaxe) on the avatar if the pose set knows it (guarded hook). */
 export function playSwing(c: { gesture: (g: never, ms?: number) => void }, g: 'swing' | 'chop'): void {
@@ -24,9 +40,9 @@ export function playSwing(c: { gesture: (g: never, ms?: number) => void }, g: 's
 }
 
 /** C2: the slash of combo step 1..3 (people/pose3d.ts), as long as its follow-through should be seen (ms). */
-export function playSlash(c: { gesture: (g: never, ms?: number) => void }, step: number): void {
+export function playSlash(c: { gesture: (g: never, ms?: number, skipMs?: number) => void }, step: number): void {
   const g = step === 3 ? 'slash3' : step === 2 ? 'slash2' : 'slash1';
-  (c.gesture as (g: string, ms?: number) => void)(g, ACTION_MS[g]);
+  (c.gesture as (g: string, ms?: number, skipMs?: number) => void)(g, ACTION_MS[g], ACTION_MS[g] * SLASH_LEAD);
 }
 
 /** Q9: how long the roll's squash plays (s), about the rule's DODGE_ROLL_MS. */
@@ -171,10 +187,39 @@ export function createWindTell(body: THREE.Object3D, size = 1, honest?: HonestTe
 }
 
 /** The knockback offset (world units) of an enemy hit at `hitAt` from direction (dx, dz) (unit), at time t (s). */
-export function knockOffset(hitAt: number, dx: number, dz: number, t: number): { x: number; z: number } {
-  const s = t - hitAt;
-  if (s < 0 || s > KNOCK_S) return { x: 0, z: 0 };
-  // Out fast, back slower.
-  const k = s < KNOCK_S * 0.3 ? s / (KNOCK_S * 0.3) : 1 - (s - KNOCK_S * 0.3) / (KNOCK_S * 0.7);
-  return { x: dx * KNOCK_U * k, z: dz * KNOCK_U * k };
+export function knockOffset(hitAt: number, dx: number, dz: number, t: number, by: Knock = KNOCK.hit): { x: number; z: number } {
+  const k = outAndBack(t - hitAt, by.s);
+  return { x: dx * by.u * k, z: dz * by.u * k };
+}
+
+/** 0..1..0 over `len` seconds: out fast, back slower. */
+function outAndBack(s: number, len: number): number {
+  if (s < 0 || s > len) return 0;
+  return s < len * 0.3 ? s / (len * 0.3) : 1 - (s - len * 0.3) / (len * 0.7);
+}
+
+/** Pure: how far (units) a killed body has flown `age` s after it burst: fast first, then it lies still. */
+export function flungAt(age: number, reach = FLING_U): number {
+  const a = Math.min(1, Math.max(0, age / FLING_S));
+  return reach * (1 - (1 - a) ** 3);
+}
+
+/** Pure: the lean (rotation x and z, order YXZ) of a doll looking along `yaw`, hit at `hitAt` by a blow that runs along (dx, dz). */
+export function recoilLean(yaw: number, hitAt: number, dx: number, dz: number, t: number): { x: number; z: number } {
+  const a = LEAN_RAD * outAndBack(t - hitAt, KNOCK.hurt.s);
+  const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  return { x: a * ahead, z: -a * side };
+}
+
+/** Pure: how much of `want` units a body at (x, z) can be thrown along (dx, dz) before it stands in a wall or a solid thing. */
+export function roomBehind(open: (x: number, z: number) => boolean, x: number, z: number, dx: number, dz: number, want: number): number {
+  const BODY = 0.25;
+  let free = 0;
+  while (free < want) {
+    const next = Math.min(want, free + 0.1);
+    if (!open(x + dx * (next + BODY), z + dz * (next + BODY))) break;
+    free = next;
+  }
+  return free;
 }

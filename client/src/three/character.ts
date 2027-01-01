@@ -356,12 +356,12 @@ export class Character {
     this.carrying = on;
   }
 
-  /** Plays a gesture (null stops it); `ms` = how long, else until stopped. */
-  gesture(g: Gesture | null, ms?: number): void {
+  /** Plays a gesture (null stops it); `ms` = how long, else until stopped; `skipMs` = it starts this far in. */
+  gesture(g: Gesture | null, ms?: number, skipMs = 0): void {
     this.gest = g;
     this.showHeld();
-    this.gestAt = this.now;
-    this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;
+    this.gestAt = this.now - skipMs / 1000;
+    this.gestUntil = g && ms !== undefined ? this.gestAt + ms / 1000 : Infinity;
     this.gestAmp = 1;
   }
 

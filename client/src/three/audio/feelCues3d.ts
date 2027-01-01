@@ -50,7 +50,7 @@ export function rareDropCue(rank: Rank): CuePart[] {
 /** C1 FIGHT 2: the crypt's four own fight sounds (was the block 'punch' / 'break'). `step` 1..3 = the combo step: the pitch climbs.
  *  swing = the blade through the air, hit = steel on the body, finisher = a heavy blow with a low thud and a ring, kill = a crack and a falling tone. */
 /** C5 / C4: wake = a pack wakes (a low stir and a sharp tick), clear = the room is clear (three rising notes), open = a roll opened the enemy (one bright ping). */
-export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill' | 'wake' | 'clear' | 'open' | 'block' | 'bell' | 'burrow' | 'toll' | 'ring';
+export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill' | 'wake' | 'clear' | 'open' | 'block' | 'bell' | 'burrow' | 'toll' | 'ring' | 'wind';
 export function fightStepPitch(step: number): number {
   return 2 ** ((Math.max(1, Math.min(3, Math.round(step))) - 1) / 6); // two semitones a step
 }
@@ -115,6 +115,13 @@ export function fightCue(kind: FightCue, step = 1): CuePart[] {
       { t: 'hiss', s: 0.35, g: 0.09, filter: 'bandpass', freq: 520, a: 0.08 },
       { t: 'tone', wave: 'sawtooth', f0: 110, f1: 150, s: 0.3, g: 0.035, a: 0.06 },
       { t: 'tone', wave: 'sine', f0: 70, f1: 95, s: 0.3, g: 0.05 },
+    ];
+  }
+  // A foe draws back for its blow: a short creak that climbs and breaks off, so you hear it with your eyes elsewhere (step 1 = a big one, 3 = a small one).
+  if (kind === 'wind') {
+    return [
+      { t: 'tone', wave: 'triangle', f0: 250 * k, f1: 430 * k, s: 0.26, g: 0.05, a: 0.05 },
+      { t: 'hiss', s: 0.24, g: 0.05, filter: 'bandpass', freq: 800 * k, a: 0.14 },
     ];
   }
   if (kind === 'swing') return [{ t: 'hiss', s: 0.11, g: 0.085, filter: 'bandpass', freq: 1700 * k, a: 0.03 }];

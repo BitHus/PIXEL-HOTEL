@@ -13,7 +13,7 @@ import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, isRangedKind, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -57,11 +57,11 @@ import { cryptPropsIn, loadCryptProps } from './cryptProps3d.ts';
 import { cryptWallsIn, loadCryptWalls } from './cryptWalls3d.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
-import { CryptFx3d, rareHoldS } from './cryptFx3d.ts';
+import { CryptFx3d, HURT_SPARKS, rareHoldS } from './cryptFx3d.ts';
 import { GroundShade3d } from './groundShade3d.ts';
 import { bossLookOf } from './bossLook.ts';
 import { loadWatcher, WATCHER_THUD_S } from './watcherSkin.ts';
-import { bossBar } from './cryptBeats.ts';
+import { bossBar, windPitch } from './cryptBeats.ts';
 import { TIER_WORD } from '../../ui/surpriseCardText.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
@@ -78,7 +78,7 @@ import { FoeTells3d } from './foeTells3d.ts';
 import { CrackFx3d } from './crackFx3d.ts';
 import { InkBlots3d } from './inkBlot3d.ts';
 import { WardFx3d } from './wardFx3d.ts';
-import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
+import { KNOCK, knockOffset, playSlash, playSwing, recoilLean, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, type Focus, easeFocus, framePair, pairNear, stepFightCam } from './fightCam.ts';
 import { PopupGate } from './popupGate.ts';
 import { viewHalf } from '../core/riseFall.ts';
@@ -376,6 +376,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** Run time sent to dungeonAdvance and not answered yet (ms). */
   /** RUN 3D-3 #1: the enemies freeze until this clock time (s) after a hit. */
   let hitStopUntil = 0;
+  /** 1 JAN: what bursts when the hit-stop ends (a killed body, its xp). */
+  const afterStop: (() => void)[] = [];
   /** AF10: the camera nudge along the last blow (core/hitFeel.ts) and the direction of your last hit (x, z ground units). */
   let nudge: Nudge | null = null;
   let hitDir = { x: 0, z: 0 };
@@ -467,6 +469,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     woken = false;
     bossSeen = false;
     thud = null;
+    afterStop.length = 0;
     hud.boss(null);
     standAt(r);
     rig.setBounds(r.map.cols, r.map.rows);
@@ -530,6 +533,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     gap.reset();
     busy = false;
     scene.add(me.c.root);
+    me.c.root.rotation.order = 'YXZ'; // it can lean back from a blow
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
     setPeopleRim(RIM_COOL);
@@ -628,7 +632,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const f2 = r.fight2 === true;
           const fin = e.finisher === true;
           const feel = fin ? 'finisher' : 'hit';
-          mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
+          mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U }, fin);
           const struck = f2 ? mobs.where(e.enemyId) : null;
           if (e.cleave) {
             // An enemy beside the finisher's target: its own flash, number and sparks; the swing, sound and freeze came with the target.
@@ -664,6 +668,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             if (f2) {
               slash.play(e.step ?? 1, disp.x / U, disp.y / U, hitDir.x, hitDir.z, clockS, weaponKindOf(me.c.held));
               if (struck) fx.sparks(struck, hitDir.x, hitDir.z, fin ? 12 : 5, prefersReducedMotion());
+              if (struck && fin) fx.slam(struck, hitDir.x, hitDir.z, prefersReducedMotion());
             }
           }
           break;
@@ -684,6 +689,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
               hurtAt = clockS;
               hurtDir = { x: (disp.x - foe.x) / d, z: (disp.y - foe.y) / d };
             }
+            fx.sparks({ x: disp.x / U, y: 1.1, z: disp.y / U }, disp.x - foe.x, disp.y - foe.y, 7, prefersReducedMotion(), HURT_SPARKS);
           } else shake = Math.max(shake, 0.14);
           break;
         }
@@ -707,7 +713,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'windup':
-          if (!r.enemies.find((x) => x.id === e.enemyId)?.ringing) break;
+          {
+            // 1 JAN: a blow being drawn back is heard too (archers, eyes and throwers of fire have a tune of their own).
+            const foe = r.enemies.find((x) => x.id === e.enemyId);
+            if (!foe?.ringing) {
+              if (foe && mobs.shown(foe.id) && !isRangedKind(foe.kind)) audio3d.fight('wind', windPitch(foe.kind));
+              break;
+            }
+          }
           hud.float('the bell!', 'hurt', enemyPoint(e.enemyId));
           audio3d.fight('open');
           break;
@@ -826,29 +839,32 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'kill': {
           // CRYPT 10 DEC: the body bursts into shards in its own colours, flung along the blow.
           const body = mobs.where(e.enemyId);
+          // 1 JAN: the killing blow holds first, then the body bursts, flies and drops what it had.
+          const stop = hitStopS('kill', prefersReducedMotion());
+          hitStopUntil = Math.max(hitStopUntil, clockS + stop);
+          const along = { ...hitDir };
+          const then = (f: (at: THREE.Vector3) => void): void => void (body && afterStop.push(() => f(body)));
           // The Last Pour breaks into oak and brew, not into bones.
-          if (body && e.kind === 'bone_king' && bossLookOf(r).kind === 'last_pour') fx.kill(['#733e39', '#feae34'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: true, count: 18, dust: '#b86f50' });
+          if (body && e.kind === 'bone_king' && bossLookOf(r).kind === 'last_pour') then((at) => fx.kill(['#733e39', '#feae34'], at, along.x, along.z, prefersReducedMotion(), { splinters: true, count: 18, dust: '#b86f50' }));
           else if (body && e.kind === 'bone_king' && r.watcher) {
             fx.kill(['#8b9bb4', '#5a6988'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: false, count: 8, dust: '#8b9bb4' });
             thud = { at: clockS + WATCHER_THUD_S, x: body.x, z: body.z };
-          } else if (body && e.kind === 'slime') fx.kill(['#e8b796', '#8b9bb4'], body, hitDir.x, hitDir.z, prefersReducedMotion()); // clay and its blue lid
-          else if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
+          } else if (body && e.kind === 'slime') then((at) => fx.kill(['#e8b796', '#8b9bb4'], at, along.x, along.z, prefersReducedMotion())); // clay and its blue lid
+          else then((at) => fx.kill(e.kind, at, along.x, along.z, prefersReducedMotion()));
           // D2 M2: an ooze splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
           if (body && e.kind === 'slime') h.sfx?.('break'); // 28 Dec: the crypt's slime is an Urnling, it breaks like a pot
           if (body && e.kind === 'twin_ooze') {
-            life.slimeSplit(body, prefersReducedMotion());
+            then((at) => life.slimeSplit(at, prefersReducedMotion()));
             h.sfx?.('squishSplit');
           }
           life.headOn(e.enemyId);
           if (r.packs?.some((p) => p.bell === e.enemyId && !p.woke)) hud.float('they sleep on', 'clear', enemyPoint(e.enemyId)); // SET PAIRS: felled before its bell
-          mobs.kill(e.enemyId);
+          mobs.kill(e.enemyId, stop);
           hud.xp(e.xp);
-          if (body) fx.xp(body, e.xp, prefersReducedMotion());
+          then((at) => fx.xp(at, e.xp, prefersReducedMotion()));
           if (e.elder) { say(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
           if (r.fight2) audio3d.fight('kill');
           else h.sfx?.('break');
-          // AF10: the killing blow holds a little longer and pushes a little further.
-          hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
           nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
           haptic('break');
           break;
@@ -1183,7 +1199,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     blowAt = -Infinity;
     steerer.reset();
     rollAt = -1;
+    hurtAt = -9;
+    afterStop.length = 0;
     me.c.root.scale.set(1, 1, 1);
+    me.c.root.rotation.set(0, me.c.root.rotation.y, 0, 'XYZ');
     mobs.clear();
     dodgeFx.clear();
     fx.clear();
@@ -1428,15 +1447,21 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const rt = renderClock.step(waiting ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
-      const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);
+      const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t, KNOCK.hurt);
       const hl = Math.hypot(hitDir.x, hitDir.z) || 1;
       const lunge = knockOffset(lungeAt, hitDir.x / hl, hitDir.z / hl, t);
-      const drawn = { x: disp.x + (kb.x + lunge.x) * U, y: disp.y + (kb.z + lunge.z) * U };
-      if (Math.hypot(drawn.x - me.c.pos.x, drawn.y - me.c.pos.y) > 0.05) {
+      if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {
         me.c.speed = 1e6;
-        me.c.walk([me.c.pos, drawn]);
+        me.c.walk([me.c.pos, { ...disp }]);
       }
       me.update(dt, t);
+      // 1 JAN: the step into a blow and the knock back only move the picture. They went through walk(), which turns the doll the way it goes:
+      // after every blow it stood with its back to the foe.
+      me.c.root.position.x += kb.x + lunge.x;
+      me.c.root.position.z += kb.z + lunge.z;
+      const bend = recoilLean(me.c.root.rotation.y, hurtAt, hurtDir.x, hurtDir.z, t);
+      me.c.root.rotation.x = bend.x;
+      me.c.root.rotation.z = bend.z;
       // Q9: the roll reads as a quick squash-and-stretch dash (the position comes from the rule's ticks).
       if (rollAt >= 0) {
         const k = (t - rollAt) / ROLL_ANIM_S;
@@ -1485,6 +1510,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       shade.end();
       fx.fight = fighting;
+      if (t >= hitStopUntil) for (const f of afterStop.splice(0)) f();
       dodgeFx.update(t, r, fog.lit, prefersReducedMotion());
       // TWO THUMBS: the facing (stick, else the drawn movement), the ACTION word and the target ring.
       const sp = stickAim ? floorPx(stickAim) : null;

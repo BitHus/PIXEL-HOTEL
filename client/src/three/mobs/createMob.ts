@@ -93,7 +93,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder):
   const nodder = root.getObjectByName('head');
   const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
   const lit = [kit.mats.lit, kit.mats.jelly] as const;
-  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, rush: 0, reach: 0, act: 'melee', hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
+  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, rush: 0, reach: 0, act: 'melee', hurt: 0, flash: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
 
   const update = (pose: MobPose): void => {
     const death = clamp01(pose.death ?? 0);
@@ -108,6 +108,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder):
     full.reach = pose.reach ?? 0;
     full.act = pose.act ?? 'melee';
     full.hurt = clamp01(pose.hurt ?? 0);
+    full.flash = clamp01(pose.flash ?? 0);
     full.death = death;
     full.hidden = clamp01(pose.hidden ?? 0) * alive;
     full.twitch = clamp01(pose.twitch ?? 0) * alive;
@@ -161,7 +162,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}, skin?: MobBuilder):
     const blink = tell > 0.7 ? 0.5 + 0.5 * Math.sign(Math.sin(full.t * 38)) : 0;
     const wind = tell * 0.07 + blink * 0.17;
     for (const m of lit) {
-      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.26 : 0.95));
+      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.26 : 0.95) + full.flash * 0.3);
       else if (wind > 0) m.emissive.copy(tellColor).multiplyScalar(wind);
       else if (elite) m.emissive.copy(eliteColor).multiplyScalar(0.025 + 0.02 * Math.sin(full.t * 4));
       else m.emissive.setRGB(0, 0, 0);

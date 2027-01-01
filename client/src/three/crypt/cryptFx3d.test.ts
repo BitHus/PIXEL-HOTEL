@@ -68,3 +68,19 @@ describe('C7: rare hold and xp sparks', () => {
     expect(end.z).toBeCloseTo(to.z);
   });
 });
+
+it('1 JAN: the third blow throws one gold ring over the floor and dust behind the foe, and all of it goes away', () => {
+  const g = new THREE.Group();
+  const fx = new CryptFx3d(g);
+  const idle = g.children.length;
+  fx.slam({ x: 1, z: 1 }, 1, 0, false);
+  const ring = g.children[idle]!;
+  for (let i = 0; i < 12; i++) fx.update(1 / 60);
+  expect(ring.scale.x).toBeGreaterThan(2.5);
+  for (let i = 0; i < 60; i++) fx.update(1 / 60);
+  expect(g.children.length).toBe(idle);
+  fx.slam({ x: 1, z: 1 }, 1, 0, true);
+  for (let i = 0; i < 12; i++) fx.update(1 / 60);
+  expect(g.children.length).toBe(idle + 1); // reduced motion: the ring only, and small
+  expect(g.children[idle]!.scale.x).toBeLessThan(2);
+});

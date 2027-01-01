@@ -8,6 +8,9 @@ import { rarityStyle, type EnemyKind, type Rank } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
 
+/** Your own blow throws gold and white; a blow on you throws red (red = danger only). */
+export const YOUR_SPARKS: readonly [string, string] = ['#fee761', '#ffffff'];
+export const HURT_SPARKS: readonly [string, string] = ['#f6757a', '#e43b44'];
 /** The most shards alive at once (older bursts give way). */
 const SHARD_MAX = 72;
 /** Shards per burst (the Bone King gets twice). */
@@ -175,7 +178,7 @@ export class CryptFx3d {
   private readonly tint = new THREE.Color();
   private readonly motes: THREE.InstancedMesh;
   private readonly xps: { x: number; y: number; z: number; a: number; age: number }[] = [];
-  private readonly dust: { mesh: THREE.Mesh; age: number }[] = [];
+  private readonly dust: { mesh: THREE.Mesh; age: number; wide: number; glow: number }[] = [];
   private readonly pillars: Pillar[] = [];
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -183,6 +186,7 @@ export class CryptFx3d {
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
   private readonly dustGeo = new THREE.RingGeometry(0.2, 0.34, 20).rotateX(-Math.PI / 2);
+  private readonly slamGeo = new THREE.RingGeometry(0.27, 0.34, 32).rotateX(-Math.PI / 2);
   private readonly puffGeo = new THREE.SphereGeometry(0.16, 7, 5);
   private readonly puffs: { mesh: THREE.Mesh; vx: number; vz: number; age: number }[] = [];
 
@@ -248,12 +252,12 @@ export class CryptFx3d {
     const ring = new THREE.Mesh(this.dustGeo, new THREE.MeshBasicMaterial({ color: tones[0], transparent: true, opacity: 0.55, depthWrite: false }));
     ring.position.set(at.x, 0.04, at.z);
     this.parent.add(ring);
-    this.dust.push({ mesh: ring, age: 0 });
+    this.dust.push({ mesh: ring, age: 0, wide: 2.4, glow: 0.55 });
   }
 
   /** C1 FIGHT 2: hit sparks from the struck body (units): `n` small white and gold bits flung along the blow, in the shard pool
    *  (no extra draw call). Reduced motion: 2. */
-  sparks(at: { x: number; y: number; z: number }, dx: number, dz: number, n: number, reduced: boolean): void {
+  sparks(at: { x: number; y: number; z: number }, dx: number, dz: number, n: number, reduced: boolean, tones: readonly [string, string] = YOUR_SPARKS): void {
     const d = Math.hypot(dx, dz) || 1;
     const count = reduced ? Math.min(2, n) : n;
     for (let i = 0; i < count; i++) {
@@ -270,10 +274,20 @@ export class CryptFx3d {
         spin: 10 + (i % 3) * 4,
         size: 0.05 + (i % 2) * 0.02,
         age: 0,
-        color: new THREE.Color(i % 3 === 0 ? '#fee761' : '#ffffff'),
+        color: new THREE.Color(tones[i % 3 === 0 ? 0 : 1]),
         long: i % 2 === 0 ? 2.4 : 1,
       });
     }
+  }
+
+  /** 1 JAN: the combo's third blow comes down: a gold ring runs out over the floor and dust jumps up behind the foe (units). */
+  slam(at: { x: number; z: number }, dx: number, dz: number, reduced: boolean): void {
+    const ring = new THREE.Mesh(this.slamGeo, new THREE.MeshBasicMaterial({ color: YOUR_SPARKS[0], transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    ring.position.set(at.x, 0.05, at.z);
+    this.parent.add(ring);
+    this.dust.push({ mesh: ring, age: 0, wide: reduced ? 1 : 3.6, glow: 0.9 });
+    const d = Math.hypot(dx, dz) || 1;
+    if (!reduced) this.puff({ x: at.x + (dx / d) * 0.35, z: at.z + (dz / d) * 0.35 }, '#c0cbdc', reduced);
   }
 
   /** C7: a kill's xp leaves the body (units) as small sparks that fly to you. */
@@ -398,8 +412,8 @@ export class CryptFx3d {
       const d = this.dust[i]!;
       d.age += dt;
       const k = d.age / RING_S;
-      d.mesh.scale.setScalar(1 + k * 2.4);
-      (d.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.55 * (1 - k));
+      d.mesh.scale.setScalar(1 + (1 - (1 - k) ** 2) * d.wide);
+      (d.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, d.glow * (1 - k));
       if (k >= 1) {
         (d.mesh.material as THREE.Material).dispose();
         this.parent.remove(d.mesh);
