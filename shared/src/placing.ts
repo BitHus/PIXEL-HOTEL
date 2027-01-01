@@ -27,6 +27,7 @@ import {
 import { BUILD_CELL, WALL_BAND } from './config.ts';
 import { planSideWall, snapFreeCentre, snapTo, type SideWall, type SnapMode } from './freePlace.ts';
 import { nextRot, normRot } from './placeFreeRule.ts';
+import { keepsSeatAccess } from './seatAccess.ts';
 import { wallHeightOf, wallSpanOf } from './wallFaces.ts';
 import type { Room } from './room.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point } from './types.ts';
@@ -164,6 +165,8 @@ export function planGhost(room: Room, items: readonly FurnitureItem[], s: Placin
   const y = cell ? cell.y : snapTo(s.center.y + (type.wall ? Math.min(type.height, WALL_BAND) : fd) / 2, snap);
   const carrying = s.origin !== null && s.uid !== null && ridersOf(items, s.uid).length > 0;
   const plan = planPlacement(room, others, type, x, y, s.facing, carrying, types, snap !== false);
+  if (plan.ok && !old && room.kind === 'shop' && type.blocks && type.seats.some(seat => seat.pose === 'sit')
+    && !keepsSeatAccess(room, others, footprintRect(plan, type), types)) return { ...plan, ok: false };
   return type.wall ? checkWallHook(room, others, s, plan, types) : plan;
 }
 

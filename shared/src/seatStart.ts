@@ -8,7 +8,7 @@ import { guestZones, npcGrid } from './npcNav.ts';
 import { kitchenZone } from './kitchen.ts';
 import { planGhost, startNewPlacing, type PlacingSession } from './placing.ts';
 import type { Room } from './room.ts';
-import { isTable, seatKey, tavernSeats } from './tavern.ts';
+import { isTable, tavernSeats } from './tavern.ts';
 import type { FurnitureItem, Point } from './types.ts';
 
 /** How far round a table a spot for the chair is looked for (px), and the step of that search. */
@@ -32,7 +32,6 @@ export function seatStartSpot(
   const door = doorPoint(room);
   const guestGrid = (layout: readonly FurnitureItem[]) =>
     npcGrid(buildNavGrid(room, roomBlockers(room, layout, types)), guestZones(layout, room));
-  const before = reachable(guestGrid(items), door, tavernSeats(items, room.id, zone)).map(seatKey);
   const seats = (s: PlacingSession): boolean => {
     const plan = planGhost(room, items, s, true, types);
     if (!plan.ok) return false;
@@ -42,10 +41,8 @@ export function seatStartSpot(
     const candidates = tavernSeats(layout, room.id, zone);
     const matches = (t: typeof candidates[number]) => t.uid === ghost.uid && t.facing === plan.facing;
     if (!candidates.some(matches)) return false;
-    // Keep every existing route from the door, even when the new chair itself is reachable.
-    const after = reachable(guestGrid(layout), door, candidates);
-    const keys = new Set(after.map(seatKey));
-    return after.some(matches) && before.every((key) => keys.has(key));
+    // planGhost already protects existing routes, including when the player drags the chair.
+    return reachable(guestGrid(layout), door, candidates.filter(matches)).length > 0;
   };
   if (seats(startNewPlacing(typeId, near, null, types))) return null;
   // A chair belongs at a table first; a stool may as well stand at the bar.
