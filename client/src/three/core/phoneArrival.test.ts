@@ -19,7 +19,7 @@ function frame(room: Room, pos: Point, items: FurnitureItem[] = []) {
     const item = items.find((i) => i.uid === uid)!;
     return freeCentre(item, getFurnitureType(item.typeId));
   } };
-  const first = setupFirstView3d({ rig, view, stage: { onResize() {} }, me: { pos }, focus: null } as Parameters<typeof setupFirstView3d>[0]);
+  const first = setupFirstView3d({ rig, view, stage: { onResize() {} }, me: { pos }, focus: null } as unknown as Parameters<typeof setupFirstView3d>[0]);
   if (room.kind !== 'shop') first.arrived(room);
   const p = rig.toScreen(new Vector3(pos.x / U, 1, pos.y / U));
   expect(p.x).toBeGreaterThanOrEqual(119.99);
