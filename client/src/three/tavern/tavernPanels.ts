@@ -200,8 +200,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     return n && emptySlot(n);
   };
   const startCooking = (stoveUid: number, food: FoodType, qty: number, drink?: DrinkId): void => {
+    const request = stoveRequest;
     const put = (cuts?: readonly number[]): void => void (cuts?.length ? api.startCook(stoveUid, food.id, qty, cuts) : api.startCook(stoveUid, food.id, qty)).then(async (ok) => {
       if (ok) {
+        if (request === stoveRequest && panels.open === 'cooking' && cooking.stoveUid === stoveUid) panels.close();
         harvestDrink = drink;
         catchSupper.cooking(food.id, stoveUid);
       }
