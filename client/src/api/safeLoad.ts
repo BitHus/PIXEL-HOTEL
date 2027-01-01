@@ -6,7 +6,7 @@
 // - an old save written LATER than the game that opened may be another game (an old page played on): it is never opened unasked, never removed.
 // Every state of the saves on a device: saveStates.test.ts.
 
-import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, saveSummary, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, saveSummary, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type GameState, type LoadResult } from '@pixel-hotel/shared';
 import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -79,14 +79,15 @@ export function olderSaves(storage: SaveStorage): { key: string; text: string }[
 
 /**
  * Replaces the automatic backup with `text` (a save the game started from). A backup from a newer build stays. A backup this build
- * cannot read is copied away first. False = the backup was not replaced.
+ * cannot read or start from (`canStart`) is copied away first. False = the backup was not replaced.
  */
-export function writeBackup(storage: SaveStorage, text: string): boolean {
+export function writeBackup(storage: SaveStorage, text: string, canStart: (state: GameState) => boolean): boolean {
   const old = storage.get(SAVE_BACKUP_KEY);
   if (old === text) return true;
   if (old !== null) {
     if ((textVersion(old) ?? 0) > SAVE_VERSION) return false;
-    if (!readSave(old).ok && !keepCopy(storage, old, BACKUP_COPY_KEY)) return false;
+    const r = readSave(old);
+    if (!(r.ok && canStart(r.state)) && !keepCopy(storage, old, BACKUP_COPY_KEY)) return false;
   }
   return storage.set(SAVE_BACKUP_KEY, text);
 }

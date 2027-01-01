@@ -253,7 +253,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const text = this.pendingBackup;
     if (text === null || !this.save()) return;
     this.pendingBackup = null;
-    if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage, this.openedSavedAt ?? -1);
+    if (writeBackup(this.storage, text, (s) => this.canStart(s))) cleanupOldSaves(this.storage, this.openedSavedAt ?? -1);
     else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();
   }
 

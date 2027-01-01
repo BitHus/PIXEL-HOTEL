@@ -3,7 +3,8 @@
 //   primary save ok       -> it opens, whatever else lies there; it becomes the backup once the game started
 //   primary damaged       -> T is copied before the key is written; the backup opens, else the newest old save that works, else a new game
 //   primary missing       -> the newest version opens (an update of the game is this state), else the backup, else a new game
-//   backup damaged        -> T is copied before the key is written, and never in the place of the primary's copy
+//   backup damaged        -> (does not read, or reads but cannot start) T is copied before the key is written, and never in the place of
+//                            the primary's copy; when that copy fails the backup stays as it is, and playing still saves
 //   backup of a newer game-> never touched
 //   recovery slots full   -> the first two stay; only the last is used again
 //   old save, saved BEFORE the one that opened -> its progress went along: may be cleaned up, the newest one stays
@@ -89,8 +90,7 @@ describe('every state of the saves on a device', () => {
       // Nothing that could not be opened is lost.
       for (const k of [saveKey(), SAVE_BACKUP_KEY]) {
         const text = before.get(k);
-        const looked = k === saveKey() || (r.primary !== 'ok' && !(r.primary === 'missing' && want === 10));
-        if (text !== undefined && looked && (text.startsWith('{p') || text.startsWith('{b') || text.includes('"roomId":999'))) expect(held()).toContain(text);
+        if (text !== undefined && (text.startsWith('{p') || text.startsWith('{b') || text.includes('"roomId":999'))) expect(held()).toContain(text);
       }
       if (r.backup === 'newer') expect(st.get(SAVE_BACKUP_KEY)).toBe(BACKUP.newer);
       // The first two copies always stay.
@@ -122,6 +122,26 @@ describe('every state of the saves on a device', () => {
       expect(api.state.player.wallet.gems).toBe(100);
       api.confirmStarted();
       expect(st.get(saveKey(V - 3))).toBe(game(30, 2000, V - 3));
+    }
+  });
+
+  it.each([
+    ['the primary opens', { [saveKey()]: game(100, 1000) }, 100],
+    ['an old save opens', { [saveKey(V - 1)]: '{old', [saveKey(V - 2)]: game(20, 2000, V - 2) }, 20],
+  ])('no room for a copy, %s: a backup that cannot start is never written over, and the game still saves', (_, saves, gems) => {
+    for (const bad of [BACKUP.unstartable, BACKUP.damaged]) {
+      const m = memoryStorage({ ...saves, [SAVE_BACKUP_KEY]: bad });
+      const full: SaveStorage = { ...m, set: (k, v) => !k.includes('.damaged') && m.set(k, v) };
+      for (const now of [5000, 6000, 7000]) {
+        const { api } = LocalGameAPI.open(full, () => now);
+        api.confirmStarted();
+        expect(m.get(SAVE_BACKUP_KEY)).toBe(bad);
+        expect(api.save()).toBe(true);
+        expect(gemsIn(m.get(saveKey()))).toBe(gems);
+        api.newGame(); // needs a copy of the current game first: refused
+        expect(gemsIn(m.get(saveKey()))).toBe(gems);
+        api.halt();
+      }
     }
   });
 

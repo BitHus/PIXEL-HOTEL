@@ -48,7 +48,7 @@ const NOT_KEPT = 'Your current game could not be backed up (storage is full or b
  */
 function keepCurrent(h: LocalGameAPI): boolean {
   const text = toSaveText(h.state, h.stamp());
-  if (writeBackup(h.storage, text) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
+  if (writeBackup(h.storage, text, (s) => h.canStart(s)) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
     h.pendingBackup = null;
     return true;
   }
