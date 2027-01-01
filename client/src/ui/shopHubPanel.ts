@@ -28,6 +28,7 @@ import { hubCoverUrl, packCoverUrl } from './shopArt.ts';
 import { shopRoomFilter } from './shopRoomFilter.ts';
 import { fitHubColumns, hubCrumbs, hubGrid, hubInfoBar, hubTile, type HubPicture } from './tileHub.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
+import { stylePurchase } from './stylePurchase.ts';
 
 export interface ShopHubOptions extends CatalogOptions {
   /** The running season that has a stall (its tile shows first, with the accent frame); null = none. Asked at every redraw. */
@@ -125,7 +126,11 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       const where = WHERE[t.placeIn];
       return `For ${where}.${room !== null && !fitsRoomKind(t, room) ? ' Not for the room you are in.' : ' It goes into your bag.'}`;
     }
-    if (g.kind === 'style') return `${g.id.startsWith('floor') ? 'A floor' : 'A wall'}: yours forever, put on this room when bought.`;
+    if (g.kind === 'style') {
+      const kind = g.id.startsWith('floor') ? 'floor' : 'wall';
+      const where = isOwned(g) ? 'Use Remodel in your own room.' : stylePurchase(room, kind).where;
+      return `${kind === 'floor' ? 'Floor' : 'Wall'}. ${where}`;
+    }
     if (g.kind === 'block') {
       const b = getBlockType(g.id);
       return `${orchardHint(g.id) ?? 'A block to build with.'} ${b.hardness} punch${b.hardness === 1 ? '' : 'es'} to break. Buy 1 or ${BLOCK_PACK}.`;

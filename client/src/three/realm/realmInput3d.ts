@@ -926,7 +926,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
     const splice = kind === 'seed' && realm.plants[realmKey(target)] !== undefined;
-    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus()));
+    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus(), tool));
     if (kind === 'seed') {
       fx.target(problem === null || problem === 'reach' ? target : null);
       if (splice && now != null && !held && !actionHeld && !h.busy() && !isSaplingId(tool as string)) {

@@ -16,6 +16,7 @@ import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { haveText, kindLine, type BuyFacts } from '../../ui/buyFacts.ts';
 import { itemFacts } from '../../ui/itemLinks.ts';
 import { createShopHubPanel } from '../../ui/shopHubPanel.ts';
+import { stylePurchase } from '../../ui/stylePurchase.ts';
 import { createGainPopups } from '../../ui/gainPopups.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { createPackFlow } from '../../ui/packOpening.ts';
@@ -323,22 +324,26 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     },
     buyStyle: async (kind: StyleKind, id: string): Promise<void> => {
       const s = getStyle(kind, id);
+      const { where, roomId, risky } = stylePurchase(h.room(), kind);
       const facts: BuyFacts = {
         kind: `${kind === 'floor' ? 'Floor' : 'Wall'} · Stays with you`,
-        where: isPublicRoomId(h.room().id) ? 'Put it on a room of yours: Menu, Remodel.' : 'Goes on this room now.',
+        where,
         have: 'Not yours yet',
       };
-      const sure = await confirmBuy(ui, { name: s.name, detail: `Buy it once: this ${kind} is yours forever.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet', facts });
+      const sure = await confirmBuy(ui, {
+        name: s.name, detail: `Buy it once: this ${kind} is yours forever.`, price: stylePrice(s),
+        image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet', facts, risky,
+        title: risky ? 'Replace painted floor?' : undefined,
+      });
       if (!sure) return;
       if (!(await call.style(kind, id))) return toast(refusedBuyText(h.gold(), stylePrice(s)));
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
-      if (isPublicRoomId(h.room().id)) {
-        toast(`${s.name} is yours (Menu, Remodel).`);
-        return void (await h.refresh());
-      }
-      const next = await api.applyStyle(h.room().id, kind, id);
+      const current = h.room();
+      const next = roomId !== null && current.id === roomId && (risky || !stylePurchase(current, kind).risky)
+        ? await api.applyStyle(roomId, kind, id)
+        : null;
       if (next && next.id === h.room().id) h.roomChanged(next);
-      toast(`Your new ${kind} is on!`);
+      toast(next ? `Your new ${kind} is on!` : `${s.name} is yours (Menu, Remodel).`);
       await h.refresh();
     },
     /** CS3 The Square Anvil's shelf: a health potion (the Blacksmith's own buy: confirm, then buyGear). */

@@ -42,7 +42,7 @@ export type RealmChunkList = { cx: number; cz: number }[];
  * cell in reach (the API's body is already at its end); the client asks again on arrival. 'refused' says why ('cooldown' is no error).
  */
 export type RealmResult =
-  | { kind: 'placed'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
+  | { kind: 'placed'; cell: UndoCell; changed: RealmChunkList; gains: GainList }
   /** `swept` (GP3-5 TOOL SWEEPS): the extra cells behind `cell` the same swing hit (iron / steel pickaxe). */
   | { kind: 'cracked'; cell: RealmCell; hits: number; hardness: number; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
   | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }

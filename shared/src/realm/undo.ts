@@ -30,7 +30,7 @@ export function undoRealmLine(state: GameState, g: RealmGrid, cells: readonly Un
       skipped++;
       continue;
     }
-    realm = writeRealmCell(realm, g, cell, 'air');
+    realm = writeRealmCell(realm, g, cell, cell.filledLava ? 'lava' : 'air');
     returned++;
     for (const c of changedChunks(cell)) changed.set(`${c.cx},${c.cz}`, c);
   }
