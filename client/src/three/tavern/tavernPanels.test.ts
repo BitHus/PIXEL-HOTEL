@@ -219,23 +219,26 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
   await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Cooking 2 \u00d7 Roasted turnip: ready in 12000 ms')));
 });
 
-it('a dish that goes on says its time once: in the open stove panel, or in a message when that is not there', async () => {
+it.each([
+  { accepted: true, openStove: 2, closes: true },
+  { accepted: false, openStove: 2, closes: false },
+  { accepted: true, openStove: 3, closes: false },
+  { accepted: true, openStove: null, closes: false },
+])('Cook accepted=$accepted with stove $openStove open closes the panel=$closes and reports once', async ({ accepted, openStove, closes }) => {
   const toast = vi.fn();
-  const panels = { open: 'cooking' as string | null, add: vi.fn() };
+  const panels = { open: openStove ? 'cooking' : null, add: vi.fn(), close: vi.fn(() => { panels.open = null; }) };
   const refresh = vi.fn();
   createTavernPanels({} as HTMLElement, {
-    api: { startCook: async () => true }, panels, toast,
+    api: { startCook: async () => accepted }, panels, toast,
     store: { refresh, skills: {}, player: { seen: {} }, view: { renown: { renown: 0 }, cooks: [{ stoveUid: 2, food: 'roasted_turnip', qty: 1, readyAt: 12000 }] } },
   } as unknown as TavernPanelHooks);
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
-  Object.assign(vi.mocked(createCookingPanel).mock.results.at(-1)!.value, { stoveUid: 2 });
+  Object.assign(vi.mocked(createCookingPanel).mock.results.at(-1)!.value, { stoveUid: openStove });
   stove.start(2, getFoodType('roasted_turnip'), 1);
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-  await Promise.resolve();
-  expect(toast).not.toHaveBeenCalled();
-  panels.open = null;
-  stove.start(2, getFoodType('roasted_turnip'), 1);
-  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Roasted turnip: ready in')));
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(panels.close).toHaveBeenCalledTimes(closes ? 1 : 0);
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(accepted ? expect.stringContaining('Roasted turnip: ready in') : 'The stove is busy.');
 });
 
 it('shows seeds in hand at the stove and barrel, then falls back when the last seed is planted', () => {
