@@ -349,7 +349,7 @@ export function setupSquare3d(h: Square3dHooks) {
   const chest = createEventChest3d({ api, me, walkThen, open: h.surprise, bagChanged: h.bagChanged });
 
   const place: Place3d = {
-    claims: (ray) => !!scene && (chest.pick(ray) || (dogCorner?.pick(ray) ?? false) || (stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
+    claims: (ray) => !!scene && (chest.pick(ray) || (dogCorner?.pick(ray) ?? false) || (stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
     cues() {
       if (!scene) return [];
       const out: Cue[] = [];
@@ -378,15 +378,13 @@ export function setupSquare3d(h: Square3dHooks) {
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       if (chest.tap(ray)) return true;
-      const hit = stalls?.pick(ray) ?? null;
-      if (hit) {
-        void (hit === 'square_anvil' && stalls?.pickForge(ray) ? toForge() : talk(hit));
-        return true;
-      }
+      const hit = stalls?.pick(ray);
       // GUIDE AUDIT 19 DEC: the booth's tap box reaches over the tavern's doorstep (the guide's lit door mark): a doorstep tap is the door's.
-      const evHit = doorstepTapWins(ground) ? null : (stalls?.pickEvent(ray) ?? null);
-      if (evHit) {
-        talkEvent(evHit);
+      if (hit && (hit.stall || !doorstepTapWins(ground))) {
+        const passer = life?.pickFolk(ray, hit.distance);
+        if (passer) void townTalk(passer);
+        else if (hit.stall) void (hit.stall === 'square_anvil' && stalls?.pickForge(ray) ? toForge() : talk(hit.stall));
+        else if (hit.event) talkEvent(hit.event);
         return true;
       }
       if (dogCorner?.pick(ray)) {

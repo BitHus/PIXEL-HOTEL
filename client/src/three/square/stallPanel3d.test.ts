@@ -3,7 +3,7 @@ import { allOpen, createNewPlayer, squareView, type StallView } from '@pixel-hot
 import { asEl, Part } from '../../ui/testDom.ts';
 import { createStallPanel, type StallPanelHooks } from './stallPanel3d.ts';
 
-vi.mock('../../ui/itemIcon.ts', () => ({ furnitureIconUrl: () => '', materialIconUrl: () => '', clothingIconUrl: () => '' }));
+vi.mock('../../ui/itemIcon.ts', () => ({ furnitureIconUrl: () => '', materialIconUrl: () => '', clothingIconUrl: () => '', potionIconUrl: () => '' }));
 vi.mock('../../ui/shopArt.ts', () => ({ packCoverUrl: () => '' }));
 vi.mock('../../render/stylePaint.ts', () => ({ stylePreviewUrl: () => '' }));
 vi.mock('../charMaker/thumbs3d.ts', () => ({ thumbOfLook: () => '' }));
@@ -28,6 +28,33 @@ async function open(v: StallView, gems = 0) {
   };
   return { body, input, search };
 }
+
+it('scrolls to the newly opened pack card only on opening', async () => {
+  const { body } = await open(mason);
+  const box = body.all().find(n => n.className === 'stall-packs')!;
+  const scrollIntoView = vi.fn();
+  Object.assign(box, { querySelectorAll: () => [], scrollIntoView });
+  const toggle = () => body.all().find(n => n.dataset.pack)!.click();
+  toggle();
+  expect(box.hidden).toBe(false);
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+  toggle();
+  expect(box.hidden).toBe(true);
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the forge above results even when nothing matches', async () => {
+  const smith = stalls.find(s => s.opens === 'forge')!;
+  const { body, search } = await open(smith);
+  const forge = body.button('Open the forge')!;
+  expect(forge).toBeDefined();
+  for (const q of [smith.rows[0]!.name, 'zzzzzzz']) {
+    search(q);
+    expect(body.children[1]!.children[0]).toBe(forge);
+  }
+  search('');
+  expect(body.button('Open the forge')).toBe(forge);
+});
 
 it('shows the exact shortage directly below prices, including packs, only for available goods', async () => {
   const row = { ...mason.fixed[0]!, price: 13, have: false, dayLeft: null };

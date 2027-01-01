@@ -14,7 +14,6 @@
 #ui .hotel-badge { position:absolute; top:4px; right:4px; border-radius:5px; background:#ead4aa; color:#301c19; padding:2px 5px; font-size:12px; }
 #ui [data-room=player] .hotel-badge { background:#151327ef; color:white; font-size:15px; }
 #ui .hotel-grid:first-child button { padding:0; border-width:2px; overflow:hidden; }
-#ui .hotel-grid:first-child .hotel-photo { aspect-ratio: 1.28; }
 #ui .hotel-grid:first-child strong { position:absolute; bottom:0; left:0; right:0; margin:0; padding:22px 9px 9px; font-size:18px; background:linear-gradient(transparent,#140e17ee); color:#ffe6b7; }
 #ui .hotel-card[data-room=mine], #ui .hotel-card:enabled:is(:hover,:focus-visible) { border-color:#feae34; }
 #ui .hotel-card:disabled { opacity:.72; cursor:default; }

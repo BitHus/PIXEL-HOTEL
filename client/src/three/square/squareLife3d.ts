@@ -27,6 +27,7 @@ import { pageSearch } from '../../api/pageQuery.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { createTavernWalk } from './tavernWalk3d.ts';
 import { tapRoutes } from './tavernWalk.ts';
+import { folkAtStall } from './folkAtStall.ts';
 
 /** A seller waves again to the same player after this long. */
 const SELLER_WAVE_MS = 20_000;
@@ -66,7 +67,7 @@ export interface SquareLife3d {
   pick(ray: THREE.Raycaster): SquareSpot | null;
   /** TK1 THE TOWN KNOWS YOU: the townsperson under a ray (a browsing walker, a stander, an hour role; never the errand asker, a seller or
    *  a hidden one), with tap forgiveness (FOLK_TAP_RADIUS around the body), or null. say() turns it to you and shows a bubble. */
-  pickFolk(ray: THREE.Raycaster): { say(text: string): void } | null;
+  pickFolk(ray: THREE.Raycaster, stallDistance?: number): { say(text: string): void } | null;
   /** TK1 (e2e): the feet of the townsfolk that can be tapped now (px). */
   folkAt(): Point[];
   /** Where the errand asker stands, while an errand is on offer. */
@@ -553,11 +554,12 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     folkAt() {
       return talkers.filter((t) => !t.f?.gone && shown(t.c.root)).map((t) => ({ ...t.c.pos }));
     },
-    pickFolk(ray) {
+    pickFolk(ray, stallDistance) {
       let best: (typeof talkers)[number] | null = null;
       let bestD = Infinity;
-      for (const t of talkers) {
-        if (t.f?.gone || !shown(t.c.root)) continue;
+      const visible = talkers.filter((t) => !t.f?.gone && shown(t.c.root));
+      if (stallDistance !== undefined) best = folkAtStall(ray, stallDistance, visible);
+      else for (const t of visible) {
         t.c.root.getWorldPosition(wp);
         const baseY = wp.y;
         for (const y of FOLK_TAP_Y) {

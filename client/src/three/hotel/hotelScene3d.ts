@@ -98,7 +98,8 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
     (type.wall ? wall : floor).add(model);
     model.updateMatrixWorld(true);
     if (item.typeId === 'fire_bowl') fire = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()).setY(p.y + 0.5);
-    if (item.typeId !== 'fiddle_rug') addHit({ kind: 'piece', typeId: item.typeId, uid: item.uid }, new THREE.Box3().setFromObject(model), !!type.wall);
+    if (item.typeId === 'fiddle_rug' || item.typeId === 'welcome_chest') continue; // scenery only
+    addHit({ kind: 'piece', typeId: item.typeId, uid: item.uid }, new THREE.Box3().setFromObject(model), !!type.wall);
   }
 
   // Landing doors: a doorway on the back wall over each door's two cells, the plate over it (one atlas for the landing).
