@@ -14,6 +14,7 @@ import { cropWarning } from '../../ui/showFirst.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { classifyPress, pressMs, TAP_MOVE_PX, TAP_MS } from '../core/mouseFeel.ts';
 import { brewOrder, brewPurpose, missingLine } from './brewRowModel.ts';
 import { flyPicture } from './stationBag3d.ts';
 import './brewRow3d.css';
@@ -47,9 +48,6 @@ export interface BrewRow {
   /** What the player owns. */
   refresh(materials: Partial<Record<MaterialId, number>>): void;
 }
-
-const HOLD_MS = 380;
-const SLOP = 8;
 
 export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   const root = el('div', 'station-bag brew-row');
@@ -169,9 +167,10 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     card.hidden = false;
     haptic('tap');
   };
-  let press: { x: number; y: number; timer: number } | null = null;
+  let press: { x: number; y: number; stamp: number; now: number; timer: number } | null = null;
   /** The click that ends a hold or a drag brews nothing. */
   let held = false;
+  let tapped = false;
   const letGo = (): void => {
     window.clearTimeout(press?.timer);
     press = null;
@@ -181,21 +180,28 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   row.addEventListener('pointerdown', (e) => {
     letGo();
     held = false;
+    tapped = false;
     const id = itemAt(e);
     if (!id || e.button !== 0) return;
-    press = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => {
+    press = { x: e.clientX, y: e.clientY, stamp: e.timeStamp, now: performance.now(), timer: window.setTimeout(() => {
       letGo();
       held = true;
       showCard(id);
-    }, HOLD_MS) };
+    }, TAP_MS) };
   });
   row.addEventListener('pointermove', (e) => {
-    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= TAP_MOVE_PX) {
       letGo();
       held = true;
     }
   });
-  for (const t of ['pointerup', 'pointercancel', 'pointerleave'] as const) row.addEventListener(t, letGo);
+  row.addEventListener('pointerup', (e) => {
+    // A busy frame can delay the hold timer until after the release.
+    tapped = !!press && classifyPress(Math.hypot(e.clientX - press.x, e.clientY - press.y),
+      pressMs(press.stamp, e.timeStamp, press.now, performance.now()), true) === 'tap';
+    letGo();
+  });
+  for (const t of ['pointercancel', 'pointerleave'] as const) row.addEventListener(t, letGo);
   row.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const id = itemAt(e);
@@ -207,7 +213,8 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   }, { passive: true });
   row.addEventListener('click', (e) => {
     const id = itemAt(e);
-    if (id && !held) void brew(id);
+    if (id && (e.detail === 0 || tapped)) void brew(id);
+    tapped = false;
     held = false;
   });
   // A mouse wheel turns the row.

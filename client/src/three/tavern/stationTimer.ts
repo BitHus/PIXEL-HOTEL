@@ -34,7 +34,7 @@ export function stationRing(uid: number, batch: { readyAt: number; totalMs: numb
   return { uid, state: 'ready', fill, vessel };
 }
 
-/** The full length of a brew or a stove batch with the player's skills now (the save keeps only readyAt; a skill change mid-batch only shifts the ring a little). */
+/** The tavern view supplies the duration from the start of this batch when available. */
 export function brewTotalMs(brew: Brew, skills?: Bonuses): number {
   return brewLengthMs(brew, skills);
 }

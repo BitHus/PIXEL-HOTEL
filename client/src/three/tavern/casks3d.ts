@@ -238,7 +238,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   // R22-KITCHEN-2 THE LEDGER: the slate over the keg rack shows every cask at a glance; a tap opens it up close.
   const ledger = createLedgerPanel(h.ui, {
     openRack: (uid, slot) => {
-      if (h.room.items.some((i) => i.uid === uid)) void arrived(uid, slot);
+      if (h.room.items.some((i) => i.uid === uid)) void arrived(uid, slot, true);
     },
     upstairs: () => {
       panels.close();
