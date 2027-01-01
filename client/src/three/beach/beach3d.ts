@@ -4,12 +4,13 @@
 // its lamp; then the sea cave opens at low water. Tap the sea to fish. Rules: shared southBeach.ts and beach.ts, all through the GameAPI
 // (craft 'beach:...' behind this scene's gate, beachFish). No rules here.
 import { BEACH_LOOK_AHEAD } from '../outdoors/arrivalView.ts';
+import { beachRefusal } from './beachFeedback.ts';
 import type * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, BEACH_TIDE_MS, bodyFits, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
   beachTide, beachTideSpots, beachWaterAt, beyondTide, castToward, getFurnitureType, inBeachCave, onSouthBeachExit, SOUTH_BEACH, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_HITS, SOUTH_BEACH_REACH, SOUTH_BEACH_STRONGBOX_HITS,
   SOUTH_BEACH_TOWER_H, beachCell, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
-  type BeachSecretId, type FurnitureItem, type GameAPI, type NavGrid, type Point, type Room, type SeenMap,
+  type BeachSecretId, type FurnitureItem, type GameAPI, type NavGrid, type Player, type Point, type Room, type SeenMap,
 } from '@pixel-hotel/shared';
 import { registerBeachGate } from '../../api/beachGate.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
@@ -198,9 +199,9 @@ export function setupBeach3d(h: Beach3dHooks) {
     if (!(await walkBeside(p, () => my === visit && run()))) toast('There is no way there now.');
   };
 
-  async function refresh(): Promise<void> {
+  async function refresh(player?: Player): Promise<void> {
     const my = visit;
-    const p = await api.getPlayer().catch(() => null);
+    const p = player ?? await api.getPlayer().catch(() => null);
     if (!p || my !== visit || !things) return;
     seen = p.seen;
     lookout?.wardrobe(p, me.c.look.hat);
@@ -219,13 +220,24 @@ export function setupBeach3d(h: Beach3dHooks) {
     world?.setLamp(beachLampLit(seen));
   }
 
+  async function explainRefusal(action: string): Promise<void> {
+    const my = visit;
+    const near = allowed(action);
+    const player = await api.getPlayer().catch(() => null);
+    if (my !== visit) return;
+    if (!player) return toast('Could not check this find. Try again.');
+    void refresh(player);
+    if (action === 'beach:cave' && !caveOpen) return caveHint();
+    toast(beachRefusal(action, player, Date.now(), near, toolOf(action.slice('beach:'.length))));
+  }
+
   /** Asks the rules; on a yes the find goes into the bag and the shore shows it. */
   async function claim(action: string, line?: string): Promise<boolean> {
     const my = visit;
     const gains = await api.craft(action).catch(() => null);
     if (my !== visit) return false;
     if (!gains) {
-      toast('Your bag cannot take that now.');
+      await explainRefusal(action);
       return false;
     }
     if (gains.length > 0) h.popups?.show(gains);
@@ -337,12 +349,9 @@ export function setupBeach3d(h: Beach3dHooks) {
     }
   }
   async function lightLamp(): Promise<void> {
-    const my = visit;
-    if (!(await api.craft('beach:storm:lighthouse').catch(() => null)) || my !== visit) return;
+    if (!(await claim('beach:storm:lighthouse'))) return;
     me.c.gesture('cheer', 700);
     audio3d.sfx('findUltra');
-    h.bagChanged();
-    await refresh();
     toast('The lamp burns again! Its light falls right on the rocks behind the wreck.');
   }
   async function approachNella(): Promise<void> {
@@ -400,7 +409,8 @@ export function setupBeach3d(h: Beach3dHooks) {
       const world = beachView3d();
       if (my !== castGen || !things || !world || !s) return;
       if (bait) h.bagChanged();
-      pond.castAt({ scene: world.group.parent ?? world.group, at: { x: target.x / U, y: seaY(level), z: target.y / U }, surfaceY: () => seaY(level), baited: s.bait !== undefined, again: () => void fish(target) });
+      pond.castAt({ beach: true, scene: world.group.parent ?? world.group, at: { x: target.x / U, y: seaY(level), z: target.y / U }, surfaceY: () => seaY(level), baited: s.bait !== undefined, again: () => void fish(target) });
+      if (bait && s.bait === undefined) toast('Selected bait unavailable. Fishing without bait.');
     };
     if (Math.hypot(me.pos.x - target.x, me.pos.y - target.y) <= SOUTH_BEACH_CAST_PX && beachCast(me.pos, target, caveOpen, SOUTH_BEACH_CAST_PX) && Math.hypot(me.pos.x - spot.x, me.pos.y - spot.y) < 20 && !me.c.walking) return go();
     const path = await api.walk(spot);
@@ -577,10 +587,9 @@ export function setupBeach3d(h: Beach3dHooks) {
       world?.setInCave(inBeachCave(p.x, p.z) || (beyond && Math.hypot(p.x - B.cave.x, p.z - B.cave.y) < 3.6));
 
       if (nella && hobb) {
-        nella.root.visible = Math.abs(p.x - B.nella.x) < 17;
-        if (nella.root.visible) nella.update(dt, t);
-        hobb.root.visible = Math.abs(p.x - B.keeper.x) < 17;
-        if (hobb.root.visible) hobb.update(dt, t);
+        // Let the camera frustum clip both residents naturally, even when zoomed out or panning.
+        nella.update(dt, t);
+        hobb.update(dt, t);
         if (!hobbWaved && far(B.keeper) < 3.4) {
           hobbWaved = true;
           hobb.face(Math.atan2(at().x - B.keeper.x, at().y - B.keeper.y));
@@ -594,11 +603,14 @@ export function setupBeach3d(h: Beach3dHooks) {
         else if (!tried.has(f.slot)) {
           tried.add(f.slot);
           grabbing = f.slot;
-          const wave0 = tide.id;
-          void api.craft(`beach:take:${wave0}:${f.slot}`).catch(() => null).then((gains) => {
+          const action = `beach:take:${tide.id}:${f.slot}`;
+          const my = visit;
+          void api.craft(action).catch(() => null).then((gains) => {
+            if (my !== visit) return;
+            if (!gains) void explainRefusal(action);
             grabbing = null;
             if (!things) return;
-            if (!gains) return void (Date.now() < (tide?.nextAt ?? 0) && toast('That did not work. Walk over it again.'));
+            if (!gains) return;
             things.dropFind(f.slot);
             audio3d.sfx('collect');
             h.popups?.show(gains);
@@ -630,6 +642,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     },
     leave() {
       visit++;
+      grabbing = null;
       castGen++;
       endGlance();
       h.pond()?.stop();

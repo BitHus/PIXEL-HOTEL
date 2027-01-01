@@ -1,5 +1,6 @@
 import { BEACH_OFFERS, BEACH_PIER_KIT, getClothing, getFurnitureType, getMaterialType, stormBottleProgress, weeklyBeachOffer, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import './beachTrade.css';
 
@@ -38,6 +39,7 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     if (closed) return;
     closed = true;
     clearTimeout(unlock);
+    dialog.querySelector<HTMLButtonElement>('.confirm-panel .panel-close')?.click();
     dialog.close();
     dialog.remove();
   }
@@ -58,7 +60,7 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     if (kit) prize.append(icon(materialIconUrl('dock_planks')));
     else prize.append(icon(clothing ? clothingIconUrl(result) : furnitureIconUrl(result)));
     const action = weekly?.action ?? 'beach:swap:' + result;
-    const swap = textButton('Swap', () => void trade(action, name, weekly?.resetAt), 'beach-swap');
+    const swap = textButton('Swap', () => void trade(action, name, prices, weekly?.resetAt), 'beach-swap');
     swap.dataset.result = result;
     swap.setAttribute('aria-label', 'Swap for ' + name);
     swap.disabled = true;
@@ -137,10 +139,20 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     updateButtons();
   }
 
-  async function trade(action: string, name: string, resetAt?: number): Promise<void> {
+  async function trade(action: string, name: string, prices: { id: MaterialId; need: number }[], resetAt?: number): Promise<void> {
     if (closed || busy) return;
     busy = true;
     updateButtons();
+    const yes = await confirmBuy(dialog, {
+      title: 'Confirm swap', name, yes: 'Swap', price: null, noPrice: true,
+      detail: 'You give ' + prices.map(({ id, need }) => need + ' × ' + getMaterialType(id).name).join(', '),
+    });
+    if (closed) return;
+    if (!yes) {
+      busy = false;
+      updateButtons();
+      return;
+    }
     status.textContent = 'Swapping…';
     const gains = await api.craft(action).catch(() => null);
     if (gains?.length) changed();

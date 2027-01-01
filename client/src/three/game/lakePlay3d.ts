@@ -147,6 +147,7 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 const NO_SEATS: ReadonlySet<number> = new Set();
 
 interface WaterCast {
+  beach?: boolean;
   surfaceY?: () => number;
   scene?: THREE.Object3D;
   at: { x: number; y: number; z: number };
@@ -462,6 +463,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let pondShow: ReturnType<typeof setupCatchShow3d> | null = null;
   let pondScene: THREE.Object3D | null = null;
   let inPond = false;
+  let beachCast = false;
   /** This line is in the park's river, not in the pond (its shore and depth rules do not count). */
   let river = false;
   let casting = false;
@@ -695,6 +697,7 @@ export function setupLake3d(h: Lake3dHooks) {
   function beginCast(spot: THREE.Vector3, stocked: readonly string[] = []): number {
     const my = ++gen;
     castStocked = stocked;
+    beachCast = false;
     river = false;
     target = spot;
     surfaceY = undefined;
@@ -856,6 +859,7 @@ export function setupLake3d(h: Lake3dHooks) {
    * `at` (world, on the water surface) and the session runs with the lake rules (api.fishStart returns the running session). */
   const castAtWater = (o: WaterCast): void => {
     const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z), o.stocked);
+    beachCast = !!o.beach;
     surfaceY = o.surfaceY;
     again = o.again ?? null;
     castBaited = o.baited ?? null;
@@ -1446,6 +1450,7 @@ export function setupLake3d(h: Lake3dHooks) {
       },
       stop() {
         if (inPond) stopFishing();
+        beachCast = false;
         // Pond frames stop outside the island. Remove the card and its pointer listener now.
         pondShow?.dispose();
         pondShow = null;
@@ -1464,10 +1469,11 @@ export function setupLake3d(h: Lake3dHooks) {
     parkSeatOwners: () => life?.owners() ?? null,
     fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs, fight: session.fight, tension: session.tension, mood: session.fishMood, catchId: session.catchId, chest: session.chest ?? null, biteMs: session.biteMs, nibbleMs: session.nibbleMs, boxPos: session.boxPos, boxVel: session.boxVel, fishPos: session.fishPos } : null),
     shot() {
-      if (!active || inPond || !closeUp) return null;
+      if (!closeUp || !(inPond ? beachCast : active)) return null;
       const p = me.c.root.position;
       const cut = reducedMotion();
-      if (show.busy) return { key: gen, points: catchPoints(p, show.overHead, show.long), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
+      const card = nowShow();
+      if (card.busy) return { key: gen, points: catchPoints(p, card.overHead, card.long), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
       if (homing && !me.c.walking) return { key: gen, points: linePoints(p, homing.from), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut }; // the same picture until the bobber is home
       if (!target || me.c.walking) return null;
       return { key: gen, points: linePoints(p, fightAt()), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut };
