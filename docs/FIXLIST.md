@@ -1,3 +1,9 @@
+## TESTER RUN 1 JAN (bundel 91f12e3be, lokale productiebouw; telefoon nagedaan 360x780, geen echt toestel; kort op 1280x800)
+Geen fout gevonden die de release tegenhoudt. Save van livecode c4055a2a4 (SAVE 93) laadt gelijk op SAVE 94.
+1. KLEIN: wereldkaart, plaatskaart van Castle Square loopt onder de hotbar (laatste woorden niet te lezen). Stappen: Worlds, tik Castle Square. Spec: e2e/speeltest1jan.spec.ts (rood).
+2. KLEIN, staat ook op live: tapbeeld op 1280x800 heeft links een groot grijs vlak (muur) voor de camera.
+3. KLEIN: park, camera kwartslag gedraaid: een boom verbergt de pop.
+
 ## STAND 27 DEC (nakijk op code en git log, niets gespeeld; bundel f5eb72c99)
 Nieuwere speeltestlijsten staan buiten de repo (C:\Users\ajren\pixel-hotel-team). Volgens git log gerepareerd: SPEELTEST3-25dec 1, 2, 3, 5, 6, 9 (5be888876); FIXLIST-24dec-avond 1, 2, 3, 5 (e330068e6, b201e061d, 4b28b2e4d, cfe206c8a); SPEELTEST-26dec 1, 3, 4 (345434fd6, 6544b2245, 01b433f84). Niet opnieuw gespeeld.
 Open, het meest zichtbaar voor de speler:
