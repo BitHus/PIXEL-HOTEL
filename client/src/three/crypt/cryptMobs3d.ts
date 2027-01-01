@@ -8,7 +8,7 @@ import { disposeOwn } from '../core/disposeTree.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
-import { createMob, type Mob } from '../mobs/createMob.ts';
+import { createMob, type Mob, type MobPose } from '../mobs/createMob.ts';
 import { cryptSkins } from './cryptSkins.ts';
 import { Beat, BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { bossLookOf } from './bossLook.ts';
@@ -20,7 +20,7 @@ import { foeAsleep } from './fightCam.ts';
 import { elderLabelText } from './cryptDepthText.ts';
 import { eyesInDark } from './darkEyes.ts';
 import { OpenRing3d } from './openRing3d.ts';
-import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
+import { createWindTell, flungAt, FLING_U, KNOCK, type Knock, knockOffset, roomBehind, STRUCK_U, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
 import { foeShifts } from './foeRoom.ts';
 import { FoeRim3d } from './foeRim3d.ts';
@@ -45,6 +45,8 @@ const LEAP_H = 0.95;
 /** 24 Dec: how fast a drawn body gives way to another (1/s), and how long the foe you just hit keeps its full bar (s). */
 const SHIFT_RATE = 9;
 const BAR_LOUD_S = 1.4;
+/** 1 JAN: a foe you push back keeps looking at you this long (s); it turned its back, as if it walked off. */
+const REEL_S = 0.35;
 /** How fast one falls asleep / wakes (1/s). */
 const SLEEP_RATE = 7;
 
@@ -90,6 +92,11 @@ interface MobView {
   /** Knockback direction (unit, away from the avatar). */
   kx: number;
   kz: number;
+  /** 1 JAN: how hard it is thrown, and whether the blade is on it: it takes the blow BEFORE the hit-stop and hangs in it. */
+  knock: Knock;
+  struck: 0 | 1 | 2;
+  /** The last pose it was drawn in (the hit-stop holds it). */
+  pose?: MobPose;
   /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
   mob?: Mob;
   /** D2 M2 / C5: 0..1 how asleep it looks (a bat that hangs, a pack that has not woken; eases to the rule's state); the skeleton's head joint (null = none found). */
@@ -107,6 +114,17 @@ interface MobView {
   sx: number;
   sz: number;
   rim: FoeRim3d | null;
+}
+
+/** 1 JAN: a killed body: it takes the blow until `from` (s), then falls while it flies along (dx, dz). */
+interface Fallen extends DyingMob {
+  from: number;
+  pose: MobPose;
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  reach: number;
 }
 
 interface DropView {
@@ -133,7 +151,11 @@ export class CryptMobs3d {
   private readonly openRing: OpenRing3d;
   private readonly gemSpots: GemSpot[] = [];
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
-  private readonly dying: DyingMob[] = [];
+  private readonly dying: Fallen[] = [];
+  /** The last kill's place and the moment its body bursts (s): its loot hops out then. */
+  private burst = { x: 0, z: 0, at: -9 };
+  /** When a gem pile hopped out of a body (s), by pickup id. */
+  private readonly gemBorn = new Map<number, number>();
   private now = 0;
   /** DIG + FIGHT FEEL: called once when a drop hops out (x, z world units, its rank): the host's sparkle for rare loot. */
   onPop: ((x: number, z: number, rank: Rank) => void) | null = null;
@@ -169,13 +191,23 @@ export class CryptMobs3d {
     }
     for (const d of this.dying) d.mob.dispose();
     this.dying.length = 0;
+    this.gemBorn.clear();
+    this.burst.at = -9;
     this.mobs.clear();
     this.drops.clear();
     this.poofs.length = 0;
   }
 
-  /** A hit: the red flash, the squash and a small knockback away from `from` (the avatar, world units). */
-  hit(id: number, from?: { x: number; z: number }): void {
+  /** Open floor at (x, z) (units): no wall, no solid thing. */
+  private readonly openAt = (x: number, z: number): boolean => {
+    const map = this.solidMap;
+    if (!map) return true;
+    const k = Math.floor(z) * map.cols + Math.floor(x);
+    return map.blocks[k] === 'floor' && !this.solid.has(k);
+  };
+
+  /** A hit: the flash, the squash and the knockback away from `from` (the avatar, world units); the finisher throws it further. */
+  hit(id: number, from?: { x: number; z: number }, finisher = false): void {
     const v = this.mobs.get(id);
     if (!v) return;
     v.hitAt = this.now;
@@ -183,10 +215,15 @@ export class CryptMobs3d {
       const d = Math.hypot(v.x - from.x, v.z - from.z) || 1;
       v.kx = (v.x - from.x) / d;
       v.kz = (v.z - from.z) / d;
+      v.struck = 1;
+      const by = finisher ? KNOCK.finisher : KNOCK.hit;
+      // The boss only rocks; nobody is thrown into a wall.
+      v.knock = { u: roomBehind(this.openAt, v.x, v.z, v.kx, v.kz, v.kind === 'bone_king' ? KNOCK.hit.u * 0.6 : by.u), s: by.s };
     }
   }
 
-  kill(id: number): void {
+  /** `stopS` = the hit-stop of the killing blow (s): the body hangs in the blow that long, then bursts, flies and drops its loot. */
+  kill(id: number, stopS = 0): void {
     const v = this.mobs.get(id);
     if (!v) return;
     v.rim?.dispose();
@@ -200,7 +237,12 @@ export class CryptMobs3d {
     v.bar.root.visible = false;
     v.bar.dispose();
     v.tag?.removeFromParent(); // the name goes at once (the body still poofs)
-    if (v.mob) this.dying.push({ mob: v.mob, age: 0 });
+    this.burst = { x: v.root.position.x, z: v.root.position.z, at: this.now + stopS };
+    if (v.mob) {
+      const blow = v.struck > 0 && v.kind !== 'bone_king'; // felled by you (not burst by itself)
+      const { x, z } = v.root.position;
+      this.dying.push({ mob: v.mob, age: 0, from: blow ? this.burst.at : this.now, pose: v.pose ?? { t: this.now }, x, z, dx: v.kx, dz: v.kz, reach: blow && stopS > 0 ? roomBehind(this.openAt, x, z, v.kx, v.kz, FLING_U) : 0 });
+    }
     else this.group.remove(v.root);
     this.mobs.delete(id);
   }
@@ -294,7 +336,17 @@ export class CryptMobs3d {
       // Hit-stop holds the poses, but the run clock and incoming blows keep going.
       for (const e of run.enemies) {
         const v = this.mobs.get(e.id);
-        if (v && e.hp > 0) this.updateWarning(v, e, run, t, first);
+        if (!v || e.hp <= 0) continue;
+        this.updateWarning(v, e, run, t, first);
+        if (v.struck === 0) continue;
+        // 1 JAN: the one you hit takes the blow at once, bright and bent, and hangs in it; its flight starts when the stop ends.
+        v.hitAt = t;
+        if (v.struck === 1) {
+          v.struck = 2;
+          v.root.position.x += v.kx * STRUCK_U;
+          v.root.position.z += v.kz * STRUCK_U;
+          if (v.mob && v.pose && v.root.visible) v.mob.update({ ...v.pose, hurt: 1, flash: 1 });
+        }
       }
       return;
     }
@@ -359,7 +411,7 @@ export class CryptMobs3d {
         // 24 Dec: the plain ring of the later kinds lies on the floor too, under the bodies (it was painted over them).
         if (run.fight2 && !honest) tell.ground.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).depthTest = true; });
         if (foeMoveKind(run, e)) tell.ground.scale.setScalar(0); // C6: its own shape lies on the floor (foeTells3d.ts)
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9, sx: 0, sz: 0, rim: mob && run.fight2 ? new FoeRim3d(mob.root) : null, ...(standIn ? { standIn } : {}) };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, knock: KNOCK.hit, struck: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9, sx: 0, sz: 0, rim: mob && run.fight2 ? new FoeRim3d(mob.root) : null, ...(standIn ? { standIn } : {}) };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -378,7 +430,7 @@ export class CryptMobs3d {
       if (e.aim && e.windupMs > 0) v.root.rotation.y = Math.atan2(e.aim.dx, e.aim.dy);
       else if (e.face) turnTo(v.root, Math.atan2(e.face.dx, e.face.dy), Math.min(1, dtS * 18)); // the lid points where the rule says it guards
       else if (e.move) turnTo(v.root, Math.atan2(e.move.dx, e.move.dy), Math.min(1, dtS * 18)); // C6: it looks where its blow will land
-      else if (Math.hypot(dx, dz) > 0.004) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
+      else if (Math.hypot(dx, dz) > 0.004 && t - v.hitAt > REEL_S) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
       else if (!asleep) v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
       // Draw-only: never inside the avatar, and the knockback after a hit.
       const give = this.shifts.get(e.id);
@@ -386,7 +438,8 @@ export class CryptMobs3d {
       v.sx += ((give?.x ?? 0) - v.sx) * ease;
       v.sz += ((give?.z ?? 0) - v.sz) * ease;
       const sep = e.kind === 'bat' ? { x: v.x + v.sx, z: v.z + v.sz } : pushOut(v.x + v.sx, v.z + v.sz, avatar.x, avatar.z, BODY_GAP);
-      const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
+      v.struck = 0;
+      const kb = knockOffset(v.hitAt, v.kx, v.kz, t, v.knock);
       // C6: a slime in its leap flies in an arc (the rule moves it over the floor), and comes down when the blow does.
       const air = e.move?.kind === 'leap' && e.windupMs > 0 && e.windupMs <= LEAP_AIR_MS;
       if (!air) v.airAt = -9;
@@ -431,6 +484,7 @@ export class CryptMobs3d {
         if (v.act) pose.act = v.act; // the follow-through keeps the pose of the move that fell
         // Out of sight only the clocks above run on (the blow, waking up), so it steps into the light in the right pose; nobody poses its bones (28 Dec).
         if (shown) v.mob.update(pose);
+        v.pose = pose;
         if (e.kind === 'skeleton' && !e.mimic) {
           if (v.head === undefined) v.head = v.mob.root.getObjectByName('head') ?? null;
           if (v.head) v.head.visible = !e.head;
@@ -524,7 +578,7 @@ export class CryptMobs3d {
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
-        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t + rareHoldS(d.rank, reduced), rank: d.rank }; // C7: a rare one hangs a beat before it hops
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: Math.max(t, this.burst.at) + rareHoldS(d.rank, reduced), rank: d.rank }; // C7: a rare one hangs a beat before it hops
         this.drops.set(d.id, v);
         this.group.add(v.root);
         this.onPop?.(v.x, v.z, d.rank);
@@ -552,11 +606,28 @@ export class CryptMobs3d {
       }
     }
     // Gem piles (GEM STACKS: one per denomination gem; the rule's magnet pulls them in, flagged `fly`).
-    for (const g of run.pickups) spots.push({ id: `p${g.id}`, value: g.qty, x: g.x / U, z: g.y / U, lift: g.fly ? magnetLift(distPx(g.x, g.y)) : 0 });
+    const piles = new Set<number>();
+    for (const g of run.pickups) {
+      piles.add(g.id);
+      // 1 JAN: a fallen foe's gems hop out of it when it bursts (they lay under its feet while it still stood).
+      let born = this.gemBorn.get(g.id);
+      if (born === undefined) this.gemBorn.set(g.id, (born = t - this.burst.at < 0.3 && Math.hypot(g.x / U - this.burst.x, g.y / U - this.burst.z) < 1.5 ? Math.max(t, this.burst.at) : -9));
+      const hop = lootPop(t - born, 'common', LOOT_FROM_H, reduced).lift;
+      spots.push({ id: `p${g.id}`, value: g.qty, x: g.x / U, z: g.y / U, lift: Math.max(hop, g.fly ? magnetLift(distPx(g.x, g.y)) : 0) });
+    }
+    for (const id of this.gemBorn.keys()) if (!piles.has(id)) this.gemBorn.delete(id);
     this.gemField.sync(spots, avatar, dtS, t);
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const d = this.dying[i]!;
+      if (t < d.from) {
+        d.mob.root.position.set(d.x + d.dx * STRUCK_U, d.mob.root.position.y, d.z + d.dz * STRUCK_U);
+        d.mob.update({ ...d.pose, hurt: 1, flash: 1 });
+        continue;
+      }
       d.age += dtS;
+      const out = flungAt(d.age, d.reach);
+      d.mob.root.position.x = d.x + d.dx * out;
+      d.mob.root.position.z = d.z + d.dz * out;
       d.mob.update({ t, death: Math.min(1, d.age / d.mob.deathS) });
       if (d.age >= d.mob.deathS) {
         d.mob.dispose();

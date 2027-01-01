@@ -213,9 +213,10 @@ export function dressGeometry(kind: DressKind): { lit: THREE.BufferGeometry; glo
   return g;
 }
 
-const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer', 'brown_cap', 'glow_cap', 'ember', 'spring', 'bigcap', 'cluster', 'scaffold', 'orevein'];
-/** TWO SHAFTS: these glow parts take the shaft's own colour (white in the model). */
-const TINTED: ReadonlySet<DressKind> = new Set<DressKind>(['orevein']);
+/** 1 JAN: no dripstone, shard, crystal cluster or false vein on the floor: they read as something you can dig (the crypt still draws some). */
+const KINDS: DressKind[] = ['mushroom', 'timber', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer', 'brown_cap', 'glow_cap', 'ember', 'spring', 'bigcap', 'scaffold'];
+/** What stands so tall that a tap on it means that thing, not the floor behind it. */
+const STANDING: readonly DressKind[] = ['timber', 'lantern', 'crate', 'buffer', 'bigcap', 'scaffold'];
 
 export class CaveDress3d {
   readonly group = new THREE.Group();
@@ -237,7 +238,8 @@ export class CaveDress3d {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
-  private readonly stone = new THREE.Color();
+  /** The cell of every drawn piece, per kind (the order of its instances). */
+  private readonly cells = new Map<DressKind, number[]>();
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
@@ -245,25 +247,8 @@ export class CaveDress3d {
     const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85, depthWrite: false });
     const glow = mist(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.4);
     const all = models();
-    // Wet stone: round normals and a shine that runs along with the lantern.
-    const drip = mist(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.05 }), 0.8);
-    const crystal = (x: number, z: number, h: number, r: number, lean: number, way: number, seed: number): Part => prism({ x, z, y: 0.03, h, r, lean, way, deep: '#35506e', mid: '#6fa9b8', tip: '#d6f4f2', seed });
-    const sprouts = merge([crystal(0.3, -0.1, 0.22, 0.045, 0.5, 5.6, 1), crystal(0.25, -0.2, 0.15, 0.036, 0.7, 5.2, 2), crystal(-0.2, 0.24, 0.17, 0.04, 0.6, 2.2, 3)]);
     for (const kind of KINDS) {
       const [solid, shine] = all[kind];
-      if (kind === 'stalagmite') {
-        // [bare, mossy, the faint crystals at the foot of some of the mossy ones]
-        const three = ([[dripstone('cluster'), drip], [dripstone('mossy'), drip], [sprouts, lit]] as const).map(([geo, m]) => {
-          const mesh = new THREE.InstancedMesh(geo, m, DRESS_MAX);
-          mesh.count = 0;
-          mesh.frustumCulled = false;
-          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-          this.group.add(mesh);
-          return mesh;
-        });
-        this.meshes.set(kind, three);
-        continue;
-      }
       const list: THREE.InstancedMesh[] = [];
       for (const [parts, m] of [[solid, kind === 'puddle' ? wet : lit], [shine, glow]] as [Part[], THREE.Material][]) {
         if (parts.length === 0) continue;
@@ -286,7 +271,6 @@ export class CaveDress3d {
     // M1 22 DEC: the depth band decides what grows, and the stalagmites stand in the band's own stone.
     const band = mineBandAt(run.floor);
     this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
-    this.stone.set(hex(band.host.light)).lerp(this.tint.set('#ffffff'), 0.6); // a breath of the band's stone over the painted grey
     this.shaft = floorLook(run);
     this.pools.visible = this.shaft?.dim !== undefined;
     this.shaftShown = [];
@@ -314,21 +298,19 @@ export class CaveDress3d {
     }
     for (const [kind, list] of this.meshes) {
       const all = by.get(kind) ?? [];
-      list.forEach((mesh, part) => {
-        const pieces = kind === 'stalagmite' ? all.filter((p) => (part === 0 ? p.cell % 5 < 3 : part === 1 ? p.cell % 5 >= 3 : p.cell % 5 === 4)) : all;
-        pieces.forEach((p, i) => {
+      for (const mesh of list) {
+        all.forEach((p, i) => {
           this.v.set(p.x, 0, p.z);
           this.q.setFromAxisAngle(this.up, p.yaw);
           this.s.setScalar(kind === 'lantern' || kind === 'campfire' ? 1 : p.scale);
           this.m.compose(this.v, this.q, this.s);
           mesh.setMatrixAt(i, this.m);
-          if (kind === 'stalagmite' && part < 2) mesh.setColorAt(i, this.stone);
-          else if (TINTED.has(kind) && part === 1) mesh.setColorAt(i, this.tint);
         });
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.count = pieces.length;
+        mesh.count = all.length;
         mesh.instanceMatrix.needsUpdate = true;
-      });
+        mesh.boundingSphere = null; // a tap measures the pieces drawn now
+      }
+      this.cells.set(kind, all.map((p) => p.cell));
     }
     if (this.pools.visible) {
       const lamps = by.get('lantern') ?? [];
@@ -336,9 +318,22 @@ export class CaveDress3d {
       this.pools.count = lamps.length;
       this.pools.instanceMatrix.needsUpdate = true;
     }
-    this.shaftShown = this.shaft ? (by.get(this.shaft.piece) ?? []) : [];
+    this.shaftShown = this.shaft?.piece ? (by.get(this.shaft.piece) ?? []) : [];
     this.fireShown = !!this.fire && seen.has(this.fire.cell);
     if (this.fire) this.fireLight.position.set(this.fire.x, 0.55, this.fire.z);
+  }
+
+  /** 1 JAN: the cell of the standing piece under a ray (null = none): it never breaks, and a tap on it says so. */
+  pick(ray: THREE.Raycaster): number | null {
+    let best: { cell: number; d: number } | null = null;
+    for (const kind of STANDING) {
+      for (const mesh of this.meshes.get(kind) ?? []) {
+        const hit = mesh.count > 0 ? ray.intersectObject(mesh, false)[0] : undefined;
+        const cell = hit?.instanceId === undefined ? undefined : this.cells.get(kind)?.[hit.instanceId];
+        if (hit && cell !== undefined && (!best || hit.distance < best.d)) best = { cell, d: hit.distance };
+      }
+    }
+    return best?.cell ?? null;
   }
 
   /** TWO SHAFTS, per frame: the light at the piece nearest the avatar, breathing slowly; returns the pieces near enough to throw a speck. */

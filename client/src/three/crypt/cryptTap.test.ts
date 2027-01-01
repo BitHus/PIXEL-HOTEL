@@ -1,6 +1,7 @@
 import { BoxGeometry, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { directCryptHit } from './cryptTap.ts';
+import type { DecorProp, DungeonRun } from '@pixel-hotel/shared';
+import { directCryptHit, solidUnder } from './cryptTap.ts';
 
 const ray = new Raycaster(new Vector3(0, 0, 5), new Vector3(0, 0, -1));
 function model(x: number, z: number) {
@@ -25,4 +26,18 @@ it('takes the front model, ignores hidden and translucent parts and leaves misse
   expect(directCryptHit(ray, [foe, chest])).toEqual({ kind: 'chest', id: 1 });
   chest.root.material.opacity = 0.3;
   expect(directCryptHit(ray, [foe, chest])).toBeNull();
+});
+
+it('a tap on a solid thing beside you names it; far off, passable or the landmark it stays a walk', () => {
+  const prop = (id: number, c: number, r: number, solid = true): DecorProp => ({ id, kind: 'barrel', c, r, solid });
+  const beside = prop(1, 3, 2);
+  const far = prop(2, 6, 2);
+  const flat = prop(3, 2, 3, false);
+  const run = { player: { x: 80, y: 80 }, map: { decor: [beside, far, flat] } } as unknown as DungeonRun;
+  const screenOf = (d: DecorProp) => ({ x: d.c * 50, y: d.r * 50 });
+  expect(solidUnder(run, null, screenOf, { x: 155, y: 108 })).toBe(beside);
+  expect(solidUnder(run, null, screenOf, { x: 180, y: 100 })).toBeNull();
+  expect(solidUnder(run, null, screenOf, { x: 300, y: 100 })).toBeNull();
+  expect(solidUnder(run, null, screenOf, { x: 100, y: 150 })).toBeNull();
+  expect(solidUnder(run, beside, screenOf, { x: 155, y: 108 })).toBeNull();
 });

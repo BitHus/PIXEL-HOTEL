@@ -1,0 +1,1 @@
+- 1 Jan (local). Mine and crypt show what you can hit: a ring lies round the rock Dig takes and round the foe, pot or crate Hit takes; mithril without a steel pickaxe, the locked chest, the crystals in the wall and solid crypt things answer a tap; floor crystals and dripstones you could never dig are gone.

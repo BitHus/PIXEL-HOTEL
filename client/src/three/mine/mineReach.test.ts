@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIG_QUEUE_MS, digCellCenter, DUNGEON_BLOCK, DUNGEON_TICK_MS, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
-import { aheadDig, buttonDoes, DIG_TAP_WAIT_MS, earlyTap, earlyTapNow, digFate, digOver, digTapComing, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
+import { aheadDig, buttonDoes, DIG_TAP_WAIT_MS, earlyTap, earlyTapNow, digFate, digMark, digOver, digTapComing, finishedDigCell, stepToward, timedDigWaits } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -15,6 +15,28 @@ function cave(open: [number, number][] = []): DungeonRun {
 }
 const all = new Set(Array.from({ length: 25 }, (_, i) => i));
 const at = (c: number, r: number) => ({ x: (c + 0.5) * DUNGEON_BLOCK, y: (r + 0.5) * DUNGEON_BLOCK });
+
+describe('digMark (1 Jan: what can I hit)', () => {
+  const on = (kind: string, more: object = {}, player: object = {}): ReturnType<typeof digMark> => {
+    const run = cave();
+    (run.dig!.kinds as string[])[8] = kind;
+    Object.assign(run.dig!, more);
+    return digMark({ ...run, enemies: [], player } as unknown as DungeonRun, 8);
+  };
+  it('lies in the middle of the rock, round its foot', () => {
+    expect(on('stone')).toMatchObject({ x: 3.5, z: 1.5, shut: false });
+    expect(on('stone').size).toBeGreaterThan(1);
+  });
+  it('shows what will not give way: mithril without the steel pickaxe, the locked chest', () => {
+    expect(on('mithril').shut).toBe(true);
+    expect(on('mithril', {}, { minesMithril: true }).shut).toBe(false);
+    expect(on('hollow_chest').shut).toBe(true);
+    expect(on('hollow_chest', { hollow: { open: true } }).shut).toBe(false);
+  });
+  it('a lantern of the ring answers a tap, so it is open', () => {
+    expect(on('lantern_dark').shut).toBe(false);
+  });
+});
 
 describe('stepToward (RUN 3D-3 #8)', () => {
   it('a diagonal block with solid sides: dig a side block first', () => {

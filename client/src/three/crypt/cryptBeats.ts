@@ -15,3 +15,10 @@ export function bossBar(run: Pick<DungeonRun, 'enemies'> & Partial<Pick<DungeonR
   }
   return null;
 }
+
+const SMALL: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['bat', 'ooze_bit', 'bite_book', 'glint_beetle', 'pebble_mite']);
+const BIG: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['bone_king', 'tomb_ram', 'lid_warden', 'rock_worm']);
+/** 1 JAN: how high a foe's wind-up sounds (audio fight 'wind'): 1 = a big one, low; 3 = a small one, high. */
+export function windPitch(kind: EnemyKind): 1 | 2 | 3 {
+  return BIG.has(kind) ? 1 : SMALL.has(kind) ? 3 : 2;
+}

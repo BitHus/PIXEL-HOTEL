@@ -490,7 +490,7 @@ class Audio3d {
   /** C1 FIGHT 2: the crypt's own fight sounds (feelCues3d fightCue); step = the combo step (the pitch climbs). */
   fight(kind: FightCue, step = 1): void {
     const parts = fightCue(kind, step);
-    const opts = { key: `fight_${kind}`, gapMs: kind === 'wake' || kind === 'clear' ? 400 : 40 };
+    const opts = { key: `fight_${kind}`, gapMs: kind === 'wake' || kind === 'clear' ? 400 : kind === 'wind' ? 120 : 40 };
     const rank: MixRank | null = kind === 'swing' ? 'swing' : kind === 'hit' || kind === 'finisher' ? 'impact' : kind === 'kill' ? 'fall' : kind === 'clear' ? 'after' : null;
     if (rank) this.blow(parts, rank, opts);
     else this.cue(parts, opts);

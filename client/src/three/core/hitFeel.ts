@@ -18,7 +18,7 @@ export const NUDGE: Record<FeelKind, { u: number; ms: number }> = {
   break: { u: 0.06, ms: 150 },
   hurt: { u: 0.11, ms: 190 },
   bump: { u: 0.03, ms: 120 },
-  finisher: { u: 0.08, ms: 170 },
+  finisher: { u: 0.1, ms: 190 },
 };
 
 /** Share of the nudge spent going out (the rest eases back). */

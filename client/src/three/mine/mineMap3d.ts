@@ -178,6 +178,8 @@ export class MineMap3d {
   private band: MineBandLook = mineBandAt(1);
   /** The band's piece in some tall walls (timber, marble rib, crystal, shards; bandStone3d.ts), one draw call. */
   private timbers: THREE.InstancedMesh;
+  /** The wall cell of each piece in `timbers`. */
+  private readonly timberAt: number[] = [];
   private readonly timberMat = decorMaterial();
   /** M1 22 DEC: the rock that fills the screen round the cave, and the ore flecks in the wall beside a vein's nodes. */
   private readonly mass: THREE.InstancedMesh;
@@ -665,6 +667,7 @@ export class MineMap3d {
         // A frame spans the wall; ribs, crystals and shards stand at its foot, each its own size.
         const k = this.band.decor === 'timber' ? rockFull(cell) * 0.82 : 1.1 + cellHash(cell, 25) * 0.5;
         this.m.compose(this.v.set(x, -0.03 - hung(cell, up), z), this.q, this.s.set(1, k, 1));
+        this.timberAt[t] = cell;
         this.timbers.setMatrixAt(t++, this.m);
       }
     }
@@ -681,6 +684,7 @@ export class MineMap3d {
     }
     this.rocks.count = n;
     this.timbers.count = t;
+    this.timbers.boundingSphere = null; // a tap measures what is drawn now
     let k = 0;
     this.mounds.each(dtS, (b, up, key) => {
       if (k >= MASS_MAX) return;
@@ -912,6 +916,12 @@ export class MineMap3d {
   pickWall(ray: THREE.Raycaster): number | null {
     const hit = this.cave ? ray.intersectObject(this.rocks, false)[0] : undefined;
     return hit?.instanceId === undefined ? null : this.rims[hit.instanceId] ?? null; // drawRocks lays the rims first, then the wall behind ore
+  }
+
+  /** 1 JAN: the wall cell whose frame, rib or crystals are under a ray (null = none): they look like ore but belong to the wall. */
+  pickWallPiece(ray: THREE.Raycaster): number | null {
+    const hit = this.cave && this.timbers.count > 0 ? ray.intersectObject(this.timbers, false)[0] : undefined;
+    return hit?.instanceId === undefined ? null : this.timberAt[hit.instanceId] ?? null;
   }
 
   /** Per frame: punches, glints, the cave-in tell, the portal's pulse (near = 0..1 from runPortalHint), the cave lights near the avatar. */

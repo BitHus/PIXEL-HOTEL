@@ -62,6 +62,8 @@ export interface MobPose {
   act?: 'melee' | 'slam' | 'rain' | 'sweep';
   /** 0..1 hurt strength: 1 = just hit; the caller lets it fall to 0 (about 0.2 s). */
   hurt?: number;
+  /** 0..1 the blade is on it right now (the hit-stop): bright all over. */
+  flash?: number;
   /** 0..1 dying; at 1 nothing is left. */
   death?: number;
   /**

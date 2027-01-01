@@ -4,7 +4,7 @@
 // - DODGE (52 px disc with a cooldown ring): a short roll with a moment of safety (dungeonInput 'dodge'). PC: Space (or Shift).
 // 27 DEC: their look, size and place are the shared hand button (core/handButton3d.ts + .css); the hand shows what you hold. Only while that run is on.
 import './fightButtons3d.css';
-import { dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
+import { dodgeReadyProgress, smashInReach, type DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { attackReady, type ActionLabel } from './actionAim.ts';
 import { handFace, secondFace } from '../core/handButton3d.ts';
@@ -180,7 +180,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
       dodge.classList.toggle('cooling', k < 1);
       // C4 (fight2): while a roll has opened an enemy the Attack disc glows gold: the next hit is a finisher.
       // C3 (the crypt): a gold rim while a press would hit something.
-      if (place === 'crypt') attack.classList.toggle('ready', attackReady(run));
+      if (place === 'crypt') attack.classList.toggle('ready', attackReady(run) || smashInReach(run) !== null);
       attack.classList.toggle('open', (run.player.openUntil ?? 0) > run.timeMs + run.carryMs);
     },
   };
