@@ -127,10 +127,9 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     } else if (g.go === 'square') {
       // 28 DEC: the chairs' stall in view and marked; the bare map opened on you, with Plank & Peg out of sight.
       if (worldsPanel() === 'townMap') return g.loop === 'table' ? goExplore('plank_peg') : panels.show('townMap');
-      // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
-      if (g.loop === 'table') return void toast('Leave through the front door of your tavern. Odo sells chairs at Plank & Peg on the castle square. Put them at your table.');
-      toast("Leave through the front door of your tavern. Buy seeds at the Seed Barrow on the castle square: the green arched sign by the notice board.");
+      if (g.loop === 'table') return void toast('Buy chairs at Plank & Peg on Castle Square.');
+      toast('Buy seeds at the green Seed Barrow on Castle Square.');
     } else if (g.go === 'forge') window.dispatchEvent(new CustomEvent('forge-open')); // T13B-7: the Workshop on its Forge tab (progress3d.ts)
     else panels.show(g.go);
   };
