@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Vector3 } from 'three';
+import { createRealmTrees3d, type RealmTrees3dHooks } from './realmTrees3d.ts';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { BREAK_AFTER_MS, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
@@ -429,8 +430,63 @@ function sweepRow(ground: number[]) {
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
   const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
-  return { input, hits, picks, tick, px, ripe, grid, plants };
+  return { input, hits, picks, tick, px, ripe, grid, plants, camera };
 }
+
+it('a block in hand leaves natural ground intact while a fist can still dig it', () => {
+  const { input, tick, hits, px } = sweepRow([5]);
+  const at = { x: px(5), y: 320 };
+  input.select('stone');
+  input.press(at);
+  tick(BREAK_AFTER_MS + REPEAT_MS);
+  expect(input.punchHeld).toBe(false);
+  expect(hits).toEqual([]);
+  input.release(at, false);
+  input.select(null);
+  input.press(at);
+  tick(REPEAT_MS + 1);
+  expect(hits).toContain('5');
+});
+
+it.each([null, 'stone'])('leaving a precious block for empty space cancels its hold (%s)', (tool) => {
+  const { input, tick, grid, hits, px } = sweepRow([]);
+  setCell(grid, 5, 3, 4, kindIndex(grid, 'hearthstar'));
+  input.select(tool);
+  const at = { x: px(5), y: 320 };
+  input.press(at);
+  if (tool) tick(BREAK_AFTER_MS + 1);
+  tick(PRECIOUS_HOLD_MS - 20);
+  expect(input.punchHeld).toBe(true);
+  const empty = { ...at, y: 250 };
+  expect(input.pick(empty)).toBeNull();
+  input.move(empty);
+  tick(PRECIOUS_HOLD_MS);
+  input.move(at);
+  tick(PRECIOUS_HOLD_MS);
+  expect(hits).toEqual([]);
+});
+
+it('a held block slides into a chop without changing the selected building block', async () => {
+  const { input, tick, px, camera } = sweepRow([]);
+  const chop = vi.fn();
+  const trees = createRealmTrees3d({
+    scene: new Group(), camera: () => camera, grid: () => null, fishing: () => false,
+    api: { getRealmTrees: async () => [{ key: '6,3,4', x: 6, y: 3, z: 4, kind: 'oak', stage: 'grown' }] },
+    tool: () => input.tool, busy: () => false, reducedMotion: () => true, chop,
+  } as unknown as RealmTrees3dHooks);
+  await trees.sync();
+  input.select('stone');
+  const at = { x: px(6), y: 320 };
+  expect(trees.press(at, input.pick(at))).toBe(false);
+  input.press({ x: px(5), y: 320 });
+  tick(BREAK_AFTER_MS + 1);
+  expect(input.punchHeld).toBe(true);
+  expect(trees.slide(at, input.pick(at))).toBe(true);
+  input.dropHold();
+  trees.update();
+  expect(chop).toHaveBeenCalledWith({ x: 6, y: 3, z: 4 }, true);
+  expect(input.tool).toBe('stone');
+});
 
 it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
   const { input, hits, picks, tick, px, ripe } = sweepRow([]);

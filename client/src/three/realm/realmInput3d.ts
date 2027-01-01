@@ -902,7 +902,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (!held || !face || steering || h.clock() - held.at < BREAK_AFTER_MS / 1000) return;
     const cell = { x: face.x, y: face.y, z: face.z };
     const look = sweepLook(cell);
-    if (look !== 'block' && look !== 'ground' && look !== 'precious') return;
+    if (look !== 'block' && look !== 'precious') return;
     delete held.pending;
     held.kind = 'punch';
     held.cell = cell;
@@ -1162,7 +1162,23 @@ export function createRealmInput3d(h: RealmInputHooks) {
         press.look = at;
         return h.camera.pan(at.x - was.x, at.y - was.y);
       }
-      if (!held || Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX) return;
+      if (!held) return;
+      const small = Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX;
+      // Even a tiny move across an edge interrupts a precious hold. A miss counts too.
+      const on = held.sweep ? held.sweep.current : held.cell;
+      if (on && (held.pending || held.kind === 'punch') && waitingForHold(on, held.at)) {
+        const target = pick(at);
+        if (!target || realmKey(target) !== realmKey(on)) {
+          if (held.sweep) {
+            held.sweep.current = null;
+            held.sweep.currentLook = null;
+          } else if (!held.pending || small) {
+            held = null;
+            return;
+          }
+        }
+      }
+      if (small) return;
       const g = h.grid();
       if (held.pending && tool && isPreciousBlock(tool)) {
         if (!preciousHinted) h.toast(PRECIOUS_LINE_TOAST);
@@ -1184,9 +1200,6 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (held.kind === 'punch' && held.sweep && hit) {
         // HOLD AND SWEEP: every block or ripe crop the finger passes joins the queue (reach is the hold's job: it walks closer).
         held.anchor = at;
-        // Slid off a precious block before its long press was done: it stays.
-        const on = held.sweep.current;
-        if (on && (on.x !== hit.x || on.y !== hit.y || on.z !== hit.z) && waitingForHold(on, held.at)) held.sweep.current = null;
         sweepOver(held.sweep, { x: hit.x, y: hit.y, z: hit.z }, sweepLook(hit));
         return;
       }

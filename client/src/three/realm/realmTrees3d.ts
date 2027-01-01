@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS,
+  isBlockId,
   REALM_CHUNK,
   realmKey,
   realmLandmarks,
@@ -515,9 +516,10 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
     leafBurst(f.tree, 5, at);
   }
 
-  /** The tree under a screen point that no block hides, or null (the chopping hand only). */
-  function treeAt(at: Screen, blockHit: Face | null): RealmTreeView | null {
-    if (h.fishing() || !choppingTool(h.tool()) || trees.length === 0) return null;
+  /** A slide continues an active punch, even with a building block still selected. */
+  function treeAt(at: Screen, blockHit: Face | null, sliding = false): RealmTreeView | null {
+    const tool = h.tool();
+    if (h.fishing() || trees.length === 0 || (!choppingTool(tool) && !(sliding && tool && isBlockId(tool)))) return null;
     ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
     // TESTER 20 DEC B #5: a see-through tree never takes the tap (the crop behind it does).
     const hit = treeRayHit(ray.ray, faded.size > 0 ? trees.filter((t) => !faded.has(t.key)) : trees);
@@ -583,7 +585,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
     },
     /** The held finger slid: a tree under it is chopped next, at the same beat (one tree at a time). False = no tree there. */
     slide(at: Screen, blockHit: Face | null): boolean {
-      const tree = treeAt(at, blockHit);
+      const tree = treeAt(at, blockHit, true);
       if (!tree) return false;
       if (!held || held.host.x !== tree.x || held.host.y !== tree.y || held.host.z !== tree.z) held = { host: { x: tree.x, y: tree.y, z: tree.z }, at: held?.at ?? performance.now() - CHOP_REPEAT_MS };
       return true;

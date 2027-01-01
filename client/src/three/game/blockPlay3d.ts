@@ -587,6 +587,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const t = holdTargetAt(s);
     // D7: sliding off the toy is no use of it.
     if (toyWait && !(t?.kind === 'block' && t.c === toyWait.c && t.r === toyWait.r)) toyWait = null;
+    if (!t || t.kind !== 'block' || `${t.c},${t.r}` !== pressCell) preciousOwn = '';
     if (t && !('c' in t && `${t.c},${t.r}` === pressCell)) pressCell = '';
     if (owed && !(t && 'c' in t && t.c === owed.c && t.r === owed.r)) owed = null;
     if (t) hold.retarget(t);

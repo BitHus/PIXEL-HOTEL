@@ -158,6 +158,19 @@ it('HOLD TO BREAK: a held block breaks like the fist and that press never places
   expect(hits).toHaveLength(n);
 });
 
+it('leaving a precious room block for empty space cancels the hold even after returning', async () => {
+  const { play, hits, flush } = setup(['hearthstar']);
+  play.select('stone');
+  expect(play.holdPlace({ x: 1, y: 1 })).toBe(true);
+  await flush(300);
+  for (const c of [6, 5]) {
+    under.c = c;
+    play.holdPlace({ x: c, y: 1 });
+    for (let i = 0; i < 1000; i += 16) { await flush(16); play.update(0.016, 0); }
+  }
+  expect(hits).toEqual([]);
+});
+
 it('HOLD TO BREAK: a precious block needs its own longer hold and is never broken by sliding onto it', async () => {
   const a = setup(['hearthstar']);
   a.play.select('stone');
