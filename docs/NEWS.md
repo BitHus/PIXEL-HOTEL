@@ -1,3 +1,4 @@
+- The fish stall’s Sell all button shows the fish count and total gems. Favourites stay safe, and you can tick special catches to include them before confirming.
 - Drops land at your feet and nearby loot flies to you automatically, including wood, ore and harvests. Fish keep their catch moment.
 - 1 Jan (local). Loose boards no longer lie on the tavern and cellar floors.
 - Your own room: build mode ends when you leave the room, a piece that does not fit stays in your hand, one line says how to change a piece, and messages and build buttons keep clear of open panels and the guide line.
