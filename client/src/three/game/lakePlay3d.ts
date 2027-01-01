@@ -1414,6 +1414,8 @@ export function setupLake3d(h: Lake3dHooks) {
     readonly reeling: boolean;
     /** A quick tap that did not come through press(): a tap on the line while one is out. False = no line. */
     tapLine(): boolean;
+    /** Forget a recast waiting for the cooldown, leaving any active line alone. */
+    dropNextCast(): void;
     /** Redirect an approach to the river without interrupting an active line or catch. */
     cancelCastWalk(): boolean;
     waterAt(p: Point | null): boolean;
@@ -1498,6 +1500,7 @@ export function setupLake3d(h: Lake3dHooks) {
       bar.water(false);
       return true;
     },
+    dropNextCast: nextCast.drop,
     cancelCastWalk() {
       if (!casting || !me.c.walking || session || show.quiet) return false;
       stopFishing();
