@@ -1,1 +1,0 @@
-- 1 Jan (local). The Open/Closed lantern now hangs beside Menu, leaving the middle of the tavern view clear.

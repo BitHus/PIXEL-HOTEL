@@ -1,3 +1,4 @@
+- 1 Jan (local). The Open/Closed lantern now hangs beside Menu, leaving the middle of the tavern view clear.
 - 1 Jan. Mining shows the rock and hit bar without crafting suggestions. Find uses stay on the item card, and everyday tips repeat less often.
 - New icons only where clearly better: rough jewel, the three armours, buckets, potion, net, crystal, coal, cave salt and the crypt shard.
 - Op je eigen land en in blokwerelden wordt gras onder een nieuw blok aarde. Naast gras groeit het in de open lucht langzaam terug, ook als je weg bent.
