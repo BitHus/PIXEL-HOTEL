@@ -54,6 +54,7 @@ import {
   realmPlaceProblem,
   islandGen,
   realmPlantProblem,
+  realmSaplingProblem,
   settle,
   standCell,
   standOn,
@@ -930,15 +931,19 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return target;
     }
     // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
-    const splice = kind === 'seed' && realm.plants[realmKey(target)] !== undefined;
-    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus(), tool));
+    const sapling = kind === 'seed' && isSaplingId(tool as string);
+    const splice = kind === 'seed' && !sapling && realm.plants[realmKey(target)] !== undefined;
+    const problem = sapling ? realmSaplingProblem(realm, g, target, tool as string, now ?? 0, b, h.bonus())
+      : splice ? null
+      : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.())
+      : ((tool === WORLD_LOCK_ID && h.lockProblem?.()) || realmPlaceProblem(realm, g, target, b, h.bonus(), tool));
     if (kind === 'seed') {
       fx.target(problem === null || problem === 'reach' ? target : null);
-      if (splice && now != null && !held && !actionHeld && !h.busy() && !isSaplingId(tool as string)) {
+      if (splice && now != null && !held && !actionHeld && !h.busy()) {
         const p = h.camera.toScreen(new THREE.Vector3(target.x + 0.5, target.y + 2, target.z + 0.5));
         hints.mix(realm.plants[realmKey(target)]!, tool as SeedId, h.foundPairs?.() ?? [], now, p.x, p.y);
       }
-      if (!splice && h.rowCells && (problem === null || problem === 'reach')) showSweep(h.rowCells(target, b));
+      if (!sapling && !splice && h.rowCells && (problem === null || problem === 'reach')) showSweep(h.rowCells(target, b));
     } else {
       fx.target(null);
       const stairs = getBlockType(tool as string).shape === 'stairs';

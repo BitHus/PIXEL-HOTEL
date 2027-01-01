@@ -67,6 +67,7 @@ export interface Beach3dHooks {
 }
 
 const U = 32;
+const TRADE_REACH = 1.2;
 /** How near (cells) a find of the tide is taken by walking over it. */
 const WALK_OVER = 0.8;
 /** The first look at the lighthouse: out, a moment there, back (seconds). Any step or press ends it. */
@@ -140,7 +141,7 @@ export function setupBeach3d(h: Beach3dHooks) {
   /** What this scene lets through to the rules: only what you stand beside. */
   const allowed = (action: string): boolean => {
     if (!things) return false;
-    if (action.startsWith('beach:swap:')) return trading !== null && far(B.counter) < 1.2;
+    if (action.startsWith('beach:swap:')) return trading !== null && far(B.counter) <= TRADE_REACH;
     if (action === 'beach:storm:lighthouse') return high() && far(B.tower) < 2.8;
     if (action === 'beach:storm:shore') return far(B.bottle) <= SOUTH_BEACH_REACH;
     if (action.startsWith('beach:take:')) return grabbing !== null && action === `beach:take:${tide?.id}:${grabbing}`;
@@ -344,8 +345,14 @@ export function setupBeach3d(h: Beach3dHooks) {
     await refresh();
     toast('The lamp burns again! Its light falls right on the rocks behind the wreck.');
   }
+  async function approachNella(): Promise<void> {
+    if (far(B.counter) <= TRADE_REACH) return trade();
+    const my = visit;
+    // The counter is walkable. Generic beach stands can be outside trading reach.
+    if (!(await walkTo({ x: B.counter.x * U, y: B.counter.y * U }, () => my === visit && trade()))) toast('There is no way there now.');
+  }
   function trade(): void {
-    if (trading || !things) return;
+    if (trading || !things || far(B.counter) > TRADE_REACH) return;
     me.c.face(YAW.up);
     nella?.gesture('wave', 800);
     trading = openBeachTrade(h.ui, api, () => {
@@ -393,7 +400,7 @@ export function setupBeach3d(h: Beach3dHooks) {
       const world = beachView3d();
       if (my !== castGen || !things || !world || !s) return;
       if (bait) h.bagChanged();
-      pond.castAt({ scene: world.group.parent ?? world.group, at: { x: target.x / U, y: seaY(level), z: target.y / U }, baited: s.bait !== undefined, again: () => void fish(target) });
+      pond.castAt({ scene: world.group.parent ?? world.group, at: { x: target.x / U, y: seaY(level), z: target.y / U }, surfaceY: () => seaY(level), baited: s.bait !== undefined, again: () => void fish(target) });
     };
     if (Math.hypot(me.pos.x - target.x, me.pos.y - target.y) <= SOUTH_BEACH_CAST_PX && beachCast(me.pos, target, caveOpen, SOUTH_BEACH_CAST_PX) && Math.hypot(me.pos.x - spot.x, me.pos.y - spot.y) < 20 && !me.c.walking) return go();
     const path = await api.walk(spot);
@@ -404,7 +411,7 @@ export function setupBeach3d(h: Beach3dHooks) {
 
   /** People, the lamp and the tide post: what a tap may also mean (a box round each, cells). */
   const BOXES: readonly { key: string; x: number; z: number; y: number; half: number; tall: number; run(): void }[] = [
-    { key: 'nella', x: B.nella.x, z: B.nella.y - 0.9, y: 0, half: 1.9, tall: 2.2, run: () => void beside(B.counter, 0.9, trade) },
+    { key: 'nella', x: B.nella.x, z: B.nella.y - 0.9, y: 0, half: 1.9, tall: 2.2, run: () => void approachNella() },
     { key: 'hobb', x: B.keeper.x, z: B.keeper.y, y: 0, half: 0.55, tall: 1.8, run: () => void beside(B.keeper, 1.7, talk) },
     { key: 'post', x: 14.5, z: 14.5, y: 0, half: 0.55, tall: 2.4, run: () => void beside({ x: 14.5, y: 14.5 }, 2.2, readPost) },
     { key: 'lamp', x: B.tower.x, z: B.tower.y, y: SOUTH_BEACH_TOWER_H, half: 0.95, tall: 3, run: () => void useLamp() },
@@ -459,7 +466,7 @@ export function setupBeach3d(h: Beach3dHooks) {
     cues() {
       const shown = things;
       if (!shown) return [];
-      const out = KEYS.filter((k) => shown.ready(k)).flatMap((k) => {
+      const out = KEYS.filter((k) => (k !== 'cave' || caveOpen) && shown.ready(k)).flatMap((k) => {
         const p = shown.where(k);
         const act = toolOf(k) ?? (k === 'event' || k === 'secret:bell' ? 'look' : k.startsWith('dig') ? 'dig' : 'open');
         return p ? [thingCue(k, p.x, p.z, k === 'secret:rowboat' ? 0.9 : 0.5, 0.95, act, { y: p.y, quiet: k !== 'event' && k !== 'cave' })] : []; // digs and secrets keep their glint: finding them is the fun

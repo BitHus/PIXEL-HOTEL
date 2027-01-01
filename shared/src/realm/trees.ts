@@ -356,6 +356,11 @@ export function chopRealmTree(state: GameState, g: RealmGrid, host: RealmCell, a
 
 /** Why `sapling` cannot be planted on `host` now (null = it can). `body` null = no reach check. */
 export function realmTreePlantProblem(state: GameState, g: RealmGrid, host: RealmCell, sapling: string, at: number, body: RealmBody | null): RealmProblem | null {
+  return realmSaplingProblem(state.realm, g, host, sapling, at, body, body ? reachBonus(state) : 0);
+}
+
+/** Same placement check for the pointer, which only has the visible realm and reach bonus. */
+export function realmSaplingProblem(realm: RealmState, g: RealmGrid, host: RealmCell, sapling: string, at: number, body: RealmBody | null, bonus: number): RealmProblem | null {
   if (!treeKindOfSapling(sapling)) return 'unknown';
   if (!inside(g, host.x, host.y, host.z)) return 'outside';
   if (host.y + REALM_TREE_HEIGHT >= g.h) return 'too_high';
@@ -365,13 +370,13 @@ export function realmTreePlantProblem(state: GameState, g: RealmGrid, host: Real
   if (realmNoTop(kind)) return 'stairs'; // a roof slope, a half slab or a post (S4) has no flat top either (like place.ts)
   if (!realmSoilHost(kind)) return 'needs_soil';
   for (let k = 1; k <= REALM_TREE_HEIGHT; k++) if (getCell(g, host.x, host.y + k, host.z) !== R_AIR) return 'taken';
-  if (state.realm.plants[realmKey(host)]) return 'taken';
+  if (realm.plants[realmKey(host)]) return 'taken';
   for (let dz = -(REALM_TREE_SPACING - 1); dz < REALM_TREE_SPACING; dz++)
     for (let dx = -(REALM_TREE_SPACING - 1); dx < REALM_TREE_SPACING; dx++)
       for (let dy = -REALM_TREE_HEIGHT; dy <= REALM_TREE_HEIGHT; dy++)
-        if (realmTreeAt(state.realm, g, { x: host.x + dx, y: host.y + dy, z: host.z + dz }, at)) return dx === 0 && dz === 0 && dy === 0 ? 'taken' : 'tree_space';
-  if (plantedTreeCount(state.realm) >= REALM_TREE_CAP) return 'too_many_trees';
-  if (body && !inRealmReach(feetCell(body), host, reachBonus(state))) return 'reach';
+        if (realmTreeAt(realm, g, { x: host.x + dx, y: host.y + dy, z: host.z + dz }, at)) return dx === 0 && dz === 0 && dy === 0 ? 'taken' : 'tree_space';
+  if (plantedTreeCount(realm) >= REALM_TREE_CAP) return 'too_many_trees';
+  if (body && !inRealmReach(feetCell(body), host, bonus)) return 'reach';
   return null;
 }
 

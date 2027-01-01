@@ -3,7 +3,7 @@
 // bush, and a burst of chips or leaves. Shows what the GameAPI said (WoodsNodeView); no rules here.
 import * as THREE from 'three';
 import { WOODS_NODES, WOODS_TREES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView, type WoodsTreeKind } from '@pixel-hotel/shared';
-import { hex } from '../kit.ts';
+import { hex, reducedMotion } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 import { SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
 import { seasonGreens, snowUps } from './woodsSeason.ts';
@@ -266,13 +266,20 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       const cols = colsOf(it.node);
       it.cut = done ? 0 : cut;
       it.cutYaw = it.fallDir + Math.PI;
+      if (done) {
+        it.backAt = performance.now() + woodsRegrowMs(it.node.kind);
+        it.look = lookNow(it);
+      }
+      if (reducedMotion()) {
+        it.shake = it.fall = it.grow = 0;
+        draw(it);
+        return;
+      }
       if (!done) {
         it.shake = SHAKE_MS;
         burst(it, 5, cols.slice(0, it.node.kind === 'tree' ? (snow ? 3 : 2) : 3), it.node.kind === 'tree' ? 0.45 : 0.35, 1.1);
         return;
       }
-      it.backAt = performance.now() + woodsRegrowMs(it.node.kind);
-      it.look = lookNow(it);
       if (it.node.tree) it.fall = TREES[it.node.tree].fallMs;
       burst(it, it.node.kind === 'patch' ? 7 : 14, cols, it.node.kind === 'tree' ? 0.6 : 0.25, 1.6);
       draw(it);

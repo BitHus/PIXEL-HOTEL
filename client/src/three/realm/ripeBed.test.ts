@@ -62,6 +62,29 @@ it('walks onto the soil before each single-seed planting and stops at an empty b
   expect(Object.keys(state.realm.plants)).toEqual(cells.slice(0, 2).map(realmKey));
 });
 
+it('uses the next free host outside the marks when the first becomes occupied during the walk', async () => {
+  const cells = [8, 9, 10].map(z => ({ ...root, z }));
+  const bed = { cells, seed: ready.seed };
+  const targets = replantTargets(bed, 2, () => true);
+  let occupied = false;
+  const planted: number[] = [];
+  await replantBed({ ...bed, count: targets.length }, {
+    current: () => true,
+    empty: cell => !occupied || cell !== cells[0],
+    async walk() { occupied = true; return true; },
+    api: {
+      async realmPlant(cell) {
+        planted.push(cell.z);
+        return { kind: 'planted', cell, changed: [], gains: [] };
+      },
+    },
+    planted: async () => {},
+    refused: reason => { throw Error(reason); },
+    partial: () => { throw Error('unused seed'); },
+  });
+  expect(planted).toEqual([9, 10]);
+});
+
 it.each([2, 4])('skips an unreachable host and plants up to the offered count of %i', async count => {
   const cells = [8, 9, 10, 11].map(z => ({ ...root, z }));
   const planted: number[] = [];
