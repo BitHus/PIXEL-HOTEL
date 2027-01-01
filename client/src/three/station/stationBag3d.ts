@@ -234,9 +234,10 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     root.setAttribute('aria-label', h.title());
     more.replaceChildren(...(extra ? [textButton(extra.label, () => h.extra?.()?.run())] : []));
     line.replaceChildren(el('span', '', l.line), ...(l.label && l.run ? [textButton(l.label, () => lineText().run?.(), 'primary sb-need')] : []));
-    if (amount) {
+    // The question temporarily replaces the selector. Keep its value for the next bag tap.
+    if (amount && asked === null) {
       const max = entries.reduce((n, e, i) => lit[i] ? Math.max(n, h.fit(e.id, e.count, false, picked).puts[0]?.qty ?? 0) : n, 0);
-      if (max > 1 && asked === null) {
+      if (max > 1) {
         const previous = Number(amount.value);
         amount.replaceChildren(new Option('Fill cask', '0'));
         for (let n = 1; n <= max; n++) amount.append(new Option(`Age ${n} mug${n === 1 ? '' : 's'}`, String(n)));
