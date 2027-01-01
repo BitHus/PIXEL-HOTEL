@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, FORGE, getMaterialType, getStall, type BarId, type GameAPI, type Player } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
-import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { confirmSmelt } from '../../ui/confirmSmelt.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { itemColor } from '../core/itemColor.ts';
@@ -85,13 +85,7 @@ export function setupForge3d(h: Forge3dHooks) {
     confirmPut: async (id, qty) => {
       const r = FORGE.smelting.find((x) => x.ore === id);
       if (!r) return false;
-      const bars = qty / FORGE.orePerBar;
-      return await confirmBuy(h.ui, {
-        title: 'Smelt ore?', yes: 'Smelt', image: materialIconUrl(r.bar),
-        name: `${bars} × ${getMaterialType(r.bar).name}`,
-        detail: `Uses ${qty} × ${getMaterialType(r.ore).name}`,
-        price: bars * r.fee, gold: player?.wallet.gems ?? 0,
-      }) === true;
+      return confirmSmelt(h.ui, r, qty / FORGE.orePerBar, player?.wallet.gems ?? 0);
     },
     put: async (id, _slot, qty) => {
       const r = FORGE.smelting.find((x) => x.ore === id);

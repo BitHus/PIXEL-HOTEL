@@ -12,6 +12,7 @@
 // - Bench (SH7 + GP3-3, 7 Dec; only with the benchTry hook): free-form discovery grid, ui/workshopBench.ts.
 
 import { drawWhenShown } from './lazyDraw.ts';
+import { confirmSmelt } from './confirmSmelt.ts';
 import { rankName } from './rank.ts';
 import {
   FORGE,
@@ -406,14 +407,17 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const info = el('div', 'catalog-info');
     const bars = p.materials[r.bar] ?? 0;
     info.append(el('div', 'catalog-name', bars > 0 ? `${getMaterialType(r.bar).name} (${bars})` : getMaterialType(r.bar).name), needs);
-    const b = textButton('Smelt', atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar)));
+    const smelt = (qty: number) => async () => {
+      if (!await confirmSmelt(parent, r, qty, p.wallet.gems)) return;
+      atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar, qty))();
+    };
+    const b = textButton('Smelt', smelt(1));
     b.disabled = have < FORGE.orePerBar || p.wallet.gems < r.fee;
     const most = maxSmelts(p.materials, p.wallet.gems, bar);
     const btns = el('div', 'make-btns');
     btns.append(b);
     if (most > 1) {
-      // 28 DEC: smelting takes gems without a question, so Max says what it takes in all.
-      const all = textButton(`Max (${most}) `, atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar, most)), 'make-max');
+      const all = textButton(`Max (${most}) `, smelt(most), 'make-max');
       all.append(pixelIcon('gem-small'), el('span', '', String(most * r.fee)));
       all.setAttribute('aria-label', `Smelt ${most} for ${most * r.fee} gems`);
       btns.append(all);

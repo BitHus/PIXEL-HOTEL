@@ -1,0 +1,1 @@
+- 1 Jan (local). Workshop Smelt and Max now show the ore and total gem cost and ask before spending.
