@@ -4,7 +4,7 @@
 // - a save or backup from a NEWER build (after a rollback of the website) is never removed or written over;
 // - old versioned keys are removed only after the new save and the backup were written; the newest old one stays.
 
-import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, saveSummary, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
 import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -36,6 +36,23 @@ const DAMAGED_SLOTS = ['.damaged', '.damaged2', '.damaged3'] as const;
 
 export function damagedKeys(): string[] {
   return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
+}
+
+/** Opening an older build also updates its timestamp. Only the player knows which game to continue. */
+export function chooseOffline(main: string, offline: string): boolean {
+  const describe = (text: string): string => {
+    const s = saveSummary(text)!;
+    return `${new Date(s.savedAt!).toLocaleString()} · Level ${s.level ?? '?'} · ${s.coins ?? '?'} gems · ${s.things ?? '?'} things`;
+  };
+  return globalThis.confirm?.(`Two local games were found. Opening a game can change its date without any play.\n\nOK — Use the older game's offline save\n${describe(offline)}\n\nCancel — Continue the current game\n${describe(main)}`) === true;
+}
+
+/** Separate from rotating damage slots. Never reuse an occupied key for different data. */
+export function preserveCurrent(storage: SaveStorage, text: string): boolean {
+  const key = `${saveKey()}.beforeOffline.${saveSummary(text)!.savedAt}`;
+  const copy = storage.get(key);
+  if (copy !== null) return copy === text;
+  return storage.set(key, text) && storage.get(key) === text;
 }
 
 /** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay). */
@@ -94,11 +111,14 @@ export function writeBackup(storage: SaveStorage, text: string): boolean {
  */
 export function cleanupOldSaves(storage: SaveStorage): void {
   if (hasNewerSave(storage)) return;
-  let keptGood = false;
+  let keptAt: number | null = null;
   for (const old of olderSaves(storage)) {
     if (!readSave(old.text).ok) continue;
-    if (keptGood) storage.remove(old.key);
-    keptGood = true;
+    // A lower version written later can be a separate offline game, even after another restart.
+    const at = saveSummary(old.text)?.savedAt;
+    if (at == null) continue;
+    if (keptAt === null) keptAt = at;
+    else if (at <= keptAt) storage.remove(old.key);
   }
 }
 

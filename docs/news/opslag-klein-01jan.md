@@ -1,0 +1,1 @@
+- 1 Jan (local). Choose which game to continue when an older version saved later, even with all three recovery slots full.
