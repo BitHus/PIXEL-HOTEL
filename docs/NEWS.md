@@ -1,3 +1,5 @@
+- De Sky Carp en de meerpalen zijn weg uit de hoogten. Het terrein en je bouwwerken blijven zoals ze waren.
+- 1 Jan (local). You see more on a phone: trees in front of you in the park turn softly see-through instead of dotted, the tavern opens on your bar, table and hearth, South Beach has faded winter grass and you arrive clear of the gate, and the mine has no row of stalls or lamps in solid rock.
 - 1 Jan (local). The Open/Closed lantern now hangs beside Menu, leaving the middle of the tavern view clear.
 - 1 Jan. Mining shows the rock and hit bar without crafting suggestions. Find uses stay on the item card, and everyday tips repeat less often.
 - New icons only where clearly better: rough jewel, the three armours, buckets, potion, net, crystal, coal, cave salt and the crypt shard.
