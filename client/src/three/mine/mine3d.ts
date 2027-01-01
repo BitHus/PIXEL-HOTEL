@@ -59,7 +59,7 @@ import { MineMap3d } from './mineMap3d.ts';
 import { mineBandAt } from './mineBand.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
 import { createMoneyFly } from '../fx/moneyFly3d.ts';
-import { digFate, stepToward } from './mineReach.ts';
+import { digFate, digMark, stepToward } from './mineReach.ts';
 import { MineFx3d } from './mineFx3d.ts';
 import { CaveDress3d } from './caveDress3d.ts';
 import { OreCart3d } from './oreCart3d.ts';
@@ -210,7 +210,7 @@ export function setupMine3d(h: Mine3dHooks) {
   const fog = new FogMemory();
   /** TWO THUMBS: the ACTION aim (facing, kept target) and the ring under the enemy it would hit. */
   const aim = new ActionAim();
-  const ring = new ActionRing3d(scene);
+  const ring = new ActionRing3d(scene, true);
   /** TWO THUMBS: the manualExit mode last sent to the run (null = not sent on this visit). */
   let exitModeSent: boolean | null = null;
   let downSaid = false;
@@ -384,11 +384,13 @@ export function setupMine3d(h: Mine3dHooks) {
   /** WHAT BREAKS AND WHAT DOES NOT (30 Dec): a tap on the solid cave wall beside you is answered, a dull knock and grey dust, with one line of why.
    *  Nothing is dug. False = the tap was not on a wall in reach (one low wall in front of open floor still lets you walk there). */
   function knockWall(r: DungeonRun, at: Screen): boolean {
-    const cell = map.pickWall(rayAt(at));
+    const ray = rayAt(at);
+    const prop = dress.pick(ray) ?? map.pickWallPiece(ray); // 1 JAN: a crate, a lamp post or the crystals in the wall answer too
+    const cell = prop ?? map.pickWall(ray);
     const p = floorPx(at);
     if (cell === null || !p || !blockInReach(r, cell)) return false;
     const behind = cellAtPx(r, p.x, p.y);
-    if (behind !== null && !isRock(r, behind)) return false;
+    if (prop === null && behind !== null && !isRock(r, behind)) return false;
     const now = performance.now();
     if (now - knockAt < PICKAXE_COOLDOWN_MS || r.player.pendingDig) return true;
     knockAt = now;
@@ -400,11 +402,32 @@ export function setupMine3d(h: Mine3dHooks) {
       haptic('hit');
       const mid = (a: number, b: number): number => (a + 0.5 + b / U) / 2; // where the pickaxe meets the wall
       fx.puff(mid(cell % r.map.cols, r.player.x), 0.7, mid(Math.floor(cell / r.map.cols), r.player.y), 4, 0.12);
-      sayOnce('wall', 'The cave wall is solid. Loose rocks and ore break.');
+      if (prop !== null) sayOnce('prop', 'That stands fast. Loose rocks and ore break.');
+      else sayOnce('wall', 'The cave wall is solid. Loose rocks and ore break.');
     });
     return true;
   }
   let knockAt = -Infinity;
+
+  /** TOO HARD (1 Jan): the pickaxe strikes and springs back: a dry knock, pale sparks and grey dust, and why, on the rock itself. */
+  function bounceOff(r: DungeonRun, cell: number, why: string): void {
+    const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+    faceCell(cell);
+    haptic('hit');
+    plan.hidden = true;
+    label.show(String(cell), why, 0, 1, performance.now() + 900); // words: longer than a hit bar
+    labelCell = cell;
+    void waitImpact(hitMs).then(() => {
+      if (!active || run?.map.n !== r.map.n) return;
+      const x = (cell % r.map.cols) + 0.5;
+      const z = Math.floor(cell / r.map.cols) + 0.5;
+      const mid = (a: number, b: number): number => a + (b / U - a) * 0.35; // the side you hit
+      audio3d.fight('block');
+      fx.sparkle(mid(x, r.player.x), map.nodeTop(cell) * 0.7, mid(z, r.player.y), hex('silver'), 9, 0.5);
+      fx.puff(mid(x, r.player.x), map.nodeTop(cell) * 0.6, mid(z, r.player.y), 3, 0.1);
+      nudgeToCell(cell, 'dig');
+    });
+  }
 
   function climbOut(): void {
     // The rope cancels the walk. Neither retry the tap nor look for a detour.
@@ -838,7 +861,7 @@ export function setupMine3d(h: Mine3dHooks) {
         if (h) fx.sparkle((h.chest % r.map.cols) + 0.5, 0.6, Math.floor(h.chest / r.map.cols) + 0.5, hex('gold'), 24, 1.2);
         toast('Every lantern burns, the chest is open! Dig it to take what is inside.');
       } else if (e.t === 'hollow_locked') {
-        faceCell(e.cell);
+        bounceOff(r, e.cell, 'Locked');
         audio3d.mine('chestLocked');
         toast("The miners' chest is locked. Light every lantern first.");
       } else if (e.t === 'hollow_chest') {
@@ -851,7 +874,11 @@ export function setupMine3d(h: Mine3dHooks) {
         cart.depart(r, r.map.spawn.x / U, r.map.spawn.y / U, prefersReducedMotion());
         audio3d.mine('cart');
         toast(e.items > 0 ? `Ore cart: ${e.items} ${e.items === 1 ? 'thing rides' : 'things ride'} up safe. Your bag is empty again.` : 'Ore cart: your gems ride up safe.');
-      } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.');
+      } else if (e.t === 'dig_too_hard') {
+        bounceOff(r, e.cell, 'Needs a steel pickaxe');
+        if (!said.has('hard')) toast.clear?.(); // the answer to this tap goes before an older line
+        sayOnce('hard', 'Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.');
+      }
       else if (e.t === 'wall_shut') {
         // M3: the rock settles: the side not taken is gone.
         const cols = r.map.cols;
@@ -1494,13 +1521,17 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
-      const meaning = live ? actionLabel(r, !netted() && aheadDig(r, shown, r.player, aim.facing) !== null) : null;
+      const next = aheadDig(r, shown, r.player, aim.facing);
+      const meaning = live ? actionLabel(r, !netted() && next !== null) : null;
       fight.meaning(meaning && meaning !== 'none' && meaning !== 'dig' ? meaning
-        : buttonDoes(netted(), nearBug(r, r.player, BUG_BUTTON_PX) !== null, () => aheadDig(r, shown, r.player, aim.facing) !== null) ?? (netted() ? 'catch' : 'dig'));
+        : buttonDoes(netted(), nearBug(r, r.player, BUG_BUTTON_PX) !== null, () => next !== null) ?? (netted() ? 'catch' : 'dig'));
       const atLadder = meaning === 'down' || meaning === 'exit';
       if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : shaftOffers(r) ? 'The ladder: tap Down to pick a shaft.' : 'The ladder: tap Down to climb deeper.');
       downSaid = atLadder;
-      ring.show(r.status === 'active' ? bugs.mark(r, BUG_BUTTON_PX) : null, t, prefersReducedMotion());
+      // 1 JAN: with the pickaxe the mark lies round the rock being dug, else the one Dig takes now.
+      const dug = press?.kind === 'dig' ? (press.via ?? press.cell) : null;
+      const rock = netted() ? null : dug !== null && r.dig?.kinds[dug] ? dug : next;
+      ring.show(r.status === 'active' ? (rock !== null ? digMark(r, rock) : bugs.mark(r, BUG_BUTTON_PX)) : null, t, prefersReducedMotion());
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).
       lantern.position.set(ax + g.x * 0.7, 2.3, az + g.z * 0.7);
       lantern.distance = (lightPx / U) * 1.35;

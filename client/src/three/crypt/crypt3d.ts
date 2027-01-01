@@ -13,7 +13,7 @@ import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -51,7 +51,7 @@ import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS, SLASH_LOOKS } from './slashFx3d.ts';
 import { canSee, nearestOnScreen } from './cryptLayout.ts';
-import { directCryptHit } from './cryptTap.ts';
+import { directCryptHit, solidUnder } from './cryptTap.ts';
 import { buildCoin } from './cryptModels.ts';
 import { cryptPropsIn, loadCryptProps } from './cryptProps3d.ts';
 import { cryptWallsIn, loadCryptWalls } from './cryptWalls3d.ts';
@@ -279,6 +279,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (e) return input({ t: 'attack', id: e.id, hold: true });
       if (useTarget(r) || smashInReach(r)) return input({ t: 'use' });
     }
+    // 1 JAN: no foe near, but a pot or crate beside you: Hit breaks it (it said 'nothing to hit').
+    const pot = r && !h.thumbs?.() && !attackTarget(r) ? smashInReach(r) : null;
+    if (pot) return input({ t: 'smash', id: pot.id });
     input({ t: 'attack', hold: true });
   };
   const bagOpen = () => h.ui.classList.contains('run-bag-open');
@@ -413,6 +416,26 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     else h.ping?.(at, true);
     return true;
   }
+
+  /** WHAT CAN I HIT (1 Jan): a tap on a solid thing beside you is answered: a dry knock, dust and 'solid'. Nothing breaks, nobody walks. */
+  function knockSolid(r: DungeonRun, at: Screen): boolean {
+    const d = solidUnder(r, landmark, (p) => screenOf(new THREE.Vector3(p.c + 0.5, 0.4, p.r + 0.5)), at);
+    if (!d) return false;
+    if (clockS - knockAt < 0.35) return true;
+    knockAt = clockS;
+    const to = { x: d.c + 0.5 - disp.x / U, z: d.r + 0.5 - disp.y / U };
+    me.c.face(Math.atan2(to.x, to.z));
+    playSlash(me.c, 1);
+    audio3d.fight('block');
+    haptic('hit');
+    fx.puff({ x: disp.x / U + to.x * 0.6, z: disp.y / U + to.z * 0.6 }, '#8b9bb4', prefersReducedMotion());
+    hud.float('solid', 'miss', () => screenOf(new THREE.Vector3(d.c + 0.5, 1, d.r + 0.5)));
+    if (!solidSaid) say('That one is solid. What glows through its cracks breaks.');
+    solidSaid = true;
+    return true;
+  }
+  let knockAt = -Infinity;
+  let solidSaid = false;
 
   function input(i: DungeonInput): void {
     // Letting go always counts, also under a question: the attack would go on after it.
@@ -784,6 +807,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'no_target':
           audio3d.fight('swing', 1); // GELUID34: a blow into the air is heard too
+          playSlash(me.c, 1); // 1 JAN: and seen: you swing the way you face, through what small scenery stands there
+          {
+            const l = Math.hypot(aim.facing.x, aim.facing.y) || 1;
+            swung = { x: aim.facing.x / l, z: aim.facing.y / l };
+          }
           fight.miss(); // C3: the disc shakes; no words over the fight
           break;
         case 'unstuck':
@@ -925,6 +953,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'smash': {
           const at = life.smash(e.id);
+          // 1 JAN: your own blow breaks it (it burst by itself while you stood still).
+          hitDir = { x: e.x - disp.x, z: e.y - disp.y };
+          aim.facing = { x: hitDir.x, y: hitDir.z };
+          me.c.face(Math.atan2(hitDir.x, hitDir.z));
+          playSlash(me.c, 1);
+          audio3d.fight('swing', 1);
+          nudge = nextNudge(nudge, 'hit', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
           h.sfx?.('break');
           haptic('break');
           if (at) {
@@ -1294,6 +1329,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         h.ping?.(at, false);
         return true;
       }
+      if (!fightOn(r, (id) => mobs.shown(id)) && knockSolid(r, at)) {
+        press = null;
+        return true;
+      }
       press = { kind: 'walk', id: null, at };
       steer(at);
       return true;
@@ -1452,9 +1491,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       aim.track(disp, steerer.dir ?? (sp ? { x: sp.x - disp.x, y: sp.y - disp.y } : null));
       const thumbsOn = (h.thumbs?.() ?? false) && r.status === 'active';
       fight.meaning(thumbsOn ? actionLabel(r, false) : null);
-      const tgt = thumbsOn ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
+      const tgt = thumbsOn ? aim.ringTarget(r, r.timeMs + r.carryMs) : r.status === 'active' ? attackTarget(r) : null;
       const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
-      ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
+      // 1 JAN: the mark also without the thumbs scheme: under the foe Hit takes, else round the pot or crate it breaks.
+      const pot = r.status !== 'active' || (thumbsOn && useTarget(r)) ? null : smashInReach(r);
+      const mark = tp ?? pot;
+      ring.show(mark ? { x: mark.x / U, z: mark.y / U } : null, t, prefersReducedMotion());
       // CRYPT 10 DEC LANDMARK WAKE: walking up to the floor's landmark wakes it once: its line, a cool light pillar, and the stairs
       // arrow from then on (the way down before the stairs were seen). Look only.
       if (landmark && !woken && r.status === 'active' && landmarkNear(landmark, disp.x, disp.y, U)) {

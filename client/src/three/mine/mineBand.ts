@@ -116,13 +116,16 @@ export function mistHex(b: MineBandLook): string {
 }
 
 /** What a dressing piece becomes in a band: brown caps in the earth, glow caps in the quartz; nothing grows in the obsidian (ember cracks). */
-export function bandDressKind(kind: DressKind, band: MineBandId): DressKind {
+export function bandDressKind(kind: DressKind, band: MineBandId): DressKind | null {
   if (kind === 'mushroom') return band === 'earth' || band === 'hollow' ? 'brown_cap' : band === 'quartz' ? 'glow_cap' : band === 'obsidian' ? 'ember' : kind;
   if (kind === 'puddle' && band === 'obsidian') return 'ember';
-  if (kind === 'timber' && (band === 'quartz' || band === 'obsidian')) return 'stalagmite';
+  if (kind === 'timber' && (band === 'quartz' || band === 'obsidian')) return null; // too deep for the old miners; a dripstone here read as a rock you can dig (1 Jan)
   return kind;
 }
 
 export function bandDress(plan: readonly DressPiece[], band: MineBandId): DressPiece[] {
-  return plan.map((p) => ({ ...p, kind: bandDressKind(p.kind, band) }));
+  return plan.flatMap((p) => {
+    const kind = bandDressKind(p.kind, band);
+    return kind ? [{ ...p, kind }] : [];
+  });
 }

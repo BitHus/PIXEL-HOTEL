@@ -5,8 +5,9 @@ import { cellHash } from './mineLayout.ts';
 import type { DressKind, DressPiece } from './caveDress.ts';
 
 export interface ShaftLook {
-  /** What stands about, and how many pieces. */
-  piece: DressKind;
+  /** What stands about, and how many pieces. Null (1 Jan): nothing, for what would stand there looks like ore or crystal you can dig; the real
+   *  ones of this floor are the sight. */
+  piece: DressKind | null;
   count: number;
   /** The colour of the shaft (its card, its pieces' own light and the sign). */
   light: PaletteName;
@@ -25,16 +26,18 @@ export function shaftLook(s: MineShaft): ShaftLook {
   switch (s.id) {
     case 'spring': return { piece: 'spring', count: 7, light: 'cyan', lamp: 'cyan', pull: 0.5, speck: 'white' };
     case 'grove': return { piece: 'bigcap', count: 16, light: 'lime', lamp: 'lime', pull: 0.45, speck: 'lime' };
-    case 'rift': return { piece: 'cluster', count: 16, light: 'orchid', lamp: 'orchid', pull: 0.5, speck: 'rose' };
+    case 'rift': return { piece: null, count: 0, light: 'orchid', lamp: 'orchid', pull: 0.5, speck: 'rose' };
     case 'works': return { piece: 'scaffold', count: 12, light: 'butter', lamp: 'butter', pull: 0.5, speck: null };
     // A pale lamp, so the ore keeps its own colour against the rock.
-    case 'lode': return { piece: 'orevein', count: 26, light: ORE_LIGHT[s.ore ?? 'iron']!, lamp: 'silver', pull: 0.6, speck: ORE_LIGHT[s.ore ?? 'iron']! };
+    case 'lode': return { piece: null, count: 0, light: ORE_LIGHT[s.ore ?? 'iron']!, lamp: 'silver', pull: 0.6, speck: ORE_LIGHT[s.ore ?? 'iron']! };
   }
 }
 
 /** Where a shaft's pieces stand: `ok` = free floor a piece may take, `push` = the way to the rock beside a cell (null = none). A few near the
  *  spot where you come down, the rest all over; pools lie in the open, the rest hugs the rock. Hashed: a floor always looks the same. */
 export function shaftPieces(run: DungeonRun, look: ShaftLook, ok: (cell: number) => boolean, push: (c: number, r: number) => { dx: number; dz: number } | null): DressPiece[] {
+  const { piece } = look;
+  if (!piece) return [];
   const { cols } = run.map;
   const sc = Math.floor(run.map.spawn.x / DUNGEON_BLOCK);
   const sr = Math.floor(run.map.spawn.y / DUNGEON_BLOCK);
@@ -59,9 +62,9 @@ export function shaftPieces(run: DungeonRun, look: ShaftLook, ok: (cell: number)
   const byCell = new Map(spots.map((x) => [x.cell, x]));
   return taken.map((cell) => {
     const p = byCell.get(cell)!.p;
-    const k = pool ? 0 : look.piece === 'orevein' ? 0.3 : 0.24;
-    // A scaffold and a vein face the room; the rest turns any way.
-    const yaw = p && (look.piece === 'scaffold' || look.piece === 'orevein') ? Math.atan2(-p.dx, -p.dz) : cellHash(cell, 62) * Math.PI * 2;
-    return { kind: look.piece, cell, x: (cell % cols) + 0.5 + (p?.dx ?? 0) * k, z: Math.floor(cell / cols) + 0.5 + (p?.dz ?? 0) * k, yaw, scale: (look.piece === 'puddle' ? 1.7 : 0.85) + cellHash(cell, 63) * 0.4 };
+    const k = pool ? 0 : 0.24;
+    // A scaffold faces the room; the rest turns any way.
+    const yaw = p && piece === 'scaffold' ? Math.atan2(-p.dx, -p.dz) : cellHash(cell, 62) * Math.PI * 2;
+    return { kind: piece, cell, x: (cell % cols) + 0.5 + (p?.dx ?? 0) * k, z: Math.floor(cell / cols) + 0.5 + (p?.dz ?? 0) * k, yaw, scale: (look.piece === 'puddle' ? 1.7 : 0.85) + cellHash(cell, 63) * 0.4 };
   });
 }

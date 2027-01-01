@@ -1,6 +1,6 @@
 // RUN 3D-3 #8: a pressed mine block the rule cannot reach (a diagonal block with solid sides, or one with no open side on a path):
 // the client digs TOWARD it instead, one block next to the avatar on the way there (the larger axis first). Pure, tested.
-import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, digHoldReady, getMineBlock, heartGuarded, isFoe, type DungeonRun } from '@pixel-hotel/shared';
+import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, digHoldReady, getMineBlock, heartGuarded, isFoe, oreSizeAt, type DungeonRun } from '@pixel-hotel/shared';
 import { diggableCell } from './mineLayout.ts';
 
 /** A steering click would erase the timed tap. Wait through its ready tick, never through an approach walk. */
@@ -44,6 +44,17 @@ export function canBreak(run: DungeonRun, cell: number): boolean {
   if (getMineBlock(kind).hard && !run.player?.minesMithril) return false;
   return !(dig.cave && cell === dig.ladder && dig.guardian && run.enemies.some((e) => e.id === dig.guardian!.id && e.hp > 0));
 }
+
+/** WHAT CAN I HIT (1 Jan): the mark under the rock the Dig button takes. `shut` = it will not give way (mithril without a steel pickaxe, the
+ *  locked chest, the guarded ladder). A lantern of the ring answers a tap, so it is not shut. */
+export function digMark(run: DungeonRun, cell: number): { x: number; z: number; size: number; shut: boolean } {
+  const kind = run.dig!.kinds[cell];
+  const big = run.dig!.hearts?.some((h) => h.cell === cell) ? 1.5 : oreSizeAt(run.dig, cell) === 'big' ? 1.2 : 1;
+  const lamp = kind === 'lantern_dark' || kind === 'lantern_lit';
+  return { x: (cell % run.map.cols) + 0.5, z: Math.floor(cell / run.map.cols) + 0.5, size: lamp ? 1 : DIG_MARK_SIZE * big, shut: !lamp && !canBreak(run, cell) };
+}
+/** The ring runs round the foot of a rock (it fills most of its cell). */
+const DIG_MARK_SIZE = 1.4;
 
 /** A refusal or confirmed lantern flip ends this hold on that cell. An ignored cooldown press has no event. */
 export function finishedDigCell(events: DungeonRun['events']): number | null {

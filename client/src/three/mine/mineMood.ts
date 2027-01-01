@@ -7,7 +7,7 @@ import { shaftLook, type ShaftLook } from './shaftLook.ts';
 export const MOOD_LOOKS: Readonly<Record<MineMoodId, ShaftLook>> = {
   flooded: { piece: 'puddle', count: 18, light: 'sky', lamp: 'sky', pull: 0.45, speck: 'cyan' },
   mushroom: { piece: 'bigcap', count: 14, light: 'lime', lamp: 'lime', pull: 0.4, speck: 'lime' },
-  crystal: { piece: 'cluster', count: 14, light: 'orchid', lamp: 'orchid', pull: 0.45, speck: 'rose' },
+  crystal: { piece: null, count: 0, light: 'orchid', lamp: 'orchid', pull: 0.45, speck: 'rose' },
   works: { piece: 'scaffold', count: 9, light: 'butter', lamp: 'butter', pull: 0.45, speck: null },
   dark: { piece: 'lantern', count: 12, light: 'clay', lamp: 'butter', pull: 0.4, speck: null, dim: 0.68 },
 };
