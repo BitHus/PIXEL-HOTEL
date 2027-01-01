@@ -19,7 +19,7 @@ export interface HotelShapePickerHooks {
 export function hotelShapePicker(room: Room, items: readonly FurnitureItem[], hotelRoomId: number, h: HotelShapePickerHooks): HTMLElement | null {
   if (!suiteShapeOpen(room, items, hotelRoomId)) return null;
   const box = el('div', 'hotel-shape');
-  box.append(el('div', 'divider'), el('h3', '', 'Room shape'), el('div', 'panel-info', 'Free while the room is empty.'));
+  box.append(el('div', 'divider'), el('h3', '', 'Room shape'), el('div', 'panel-info', 'Choose for free before decorating. You can only change the shape in an empty level 1 room.'));
   const grid = el('div', 'cm3d-shapes');
   grid.setAttribute('role', 'radiogroup');
   grid.setAttribute('aria-label', 'Room shape');
@@ -63,5 +63,5 @@ export function maybeShapeHint(room: Room, items: readonly FurnitureItem[], hote
   } catch {
     return;
   }
-  toast('Your room: pick its shape in Menu, then Remodel.');
+  toast('Pick a shape in Menu, then Remodel. Your room must still be empty.');
 }

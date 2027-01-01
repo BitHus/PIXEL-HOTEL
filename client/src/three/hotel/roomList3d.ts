@@ -1,4 +1,4 @@
-import { suitePicture } from './suitePhoto.ts';
+import { SUITE_PHOTO_EVENT, suitePicture } from './suitePhoto.ts';
 import { stepChoice, el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -16,6 +16,7 @@ interface RoomActions {
   toast(text: string): void;
   residents(): RoomRow[];
   here(): boolean;
+  landing(): boolean;
   mine(): void;
   lobby(): void;
   resident(id: string): void;
@@ -98,18 +99,29 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
       lastResidents = residentKey;
     }
     heading.textContent = "Players’ rooms" + (d?.stale && rows.length ? ' · A moment ago' : '');
-    const line = d?.rows.length && here ? 'No matching players.' : playerLine(!!d?.member, here, !!d?.available);
+    const needsLobby = actions.landing() && d?.member && !d.rows.length;
+    const line = needsLobby ? 'Go to the lobby for the latest list' :
+      d?.rows.length && here ? 'No matching players.' : playerLine(!!d?.member, here, !!d?.available);
     const playerKey = JSON.stringify([rows, rows.length ? '' : line, !!d?.member]);
     if (lastPlayers === playerKey) return;
     lastPlayers = playerKey;
     const list = rows.map(r => {
       const b = card('player', r.name + "'s room", r.again ? 'Visit again' : r.name, r.badge, () => void visit(r.name));
+      // Open doors carry no photos. Give the hotel illustration a stable colour per public name.
+      let hue = 0;
+      for (const c of r.name.toLowerCase()) hue = (33 * hue + c.charCodeAt(0)) % 360;
+      b.style.setProperty('--hotel-hue', hue + 'deg');
       b.disabled = r.full;
       return b;
     });
     players.replaceChildren(...list);
     if (!rows.length) {
-      if (!d?.member) {
+      if (needsLobby) {
+        const lobby = el('button', 'hotel-line', line);
+        lobby.type = 'button';
+        lobby.onclick = () => { if (!pending) actions.lobby(); };
+        players.append(lobby);
+      } else if (!d?.member) {
         const online = el('button','hotel-line',line);
         online.type = 'button';
         online.onclick = () => { const current = onlineLinks(); return current ? current.goOnline() : actions.offline(); };
@@ -126,10 +138,11 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
       e.preventDefault();
       if (pending) return;
       const name = search.value.trim();
-      const doors = onlineLinks()?.roomDoors().rows ?? [];
-      const id = residentForGo(actions.residents(), doors, name);
+      const doors = actions.here() ? onlineLinks()?.roomDoors().rows ?? [] : [];
+      const residents = actions.residents();
+      const id = residentForGo(residents, doors, name);
       if (id) actions.resident(id);
-      else void visit(playerForGo(doors, name) ?? name);
+      else void visit(playerForGo(doors, name, residents) ?? name);
     }
   };
   panels.add('rooms', shell.el, () => {
@@ -140,6 +153,14 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
     shell.body.scrollTop = 0;
   });
   globalThis.addEventListener?.(ROOMS_REFRESH_EVENT, refresh);
+  globalThis.addEventListener?.(SUITE_PHOTO_EVENT, () => {
+    if (panels.open !== 'rooms') return;
+    const img = top.querySelector<HTMLImageElement>('[data-room=mine] img');
+    if (img) {
+      img.hidden = false;
+      img.src = picture('mine');
+    }
+  });
   return { refresh, error };
 }
 

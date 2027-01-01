@@ -33,6 +33,7 @@ import { viewItemsOf } from '../hotel/publicGuard.ts';
 import type { Square3d } from '../square/square3d.ts';
 import { createRoomList } from '../hotel/roomList3d.ts';
 import { enterFromLand } from '../hotel/roomListModel.ts';
+import { hotelLanding } from '../online/openDoorsModel.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { bigCatchToday } from '../outdoors/bigCatchWire3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
@@ -481,7 +482,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   const list = createRoomList(h.ui, panels, {
     toast,
     residents: () => hotel?.source.rows() ?? [],
-    here: () => !away() && (!!square?.inSquare || view.room.id === HOTEL_LOBBY_ID || !!visit?.inside),
+    here: () => !away() && (!!square?.inSquare || view.room.id === HOTEL_LOBBY_ID || hotelLanding(view.room.id) || !!visit?.inside),
+    landing: () => !away() && hotelLanding(view.room.id),
     mine: () => goPlace('hotel'),
     lobby: goGrand,
     resident: id => void toTown(() => hotel?.visitRoom(id)),

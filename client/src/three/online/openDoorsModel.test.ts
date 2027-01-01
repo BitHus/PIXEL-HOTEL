@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { applyDoors, doorsAskDue, listedHere, newDoorsState, recentVisit, roomDoors, todayExtrasOf, visitAgain } from './openDoorsModel.ts';
 
 describe('open doors model', () => {
-  it('only a visitor may use the last listing for two minutes from the answer, never from a later request', () => {
+  it('visitors and landings may use the last listing for two minutes from the answer, never from a later request', () => {
     const rows = [{ name: 'Ann', inside: 3 }];
     const doors = { ...applyDoors(newDoorsState(), { on: true, rows }, 500), askedAt: 2500 };
     const context = { member: 'Lou', connected: true, joined: 'room:ann' as const, visiting: true, until: 0, now: 120499, recent: recentVisit('Lou', 'Ann') };
     expect(roomDoors(doors, context)).toMatchObject({ rows, stale: true, again: null });
     expect(roomDoors(doors, { ...context, now: 120500 })).toMatchObject({ rows: [], stale: false });
     expect(roomDoors(doors, { ...context, visiting: false }).rows).toEqual([]);
+    const upstairs = { ...context, visiting: false, landing: true, joined: null };
+    expect(roomDoors(doors, upstairs)).toMatchObject({ rows, stale: true, again: null });
+    expect(roomDoors(doors, { ...upstairs, now: 120500 }).rows).toEqual([]);
+    expect(roomDoors(doors, { ...upstairs, connected: false }).rows).toEqual([]);
+    expect(roomDoors(doors, { ...upstairs, member: null }).rows).toEqual([]);
     expect(roomDoors(doors, { ...context, member: null }).rows).toEqual([]);
     expect(roomDoors(doors, { ...context, connected: false })).toMatchObject({ rows: [], available: false });
     expect(roomDoors(applyDoors(doors, { on: false, rows }, 501), context)).toMatchObject({ rows: [], available: false });

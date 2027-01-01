@@ -105,6 +105,9 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   const dust = dustStart();
   const visualStep = roomVisualStep();
   let suiteOnScreen = false;
+  let photoItems: RoomView3d['items'] | undefined;
+  let photoRoom: RoomView3d['room'] | undefined;
+  let photoAt = Infinity;
   const runTicks = (now: number): void => {
     for (const tick of h.ticks) tick(now);
   };
@@ -229,9 +232,22 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     const through = (eye === rig.camera && (places.current.shade === true || townAvatar() !== null)) || view.avatarBehind;
     xray.update(me.c.root, (through || behind) && me.c.root.visible, through ? 'through' : false);
     view.world.cull?.(eye); // SQ3: the square's tight box cull (after every camera move of this frame)
-    // One extra overview frame on departure. Never photograph the arrival or a public room.
+    // RoomView replaces these references on edits. Wait for a pause and keep drag previews out.
     const suite = view.room.kind === 'hotel' && places.own && eye === rig.camera;
-    if (suiteOnScreen && places.switching && suite) rememberRoom(stage.renderer, stage.scene, rig.camera, view, side);
+    if (suite && !places.switching) {
+      if (photoRoom !== view.room || photoItems !== view.items) {
+        photoRoom = view.room;
+        photoItems = view.items;
+        photoAt = now + 650;
+      }
+      if (now >= photoAt && !build.placer.active && !h.painting()) {
+        rememberRoom(stage.renderer, stage.scene, rig.camera, view, side);
+        photoAt = Infinity;
+      }
+    } else {
+      if (suiteOnScreen && places.switching && suite) rememberRoom(stage.renderer, stage.scene, rig.camera, view, side);
+      photoRoom = photoItems = undefined;
+    }
     suiteOnScreen = suite && !places.switching;
     const draw = (): void => stage.renderer.render(stage.scene, eye);
     if (!worldCovered() && (eye !== rig.camera || !worldResting())) eye !== rig.camera && h.drawEye ? h.drawEye(draw) : draw(); // a drawn close look fills a phone's screen

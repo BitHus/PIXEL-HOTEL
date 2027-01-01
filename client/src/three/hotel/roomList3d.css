@@ -11,6 +11,7 @@
 #ui .hotel-card small { font-size:13px; color:#e4c59b; margin-bottom:3px; }
 #ui .hotel-photo { display:block; width:100%; aspect-ratio:8/5; position:relative; overflow:hidden; border-radius:6px; background:#201518; }
 #ui .hotel-photo img { width:100%; height:100%; object-fit:cover; }
+#ui [data-room=player] img { filter:hue-rotate(var(--hotel-hue)); }
 #ui .hotel-badge { position:absolute; top:4px; right:4px; border-radius:5px; background:#ead4aa; color:#301c19; padding:2px 5px; font-size:12px; }
 #ui [data-room=player] .hotel-badge { background:#151327ef; color:white; font-size:15px; }
 #ui .hotel-grid:first-child button { padding:0; border-width:2px; overflow:hidden; }
