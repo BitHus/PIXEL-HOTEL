@@ -1,3 +1,5 @@
+- 1 Jan (local). Volume sliders show percentages and preserve records, Sound fx previews a click, and the bard and barrel organ follow Music.
+- 1 Jan (local). Enter opens a unique player match, room cards have distinct colours, and upstairs you can see recent listings. The stair barrier is clearer, the shape tip comes before decorating and your room photo updates as you furnish it.
 - 1 Jan (local). Use arrows and Enter on the world map and hotel list. Press O to open or close the tavern, L to ring the bell. Hover over action buttons for more shortcuts.
 - 1 Jan (local). Press U to trace the way back in the mine. B stays with building. The hotel lift takes priority over hotbar numbers, and fishing takes priority over roof rotation and jumping.
 - 1 Jan (local). Only the paid button spends another bowling ticket. The claw booth shows tries left and disables Play at zero. Weak darts land lower. Enter and Space work on Mug Tower's replay and close buttons.
