@@ -481,7 +481,7 @@ export function setupBeach3d(h: Beach3dHooks) {
       if (!shown) return [];
       const out = KEYS.filter((k) => (k !== 'cave' || caveOpen) && shown.ready(k)).flatMap((k) => {
         const p = shown.where(k);
-        const act = toolOf(k) ?? (k === 'event' || k === 'secret:bell' ? 'look' : k.startsWith('dig') ? 'dig' : 'open');
+        const act = toolOf(k) ?? (k === 'secret:bell' ? 'ring' : k === 'event' ? 'look' : k.startsWith('dig') ? 'dig' : 'open');
         return p ? [thingCue(k, p.x, p.z, k === 'secret:rowboat' ? 0.9 : 0.5, 0.95, act, { y: p.y, quiet: k !== 'event' && k !== 'cave' })] : []; // digs and secrets keep their glint: finding them is the fun
       });
       if (stormBottleProgress(seen) === 'shore') out.push(thingCue('bottle', B.bottle.x, B.bottle.y, 0.4, 0.7, 'open', { y: feetY(B.bottle.x, B.bottle.y) }));
@@ -489,8 +489,8 @@ export function setupBeach3d(h: Beach3dHooks) {
       if (nella) out.push(personCue('nella', counter, 'shop', { ...sellerIcon('nella'), over: { x: B.nella.x, z: B.nella.y }, body: { x: B.nella.x, z: B.nella.y - 0.9, hw: 1.9, hd: 1.9, h: 2.2 }, y: feetY(B.counter.x, B.counter.y) }));
       if (hobb) out.push(personCue('hobb', { x: B.keeper.x * U, y: B.keeper.y * U }, 'talk', { y: feetY(B.keeper.x, B.keeper.y), quiet: true }));
       out.push(thingCue('post', 14.5, 14.5, 0.4, 1.8, 'look', { y: feetY(14.5, 14.5), quiet: true }));
-      if (high()) out.push(thingCue('lamp', B.tower.x, B.tower.y, 0.95, 1.8, 'light', { y: SOUTH_BEACH_TOWER_H, quiet: stormBottleProgress(seen) !== 'lighthouse' }));
-      if (lookout) out.push(thingCue('snow', lookoutPile[0], lookoutPile[1], 0.7, 1.3, 'dig', { y: feetY(lookoutPile[0], lookoutPile[1]), quiet: true }));
+      if (high()) out.push(thingCue('lamp', B.tower.x, B.tower.y, 0.95, 1.8, stormBottleProgress(seen) === 'lighthouse' ? 'light' : 'look', { y: SOUTH_BEACH_TOWER_H, quiet: stormBottleProgress(seen) !== 'lighthouse' }));
+      if (lookout) out.push(thingCue('snow', lookoutPile[0], lookoutPile[1], 0.7, 1.3, 'build', { y: feetY(lookoutPile[0], lookoutPile[1]), quiet: true }));
       return out;
     },
     claims: (ray) => (things?.pick(ray) ?? null) !== null || pickBox(ray) !== null,

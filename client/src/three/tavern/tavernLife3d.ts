@@ -9,7 +9,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  NO_GUEST, stoveBatchMaxOf, tapFor, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  NO_GUEST, stoveBatchMaxOf, tapFor, trayFull, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, machineState, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   standPointFor, tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, isRestock, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, isFoodId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor, type SeasonLook,
   BAR_PATIENCE_WARN_MS,
@@ -48,7 +48,8 @@ import { TableCandles3d } from './tableCandles3d.ts';
 import { FeastCandles3d } from './feastCandles3d.ts';
 import { seasonWatch } from '../game/seasonWatch.ts';
 import { TavernMoments3d } from './moments3d.ts';
-import { seatHeight, wantedItem } from './guestPose.ts';
+import { CUE_WORD } from '../core/nearCue.ts';
+import { guestAction, seatHeight, wantedItem } from './guestPose.ts';
 import { isThrone, throneDip, throneWatchers } from './throneSeat.ts';
 import { stationRings } from './stationTimer.ts';
 import { stageOpen } from '../game/stageStore.ts';
@@ -364,12 +365,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   function tapGuest(id: number, fromDisc: boolean): boolean {
     const guest = store.view.guests.find(g => g.id === id);
     // A vanished order must never turn a stale disc tap into a free treat or a different delivery.
-    if (!guest || (fromDisc && !wantedItem(guest))) return false;
-    if (canTreat(store.view, id)) {
+    if (!guest) return false;
+    const action = guestAction(store.view, guest, fromDisc);
+    if (action === 'treat') {
       house.tap(id);
       return true;
     }
-    if (guest.phase !== 'order' && !guestsTrayCanServe(store.view).includes(id)) return false;
+    if (!action) return false;
     void serveTap(id);
     return true;
   }
@@ -914,15 +916,16 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     freeTrip = store.view.serveQueue.length === 0;
     if (!(await api.pourAt(uid, slot)) && !store.view.toTap && !pour.waiting) toast('Finish serving first.');
   }
-  function tapStandAt(uid: number, slot: number): void {
+  function standAction(uid: number, ray: THREE.Raycaster) {
+    const slot = sideAt(uid, h.toScreen(ray.ray.at(1, new THREE.Vector3()))) ?? 0;
     const taps = store.view.taps;
     const has = (s: number): boolean => tapOf(taps, uid, s) !== undefined;
-    if (guideStation() === uid && tapCards([uid], taps, store.inv.materials, tapCapOf(store.skills)).some((c) => c.options.length > 0)) return panels.openTaps(uid);
-    if (has(slot)) return void pourAt(uid, slot);
+    if (guideStation() === uid && tapCards([uid], taps, store.inv.materials, tapCapOf(store.skills)).some((c) => c.options.length > 0)) return { act: 'open', slot: undefined } as const;
+    if (has(slot)) return { act: 'pour', slot } as const;
     // The other tap pours and the bag has nothing for this one: a near miss, not a wish to fill it.
     const fills = tapCards([uid], taps, store.inv.materials, tapCapOf(store.skills)).some((c) => c.slot === slot && c.options.length > 0);
-    if (has(1 - slot) && !fills) return void pourAt(uid, 1 - slot);
-    panels.openTaps(uid, slot);
+    if (has(1 - slot) && !fills) return { act: 'pour', slot: 1 - slot } as const;
+    return { act: 'open', slot } as const;
   }
 
   /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */
@@ -1635,6 +1638,31 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       gifts.itemsMoved();
       looks();
     },
+    /** Read the click target without starting a walk or using anything. */
+    hoverWord(ray: THREE.Raycaster, disc: number | null, itemWord: (item: FurnitureItem) => string | null): string | null {
+      const guestWord = (id: number) => {
+        const g = store.view.guests.find((guest) => guest.id === id);
+        const act = g && guestAction(store.view, g, disc !== null);
+        return act ? CUE_WORD[act] : null;
+      };
+      if (disc !== null) return guestWord(disc);
+      if (giftFirst(ray)) return CUE_WORD.open;
+      const item = room.pick(ray);
+      const type = item && getFurnitureType(item.typeId);
+      if (type?.claw) return CUE_WORD.play;
+      if (type?.cooks || type?.brews || chain.claims(item, ray.ray)) {
+        const state = machineState(store.view, item?.uid ?? OVEN_UID, Date.now());
+        if (state === 'ready') return 'Take';
+        if (state === 'cooking') return 'Check';
+        return type?.brews ? CUE_WORD.brew : CUE_WORD.cook;
+      }
+      if (item && type?.casks) return itemWord(item);
+      const id = guests.pick(ray, room.groundPoint(ray));
+      const word = id === null ? null : guestWord(id);
+      if (word) return word;
+      if (item && type?.taps) return CUE_WORD[standAction(item.uid, ray).act];
+      return item && itemWord(item);
+    },
     /** True when the tap ray is on a guest (the cat then leaves the tap to them). */
     guestUnder(ray: THREE.Raycaster): boolean {
       return guests.pick(ray, null) !== null;
@@ -1685,7 +1713,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }
       if (type.taps) {
         // Aimed at its middle (also by the near-miss help): the tap a guest waits for, else the one that pours.
-        tapStandAt(item.uid, sideAt(item.uid, h.toScreen(ray.ray.at(1, new THREE.Vector3()))) ?? 0);
+        const action = standAction(item.uid, ray);
+        if (action.act === 'pour') void pourAt(item.uid, action.slot);
+        else panels.openTaps(item.uid, action.slot);
       }
       else if (type.stash) panels.openStash(undefined, item.uid);
       else if (type.till || item.typeId === 'bar') panels.openMenu();

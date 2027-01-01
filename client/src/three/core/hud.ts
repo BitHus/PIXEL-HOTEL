@@ -263,7 +263,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
 
   // Keep the DOM and keyboard order in sync with the stack below Menu.
   const col = el('div', 'side-buttons hud3d-col');
-  const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
+  const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel (V)', h.worlds);
+  window.addEventListener?.('keydown', (e) => {
+    if (actionKey(e, 'v', worlds)) worlds.click();
+  });
   const slot = el('span', 'hud3d-slot');
   // HUD 27 DEC (S27-4: the globe hung at 106, 129 or 156 px, by how many discs the place had above it): Worlds is always first, right
   // under Menu; Build, that comes and goes per place, hangs below it. OWNER 28 DEC: no other button here (Catalog and events are in the Menu).

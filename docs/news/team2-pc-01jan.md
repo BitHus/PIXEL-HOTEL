@@ -1,0 +1,1 @@
+- PC (mouse and keyboard): pointing at a thing or a door shows a hand and one word; the big action buttons are a small key label (E, G); V opens the map; the map no longer runs under the hotbar; no grey wall beside you while pouring.

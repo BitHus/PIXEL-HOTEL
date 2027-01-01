@@ -25,6 +25,14 @@ export function viewOf(w: number, h: number): View {
   return { eye: [0.95, 0.98, 3], look: [0.04 - 0.09 * wide, 0.25, MUG.z], fov: 40 };
 }
 
+/** From the set to the lens on the ground (which walls are cut away). A tall phone: square to the bar. A wide screen sees far to the side, and the
+ *  wall beside you stood there as a big grey slab (1 Jan, PC): there it is the lens's real direction, so the wall on its side comes down too. */
+export function eyeGroundOf(yaw: number, w: number, h: number): { x: number; z: number } {
+  const v = viewOf(w, h);
+  const turn = w > h ? Math.atan2(v.eye[0] - v.look[0], v.eye[2] - v.look[2]) : 0;
+  return { x: Math.sin(yaw + turn), z: Math.cos(yaw + turn) };
+}
+
 /** The height of the drink in the glass (from the mug's foot) at a level 0..1. */
 export const drinkY = (level: number): number => MUG.foot + INNER_H * Math.max(0, Math.min(1, level));
 /** The head of foam on it (thick): it comes at once and grows; `over` 0..1 = how far past the green, then it swells over the rim. */

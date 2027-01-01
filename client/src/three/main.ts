@@ -101,8 +101,9 @@ import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settin
 import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
-import { createRoomCues } from './game/roomCues3d.ts';
+import { createRoomCues, roomItemWord } from './game/roomCues3d.ts';
 import { setupRestore3d } from './game/restore3d.ts';
+import { createHover3d } from './core/hover3d.ts';
 import { createNearCue3d } from './core/nearCue3d.ts';
 import { createRoomHand } from './core/handButton3d.ts';
 import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
@@ -779,6 +780,25 @@ async function start(): Promise<void> {
     },
     up: () => input.hand.up(),
   });
+  // PC HOVER (core/hover3d.ts): the mouse over a thing or a door shows a hand and one word.
+  const hover = createHover3d({
+    ui, canvas: stage.canvas,
+    word: (at) => {
+      if (panels.open !== null || hud.menu.isOpen || build.busy || paint.active || lake.fishing || tavern.pour.waiting || tavern.closeUp) return null;
+      if (!realm.active && !runOn() && places.own && view.room.kind === 'shop') {
+        const aim = nearCue.bubbleAt(at) ?? at;
+        const disc = input.discAt(aim);
+        const inHand = blocks.handAt(aim);
+        if (!inHand && forgive.guideDoorAt(aim)) return 'Go';
+        const ray = disc === null ? input.roomAim(aim, inHand).r : rayAt(aim);
+        if (disc === null && restore.spots().some((s) => ray.ray.intersectsBox(s.box))) return 'Repair';
+        const word = tavern.hoverWord(ray, disc, (item) => roomItemWord(item, forgive));
+        if (word || disc !== null) return word;
+        return view.pickDoor(ray) ? 'Go' : null;
+      }
+      return nearCue.hovered(at) ?? (!realm.active && !runOn() && view.pickDoor(rayAt(at)) ? 'Go' : null);
+    },
+  });
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
@@ -849,7 +869,7 @@ async function start(): Promise<void> {
     eyeGround: () => (forge?.scene?.on ? forge.scene.ground() : tavern.eyeGround()),
     drawEye: (render) => (forge?.scene?.on ? forge.scene.draw(stage.scene, render) : tavern.drawEye(render)),
     pondHand: () => lake.pond.inHand,
-    ticks: [bagLift, (now) => forge?.tick(now), tankBag.tick, (now) => nearCue.update(now), () => roomHand.update(), (now) => dog?.tick(now), recipes.tick, followOrders, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), tankBag.tick, (now) => nearCue.update(now), () => roomHand.update(), hover.tick, (now) => dog?.tick(now), recipes.tick, followOrders, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, nextPlace.tick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   performance.mark('pb-wired');
   // The first frame is drawn: the title's last picture goes, and door preloading can start.

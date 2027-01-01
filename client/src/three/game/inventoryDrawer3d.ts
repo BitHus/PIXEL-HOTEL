@@ -279,7 +279,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   };
 
   function idleHint(): string {
-    return 'Tap for hotbar. Hold for info.';
+    return globalThis.matchMedia?.('(pointer: fine) and (hover: hover)').matches ? 'Click for hotbar. Right-click for info.' : 'Tap for hotbar. Hold for info.';
   }
 
   function toggleBait(e: InvEntry): void {

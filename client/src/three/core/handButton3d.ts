@@ -99,6 +99,7 @@ export function createRoomHand(ui: HTMLElement, h: RoomHandHooks): { update(): v
   const btn = el('button', 'hb3d-btn');
   btn.type = 'button';
   const face = handFace(btn, '');
+  btn.append(el('span', 'key-hint', 'E'));
   wrap.append(btn);
   ui.append(wrap);
   let pointer: number | null = null;

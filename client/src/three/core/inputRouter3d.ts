@@ -306,6 +306,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       places.current.hands?.walkedAway();
     },
   });
+  /** A hover must aim at the same guest or piece as the next click. */
+  const roomAim = (at: Screen, inHand: boolean) => {
+    const exact = exactNext || inHand || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
+    return { exact, r: rayAt(exact ? at : forgive.aim(at, me.c.walking)) };
+  };
   /** A tap on the room in play; true = it met a thing (guest, station, door ...), false = open floor. */
   const tapRoom = (at: Screen): boolean => {
     // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
@@ -330,8 +335,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       return true;
     }
     // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
-    const exact = exactNext || inHand || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
-    const r = rayAt(exact ? at : forgive.aim(at, me.c.walking));
+    const { exact, r } = roomAim(at, inHand);
     const ground = view.groundPoint(r);
     if (seatedNow() && tapsSelf(r)) {
       standUp();
@@ -598,7 +602,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     if (build.dragging) build.follow();
     else if (dragAt) paint.move(dragAt);
   };
-  return { stick, stickWalk, buildView, hand };
+  return { stick, stickWalk, buildView, hand, discAt, roomAim };
 }
 
 export type InputRouter3d = ReturnType<typeof setupInputRouter3d>;

@@ -5,11 +5,11 @@ import { getFurnitureType, type FurnitureItem, type InteractKind, type TavernVie
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { readyProduct, stationWait } from '../core/cueBubble.ts';
 import { personCue } from '../core/cueShapes.ts';
-import { furnitureAct, type Cue } from '../core/nearCue.ts';
+import { cueWord, furnitureAct, type Cue } from '../core/nearCue.ts';
 import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { guestPose } from '../tavern/guestPose.ts';
+import { guestAction, guestPose } from '../tavern/guestPose.ts';
 import type { TapForgive3d } from './tapForgive3d.ts';
 
 export interface RoomCuesHooks {
@@ -23,6 +23,14 @@ const STATIONS: ReadonlySet<InteractKind> = new Set(['stove', 'barrel', 'cask', 
 
 /** The bubble hangs no higher than this: a tall cupboard's picture stays beside the doll, not off the screen. */
 const TOP_MAX = 1.9;
+
+export function roomItemWord(item: FurnitureItem, forgive: RoomCuesHooks['forgive']): string | null {
+  const state = forgive.state(item);
+  const type = getFurnitureType(item.typeId);
+  const act = state && furnitureAct(state.kind, type.seats.length > 0, type.use, item.typeId);
+  const ready = readyProduct(item.uid);
+  return act && cueWord({ act, ...(ready ? { ready } : {}) });
+}
 
 export function createRoomCues(h: RoomCuesHooks): () => Cue[] {
   const boxes = new Map<number, { key: string; model: THREE.Object3D; box: THREE.Box3 }>();
@@ -46,7 +54,7 @@ export function createRoomCues(h: RoomCuesHooks): () => Cue[] {
       const type = getFurnitureType(item.typeId);
       const state = h.forgive.state(item);
       const ready = readyProduct(item.uid);
-      const act = state && furnitureAct(state.kind, type.seats.length > 0);
+      const act = state && furnitureAct(state.kind, type.seats.length > 0, type.use, item.typeId);
       if (!state || !act) continue;
       const box = boxOf(item);
       if (!box) continue;
@@ -60,9 +68,12 @@ export function createRoomCues(h: RoomCuesHooks): () => Cue[] {
       const y = item.onItemUid === null || box.min.y < 0.2 ? 0 : box.min.y;
       out.push({ id: `item:${item.uid}`, x, z, y, hw, hd, top: Math.min(TOP_MAX, box.max.y) - y + 0.05, act, ...(icon ? { icon } : {}), ...(ready ? { ready } : {}), ...(wait ? { note: wait.time } : {}), quiet, reach: 1.2 });
     }
-    for (const g of tv?.guests ?? []) {
+    if (!tv) return out;
+    for (const g of tv.guests) {
+      const act = guestAction(tv, g);
+      if (!act) continue;
       const pose = guestPose(g);
-      if (pose.kind !== 'walk') out.push(personCue(`guest:${g.id}`, pose.at, 'talk', { quiet: true }));
+      if (pose.kind !== 'walk') out.push(personCue(`guest:${g.id}`, pose.at, act, { quiet: true }));
     }
     return out;
   };

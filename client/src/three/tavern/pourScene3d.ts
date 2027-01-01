@@ -8,7 +8,7 @@ import { reducedMotion } from '../kit.ts';
 import { Craft } from '../models/craft.ts';
 import { CloseLook3d, END, shader, UP } from './closeLook3d.ts';
 import { easeGlide } from './closeShot.ts';
-import { BOARD_Z, CASK, drinkY, foamT, GRIP, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
+import { BOARD_Z, CASK, drinkY, foamT, GRIP, INNER_H, MUG, NOZZLE_Y, eyeGroundOf, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
 
 export interface PourPicture {
   /** The close look is wanted. */
@@ -227,6 +227,10 @@ export class PourScene3d extends CloseLook3d {
   /** Where the doll stands while the view is close: a step back and aside (world), eased with the glide. */
   step(out: THREE.Vector3): THREE.Vector3 {
     return out.set(STEP.x, 0, STEP.z).applyAxisAngle(UP, this.yaw).multiplyScalar(easeGlide(this.k));
+  }
+
+  override ground(): { x: number; z: number } {
+    return eyeGroundOf(this.yaw, innerWidth, innerHeight);
   }
 
   /** Puts the set on the bar at `at`, with its front to the doll. */
