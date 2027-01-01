@@ -1,1 +1,0 @@
-- 1 Jan (local). Fishing keeps your chosen zoom from cast to catch, even when you cast again.
