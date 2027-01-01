@@ -53,8 +53,10 @@ export interface Hotel3dHooks {
 const HOTEL_CUES: Readonly<Record<string, { act: CueAct; quiet?: boolean }>> = {
   hotel_desk: { act: 'book' }, guest_ledger: { act: 'book', quiet: true }, key_pigeonholes: { act: 'book', quiet: true }, desk_bell: { act: 'talk', quiet: true },
   lift_gate: { act: 'down', quiet: true }, grand_stair: { act: 'down', quiet: true }, upper_arch: { act: 'down', quiet: true }, fire_bowl: { act: 'light', quiet: true },
-  hotel_notice_board: { act: 'read', quiet: true }, portrait_frame: { act: 'look', quiet: true }, welcome_chest: { act: 'open', quiet: true }, welcome_lectern: { act: 'book', quiet: true },
+  hotel_notice_board: { act: 'read', quiet: true }, portrait_frame: { act: 'look', quiet: true }, welcome_lectern: { act: 'book', quiet: true },
 };
+
+const DESK_FRONT = { x: 9 * U, y: 2.5 * U };
 
 const isHome = (s: PublicScene): s is ResidentScene => s.place !== 'lobby' && 'resident' in s.place;
 
@@ -231,9 +233,10 @@ export function setupHotel3d(h: Hotel3dHooks) {
         return goSpot(centre(liftSpotRect()), { at: 'lift' });
       case 'desk_bell':
         // The bell: the keeper looks up and answers (walk to the front of the desk; the directory opens from the desk or the ledger).
-        audio3d.toy('bell');
-        life?.bell(me.pos);
-        return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, null);
+        return walkThen(DESK_FRONT, () => {
+          audio3d.toy('bell');
+          life?.bell(me.pos);
+        });
       case 'grand_stair':
       case 'upper_arch':
         // The upper floors go by lift (the rope is across the stairs): walk to the lift, its plate opens there.
@@ -243,7 +246,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       case 'guest_ledger':
       case 'key_pigeonholes':
         // The keeper's desk: one directory, from the front of the desk.
-        return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, () => h.showTravel(true));
+        return walkThen(DESK_FRONT, () => h.showTravel(true));
       case 'fire_bowl':
         // GH-NEXT lobby life: the fire pops a burst of sparks and the hearth teller looks up with her next line.
         return upTo(hit.uid, () => {
@@ -254,10 +257,8 @@ export function setupHotel3d(h: Hotel3dHooks) {
       case 'portrait_frame':
         // The rooms worth seeing: the list of them, one tap to walk in.
         return upTo(hit.uid, () => h.showTravel(true));
-      case 'welcome_chest':
-        return upTo(hit.uid, () => toast('A welcome gift: opens soon.'));
       case 'welcome_lectern':
-        return upTo(hit.uid, () => toast('Rooms worth seeing. Rules are on the board.'));
+        return upTo(hit.uid, () => toast('Tap the notice board to find a room to visit.'));
       default:
         return;
     }

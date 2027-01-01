@@ -33,12 +33,10 @@ export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooth
 
 export interface Stalls3d {
   readonly group: THREE.Group;
-  /** The stall under a ray (its counter, awning, sign or seller), or null. */
-  pick(ray: THREE.Raycaster): StallId | null;
+  /** Nearest stall box, including the festival booth. Keep its depth for taps through the crowd. */
+  pick(ray: THREE.Raycaster): { stall?: StallId; event?: string; distance: number } | null;
   /** 27 DEC: is the smith's anvil or its forge under this ray? (Ask after pick: it lies inside that stall's box.) */
   pickForge(ray: THREE.Raycaster): boolean;
-  /** BIG-ALL-6: the event whose festival stall is under a ray (the nearest hit), or null. */
-  pickEvent(ray: THREE.Raycaster): string | null;
   /** The seller of a stall turns to the player and nods. */
   greet(id: StallId): void;
   /** BIG-ALL-6: the festival stall's seller waves. */
@@ -307,13 +305,11 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     group,
     pick(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
-      return (hit?.object.userData.stall as StallId | undefined) ?? null;
+      if (!hit) return null;
+      const { stall, event } = hit.object.userData;
+      return { stall, event, distance: hit.distance };
     },
     pickForge: (ray) => !!forge && ray.ray.intersectsBox(forge),
-    pickEvent(ray) {
-      const hit = ray.intersectObjects(hits.children, false)[0];
-      return (hit?.object.userData.event as string | undefined) ?? null;
-    },
     greet(id) {
       const c = sellers.get(id);
       if (!c) return;

@@ -227,6 +227,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
           openPackId = on ? null : p.id;
           fill();
           rows.querySelector<HTMLButtonElement>(`[data-pack="${p.id}"]`)?.focus({ preventScroll: true });
+          if (!on) box.scrollIntoView({ block: 'start' });
         });
         return c;
       }));
@@ -244,6 +245,8 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   /** Keep the input mounted while replacing the whole display, including weekly rows and packs. */
   function showShelf(v: StallView, data: PacksData, head: HTMLElement, normal: HTMLElement[]): void {
     const catalog = [...v.rows, ...(v.odd ?? [])];
+    const forge = v.opens === 'forge' ? textButton('Open the forge', () => h.buys.openForge(), 'primary stall-forge') : null;
+    if (forge) normal.unshift(forge);
     if (!catalog.length) return shell.body.replaceChildren(head, ...normal);
     const search = el('input', 'stall-search');
     search.type = 'search';
@@ -264,7 +267,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       const results = packSection({ ...v, rows: packs }, data);
       if (goods.length) results.push(grid(goods, data.gems, 'stall-all'));
       if (!results.length) results.push(el('p', 'stall-empty', 'Nothing here by that name.'));
-      list.replaceChildren(...results);
+      list.replaceChildren(...(forge ? [forge] : []), ...results);
     };
     search.addEventListener('input', fill);
     fill();
@@ -286,8 +289,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const { gems } = data;
     const out: HTMLElement[] = [];
     if (v.opens === 'forge') {
-      const forge = textButton('Open the forge', () => h.buys.openForge(), 'primary stall-forge');
-      out.push(forge, el('p', 'stall-next', 'Smelt ore into bars and make weapons, armour and tools: the same forge, the same fees.'));
+      out.push(el('p', 'stall-next', 'Smelt ore into bars and make weapons, armour and tools: the same forge, the same fees.'));
     }
     if (v.opens === 'packs') {
       // The catalog's own pack cards: every possible thing and the rank odds in percent, before buying (CLAUDE.md 13).

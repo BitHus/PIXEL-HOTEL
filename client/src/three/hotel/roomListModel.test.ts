@@ -35,8 +35,14 @@ describe('roomsView', () => {
   it('Go opens an exact resident room or owner, preserving exact player visits', () => {
     expect(residentForGo(rows, [], ' MOON hall ')).toBe('b');
     expect(residentForGo(rows, [], 'ann hearth')).toBe('b');
-    expect(residentForGo(rows, [], 'moon')).toBeUndefined();
+    expect(residentForGo(rows, [], 'moon')).toBe('b');
     expect(residentForGo(rows, [{ name: 'Moon Hall', inside: 0 }], 'moon hall')).toBeUndefined();
+  });
+  it('opens a unique partial match and never guesses between search results', () => {
+    expect(residentForGo(rows, [], ' HEAR ')).toBe('b');
+    expect(residentForGo(rows, [], 'a')).toBeUndefined();
+    expect(residentForGo(rows, [{ name: 'Hearst', inside: 0 }], 'hear')).toBeUndefined();
+    expect(residentForGo(rows.slice(0, 1), [], ' ')).toBeUndefined();
   });
   it('keeps the order of the ladder, searches by room and by resident', () => {
     expect(roomsView(rows, '').rows.map((r) => r.id)).toEqual(['a', 'b']);
