@@ -1,3 +1,4 @@
+- 1 Jan (local). A shorter Midwinter hint leaves the market in view. Rooms opens the hotel list, Full screen matches the menu and Settings explains pickup and one-tap carry.
 - 1 Jan (local). Chat bubbles now disappear when players fade out after a lost connection.
 - 1 Jan (local). Workshop Smelt and Max now show the ore and total gem cost and ask before spending.
 - Op de wereldkaart blijven de plaatskaartjes en hun tekst boven de snelbalk.
