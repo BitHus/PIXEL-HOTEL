@@ -111,6 +111,19 @@ const chatOf = async (c: Client, text: string) => (await c.next('chat', (m) => (
 const refusedOf = async (c: Client) => (await c.next('chat_refused')) as Refused;
 
 describe('S3 chat on the hub', () => {
+  it('keeps a player named You from triggering the local send hook on legacy clients', async () => {
+    await start();
+    const token = await account('Alice');
+    // An existing name must stay safe even if new claims are restricted later.
+    db.prepare("UPDATE accounts SET public_name = 'You', public_name_key = 'you' WHERE public_name = 'Alice Pub'").run();
+    const speaker = await joinWith(token);
+    const listener = await joined('Bobby');
+    await say(speaker.c, 'hello there');
+    const line = await chatOf(listener.c, 'hello there');
+    expect(line).toMatchObject({ sid: speaker.sid, name: 'You (player)' });
+    expect(db.prepare('SELECT name FROM chat_log WHERE id = ?').get(line.lineId)).toEqual({ name: 'You' });
+  });
+
   it('PB_CHAT off (the default): a line is refused with reason off', async () => {
     await start({ PB_CHAT: '0' });
     const a = await joined('Alice');

@@ -22,7 +22,7 @@ import type { GiftItem, GiftOut, PlayerGifts, Rank } from '../types.ts';
 export const GIFT_DAILY_MAX = 1;
 /** An unopened gift goes back to the giver's box after this long (ms). */
 export const GIFT_EXPIRE_MS = 14 * 86_400_000;
-/** AU-5: handled gift rows (opened and acknowledged, or refused) are deleted on the server after this long (ms). */
+/** AU-5: handled gifts lose their details after this long (ms). Older servers also deleted the send receipt. */
 export const GIFT_DONE_KEEP_MS = 30 * 86_400_000;
 /** AU-5: the sender shown for a gift whose giver deleted the account (the name is wiped from the row). */
 export const GIFT_FORMER_GIVER = 'a former player';
