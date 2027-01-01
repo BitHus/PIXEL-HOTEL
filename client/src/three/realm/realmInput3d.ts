@@ -439,8 +439,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
     // TESTER 20 DEC B (HIGH): a ripe crop right BESIDE the player (not in front) is harvested too: the button read Plant and planted again.
     const plants = h.realm()?.plants;
     const at = h.harvest?.now();
-    const side = plants && f && at != null ? ripeBeside(plants, f, at) : null;
-    return side && breakable(g, side.x, side.y, side.z) ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
+    const side = plants && f && at != null ? ripeBeside(plants, f, at, g) : null;
+    return side ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
   }
   /**
    * FIRST HARVEST 23 DEC (blind playtest: Punch beside a grown turnip dug a pit): with the fist a grown crop right beside the player goes
@@ -455,12 +455,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (!plants || at == null || !f || !b) return null;
     const mark = h.guidePunch?.();
     if (mark && inRealmReach(f, mark, h.bonus())) return null;
-    const near = ripeBeside(plants, f, at);
+    const near = ripeBeside(plants, f, at, g);
     const front = pickTarget(g, b, w.facing, 'fist', h.bonus());
     if (front && (ripeHost(front) || front.y >= f.y)) return null;
     // FARM 1 JAN: a ripe crop a step or two further still goes before digging a pit in the land's own ground (never before a built block).
-    const side = near ?? (!front || sweepLook(front) !== 'block' && sweepLook(front) !== 'precious' ? ripeInReach(plants, f, at, h.bonus()) : null);
-    return side && breakable(g, side.x, side.y, side.z) ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
+    const side = near ?? (!front || sweepLook(front) !== 'block' && sweepLook(front) !== 'precious' ? ripeInReach(plants, f, at, h.bonus(), g) : null);
+    return side ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
   }
   /** CLARITY 3: the host block of the grown plant `c` is (its host or its own cell), else null. */
   function ripeHost(c: RealmCell): RealmCell | null {
@@ -753,7 +753,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const rested = h.clock() - lastAction >= PICK_REST_S;
     lastAction = h.clock();
     const kind = toolKind(tool);
-    if (repeated && tool && isSeedId(tool) && isFoodSeed(tool) && !seedPunch()) return;
+    if (repeated && kind === 'seed' && !seedPunch()) return;
     if (handTool(kind)) {
       if (!repeated) h.water?.action();
       return;

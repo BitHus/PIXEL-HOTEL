@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Vector3 } from 'three';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
-import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
+import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 const showTag = vi.hoisted(() => vi.fn());
@@ -78,7 +78,7 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { label, input, actions, tick, plants, grid, camera: look };
+  return { label, input, actions, tick, plants, grid, walker, camera: look };
 }
 
 it.each(['action', 'press', 'sweep'] as const)('738 waits for a full hold on Hearthstar via %s', method => {
@@ -684,6 +684,32 @@ it('FARM 1 JAN: Plant sows the next free top instead of the block seed already g
   input.select('hearthstar_seed');
   tick(16);
   expect(showTag).toHaveBeenLastCalledWith('These seeds cannot mix', 180, 200);
+});
+
+it('1366: holding Plant sows one block seed even with another free top', () => {
+  const { input, plants, actions, tick } = controls({ kind: 'planted' });
+  input.select('dirt_seed');
+  input.action(true);
+  plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  input.action(false);
+  expect(actions).toEqual(['plant']);
+});
+
+it.each([1, 2])('1366: a ripe tree on the plate %i steps away cannot hide a reachable crop', distance => {
+  const { input, plants, actions, grid, walker } = controls();
+  walker.body.y = walker.feet.y = 2;
+  for (const x of [4, 5]) {
+    setCell(grid, x, 3, 4, R_AIR);
+    setCell(grid, x, 1, 4, baseCell(grid.gen, grid.seed, x, 1, 4));
+  }
+  setCell(grid, 4, 0, 4 + distance, R_BEDROCK);
+  plants[`4,0,${4 + distance}`] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 4 };
+  setCell(grid, 4, 1, 7, kindIndex(grid, 'dirt'));
+  plants['4,1,7'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  input.action(true);
+  expect(actions).toEqual(['pick']);
 });
 
 it('FARM 1 JAN: a second press of Plant does not stay on the block seed just sown', () => {
