@@ -1239,7 +1239,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
     slideIn(at: Screen): boolean {
       const hit = pick(at);
       const look = hit ? sweepLook(hit) : 'none';
-      if (!hit || (look !== 'block' && look !== 'ripe') || toolKind(tool) !== 'fist') return false;
+      const f = feet();
+      // A block at floor level is the ground you walk over: sliding from one tree to the next never digs it.
+      if (!hit || !f || (look !== 'ripe' && (look !== 'block' || hit.y < f.y)) || toolKind(tool) !== 'fist') return false;
       const cell = { x: hit.x, y: hit.y, z: hit.z };
       held = { kind: 'punch', cell, face: hit, anchor: at, at: h.clock(), placed: new Set(), sweep: startSweep(cell, look) };
       return true;
