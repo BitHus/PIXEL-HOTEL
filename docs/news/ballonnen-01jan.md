@@ -1,1 +1,0 @@
-- 1 Jan (local). Chat bubbles now disappear when players fade out after a lost connection.
