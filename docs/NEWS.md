@@ -1,3 +1,5 @@
+- 31 Dec (local). Small fixes: big fish from an old save hang on the wall, swim in the tank and count as your heaviest, for visitors too; a tap beside the cellar stair no longer sends you up; the bag opens tall enough after many finds; guests take whole bites and sips and walk round bends properly; honest texts after updating a very old save.
+- 31 Dec (local). A new find in the crypt, the mine or anywhere else shows only its picture and name; what you can make with it stays in the Book.
 - 31 Dec (local). Grab all now pours for the guest who still has no drink. Big garden gives its 10 or 20 extra crops on your own land too. All your lands share one crop limit, also the flat island; everything that already grows stays. A stove or brew barrel that is gone gives back exactly the crops it used.
 - 1 Jan (local). Townsfolk no longer get a black disc on top of their sun shadow, and a visited trophy wall always hangs the right fish.
 - 31 Dec (local). Pictures in the bag, the hotbar and the station slots fill their slot and are all about equally big, still in whole pixels; on a PC the bag's cells and the hotbar are larger.
