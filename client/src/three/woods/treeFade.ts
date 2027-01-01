@@ -15,6 +15,8 @@ export const WINDOW_ACROSS = 3;
 export const WINDOW_DOWN = 4.2;
 /** Trees less far before the doll than this only flank it: they stay. */
 const WINDOW_FROM = 1.5;
+/** Wild crowns can cover most of the foreground. Leave only a trace, keeping harvestable trees easier to spot. */
+export const WILD_TREE_OPACITY = 0.06;
 
 /** Does a tree's box reach into the window? `grow` = the hold margin of one that is see-through already. */
 export function inWindow(box: THREE.Box3, me: THREE.Vector3, toCam: THREE.Vector3, grow = 0): boolean {
@@ -54,7 +56,7 @@ export function treeFade(geo: THREE.BufferGeometry, trees: ParkTree[], { instanc
       // A wide crown can surround the doll even when the tree is behind it.
       box.getCenter(centre).sub(me);
       const blocked = centre.x * toCam.x + centre.z * toCam.z > 0 && ray.intersectsBox(bounds) || open && inWindow(box, me, toCam, now < 1 ? 0.3 : 0);
-      const goal = blocked ? FADE_OPACITY : 1;
+      const goal = blocked ? (open ? WILD_TREE_OPACITY : FADE_OPACITY) : 1;
       if (now !== goal) opacity[i] = easeRoof(now, goal, dt);
       any ||= opacity[i]! < 1;
       if (now === goal) continue;

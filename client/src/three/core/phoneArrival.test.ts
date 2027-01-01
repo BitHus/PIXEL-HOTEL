@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { carnivalArrival, carnivalScene, castleArrival, castleScene, createNewPlayer, freeCentre, getFurnitureType, type FurnitureItem, type Point, type Room } from '@pixel-hotel/shared';
+import { carnivalArrival, carnivalScene, castleArrival, castleScene, createNewPlayer, createRoom, freeCentre, getFurnitureType, parkRoom, WOODS, woodsArrival, type FurnitureItem, type Point, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { releaseYaw, rememberYaw } from './cameraPrefs.ts';
 import { createCameraRig } from './cameraRig.ts';
@@ -34,6 +34,27 @@ it.each([0, Math.PI / 2, Math.PI, 3 * Math.PI / 2])('keeps the fair entrance clo
   const rig = frame(carnivalScene(true).room, carnivalArrival());
   expect(rig.camera.zoom).toBeGreaterThanOrEqual(0.6);
   expect(Math.cos(rig.yaw - yaw)).toBeCloseTo(1);
+});
+
+it.each([false, true])('faces the pond path on a portrait phone from town (previous turn: %s)', turned => {
+  const previousYaw = -Math.PI / 2;
+  if (turned) rememberYaw(previousYaw);
+  const rig = frame(parkRoom(createRoom(0, 'lakeside', 1, 0)), woodsArrival('town'));
+  const ground = (x: number, z: number) => rig.toScreen(new Vector3(x, 0, z));
+  const me = ground(WOODS.arrival.x, WOODS.arrival.y);
+  const fork = ground(...WOODS.paths[1]![0]!);
+  const gate = WOODS.exits.town;
+  expect(fork.y).toBeLessThan(me.y - 100);
+  expect(fork.y).toBeGreaterThan(60);
+  expect(fork.x).toBeGreaterThan(36);
+  expect(fork.x).toBeLessThan(324);
+  expect(ground(gate.c + gate.w / 2, gate.r + gate.h / 2).y).toBeGreaterThan(me.y);
+  const mine = WOODS.ways.mine;
+  expect(ground(mine.x, mine.y).x).toBeLessThan(0);
+  if (turned) {
+    rig.setHomeYaw(null);
+    expect(Math.cos(rig.yaw - previousYaw)).toBeCloseTo(1);
+  }
 });
 
 it('keeps the player away from the castle hall edge', () => {

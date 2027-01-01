@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { FADE_OPACITY } from '../square/townFade3d.ts';
-import { inWindow, treeFade } from './treeFade.ts';
+import { inWindow, treeFade, WILD_TREE_OPACITY } from './treeFade.ts';
 import { buildParkWorld } from './woodsScene.ts';
 
 it.each([1, 1 / 60])('keeps a nearby tree faded while standing still (dt: %s)', dt => {
@@ -30,13 +30,14 @@ it('opens the view at the park entrance after a quarter turn without walking, an
     let n = 0;
     for (const m of world.group.children) if (m.name === 'woods-trees' && m instanceof THREE.Mesh) {
       const a = m.geometry.getAttribute('aTreeOpacity').array;
-      const some = a.includes(Math.round(FADE_OPACITY * 255));
+      const some = a.includes(Math.round(WILD_TREE_OPACITY * 255));
       for (const g of m.children) expect(g.visible).toBe(some);
       for (const v of a) if (v < 255) n++;
     }
     return n;
   };
   const before = faded(1);
+  expect(WILD_TREE_OPACITY).toBeLessThan(FADE_OPACITY);
   expect(faded(-1)).toBeGreaterThan(before);
   expect(faded(1)).toBe(before);
 });

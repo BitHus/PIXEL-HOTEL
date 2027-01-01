@@ -454,7 +454,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (face) rig.faceYaw(yaw);
       // KERMIS 25 DEC: onto the fair you look down its main path to the big tent.
       else if (fair && !hasChosenYaw()) rig.faceYaw(CARNIVAL_ARRIVAL_YAW);
-      else if (park && !hasChosenYaw()) rig.faceYaw(PARK_ARRIVAL_YAW);
+      else if (park) rig.faceYaw(PARK_ARRIVAL_YAW);
       faceTavern();
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
       // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.
@@ -464,7 +464,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor. TESTER 3 DEC
       // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
       if (beach) frameBeach(rig, me.pos, freeArea(innerWidth, innerHeight));
-      else if (isParkRoom(room)) frameWoods(rig, me.pos, freeArea(innerWidth, innerHeight));
+      else if (isParkRoom(room)) frameWoods(rig, me.pos, freeArea(innerWidth, innerHeight), park);
       else if (squareFrame(room, face && portrait)) return;
       else if (fair && isPhoneSize() && innerHeight > innerWidth) {
         // The far tent can be a whole screen away at a player-chosen yaw.

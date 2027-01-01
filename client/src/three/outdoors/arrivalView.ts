@@ -112,13 +112,13 @@ export function sideRoadAhead(at: { x: number; y: number }): { x: number; z: num
 
 /** THE PARK: how near the camera stands (the path, the next clearing and the trees round you). */
 export const WOODS_ZOOM = 0.92;
-/** 1 JAN (360x780): in from the town on an upright phone you look down the path to the pond. With the view you came with, the back of the mine's rock or
- *  the crowns behind you could fill the lower half. */
-export const PARK_ARRIVAL_YAW = -Math.PI / 4;
-/** The park's arrival frame: you in the middle of the free area at WOODS_ZOOM. */
-export function frameWoods(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
+/** From town the pond path runs west. Looking straight along it keeps the mine rock out of the foreground. */
+export const PARK_ARRIVAL_YAW = Math.PI / 2;
+/** On the phone's town arrival include the stretch up to the fish stall. */
+export function frameWoods(rig: CameraRig, at: { x: number; y: number }, free: FreeArea, facePond = false): void {
   const me: THREE.Vector3[] = [];
   corners(me, at.x / U - AV_PAD, at.y / U - AV_PAD, 2 * AV_PAD, AV_H);
+  if (facePond) me.push(new THREE.Vector3(at.x / U - 12, 0, at.y / U));
   rig.frame(me, free, WOODS_ZOOM);
 }
 
