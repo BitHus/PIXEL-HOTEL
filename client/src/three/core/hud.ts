@@ -166,10 +166,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     cancelPress();
     ring();
   };
-  window.addEventListener('keydown', (e) => {
+  window.addEventListener?.('keydown', (e) => {
     if (press) return;
     if (actionKey(e, 'o', signBtn)) signBtn.click();
-    if (actionKey(e, 'b', signBtn)) ring();
+    if (actionKey(e, 'l', signBtn)) ring();
   });
   signBtn.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0) return;
@@ -405,7 +405,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     signBtn.title = !signOpen ? 'The tavern is CLOSED: tap to open'
       : nightOn ? (RUSH_REMATCH_ENABLED ? 'The tavern is OPEN: tap to close, hold to race again when available' : 'The tavern is OPEN: tap to close')
       : 'The tavern is OPEN: tap to close, hold to ring the bell';
-    signBtn.title += signOpen ? ' [O] Close, [B] Bell' : ' [O]';
+    signBtn.title += signOpen ? ' [O] Close, [L] Bell' : ' [O]';
     signBtn.setAttribute('aria-label', signBtn.title);
   };
   const setOpen = (open: boolean): void => {
