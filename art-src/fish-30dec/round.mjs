@@ -152,6 +152,50 @@ function unwrap(id,points, uv, indices, width, height, density) {
   });
 }
 
+// Relax the raised patch into the cheek before fitting the paint. Weld UV
+// seams for this operation only. The stall has rotated, scaled copies so
+// locate the patch in painting space and smooth in all three dimensions.
+function settleEye(id, width, height, corners, indices, positions, normals, packed=false) {
+  const [u,v,r]=eyes[id.replace('small/','')];
+  const weld=new Map(), nodes=new Map();
+  for(const i of new Set(indices)){
+    const p=new Vector3().fromArray(positions,3*i);
+    const key=p.toArray().join();
+    if(!weld.has(key)) weld.set(key,{p,near:new Set(),normal:new Vector3(),weight:0});
+    const a=weld.get(key);
+    nodes.set(i,a);
+    const d=Math.hypot(corners[i].x-u*width/500,corners[i].y-v*height/200)/(r*width/500);
+    const raised=/goby|blindfish/.test(id);
+    a.weight=Math.max(a.weight,raised ? .08*ramp(1.6-d) : ramp((2.35-d)/1.1));
+  }
+  for(let k=0;k<indices.length;k+=3)for(let j=0;j<3;j++){
+    const a=nodes.get(indices[k+j]),b=nodes.get(indices[k+(j+1)%3]);
+    a.near.add(b);b.near.add(a);
+  }
+  const patch=[...weld.values()].filter(a=>a.weight);
+  for(let step=0;step<8;step++){
+    for(const a of patch){
+      const mean=new Vector3();
+      for(const b of a.near)mean.add(b.p);
+      a.next=a.p.clone().lerp(mean.divideScalar(a.near.size),.65*a.weight);
+    }
+    for(const a of patch)a.p=a.next;
+  }
+  for(let k=0;k<indices.length;k+=3){
+    const a=nodes.get(indices[k]),b=nodes.get(indices[k+1]),c=nodes.get(indices[k+2]);
+    const n=b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p));
+    a.normal.add(n);b.normal.add(n);c.normal.add(n);
+  }
+  for(const [i,a] of nodes)if(a.weight){
+    a.p.toArray(positions,3*i);
+    const offset=i*(packed?4:3), scale=packed?127:1;
+    const n=new Vector3().fromArray(normals,offset).normalize()
+      .lerp(a.normal.clone().normalize(),Math.min(1,3*a.weight)).normalize();
+    if(packed)n.multiplyScalar(scale).round();
+    n.toArray(normals,offset);
+  }
+}
+
 function read(id){
   const file=fs.readFileSync(source+'/'+id+'.glb');
   const end=20+file.readUInt32LE(12);
@@ -182,8 +226,18 @@ for(const id of [...ids,'small/silver_dace']){
     pts.push(sculpt(id,v));
     v.toArray(p,k);
   }
-  if(stallIds.includes(id)) skins.set(id,{from:uv.slice(),to:uv,width,height});
-  unwrap(id,pts,uv,ix,width,height,width*.90);
+  // The simplified copies have their own topology. Keep their established
+  // atlas transfer independent of how the full-resolution cheek unwraps.
+  if(stallIds.includes(id)){
+    const to=uv.slice();
+    unwrap(id,pts,to,ix,width,height,width*.90);
+    skins.set(id,{from:uv.slice(),to,width,height});
+  }
+  const raised=/goby|blindfish/.test(id);
+  if(raised)unwrap(id,pts,uv,ix,width,height,width*.90);
+  settleEye(id,width,height,pts.map((_,i)=>({x:uv[i*2]*width,y:uv[i*2+1]*height})),ix,p,n);
+  pts.forEach((v,i)=>v.fromArray(p,3*i));
+  if(!raised)unwrap(id,pts,uv,ix,width,height,width*.90);
   const bounds=json.accessors[0];
   for(let j=0;j<3;j++){
     const values=pts.map(v=>v.getComponent(j));
@@ -274,6 +328,7 @@ for (const view of [2,7]) {
       }
       const guard=protectEye(id,width,height,corners,group);
       for(let k=0;k<24;k++)guard();
+      settleEye(id,width,height,corners,group,stall.array(view-2),stall.array(view-1,Int8Array),true);
       for(const i of verts){
         uv[2*i]=Math.round((ox+clamp(corners[i].x/width,.008,.992))*65535/8);
         uv[2*i+1]=Math.round((oy+clamp(corners[i].y/height,.016,.984))*65535/8);

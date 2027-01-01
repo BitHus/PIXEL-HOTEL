@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import { Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import landmarks from '../../../../art-src/fish-30dec/eyes.json';
 import { FISH_DIR, readFish } from './fishModels.testkit.ts';
@@ -26,6 +27,23 @@ async function aspectOf(id: string) {
   const { width, height } = await sharp(bytes.subarray(start, start + image.byteLength)).metadata();
   return width / height;
 }
+
+// Probe the former peaks on both cheeks, independently of the UV mapping.
+// The old diamonds stood 4–6% of body length above this chord.
+it.each([
+  ['mudfin', 0.392, 0.001],
+  ['pebble_perch', 0.403, -0.027],
+  ['flint_bass', 0.381, 0.008],
+] as const)('%s keeps the pupil close to the cheek', (id, x, y) => {
+  const mesh = new Mesh(readFish(id));
+  for (const side of [-1, 1]) {
+    const depth = (offset: number) => {
+      const ray = new Raycaster(new Vector3(x + offset, y, side), new Vector3(0, 0, -side));
+      return side * ray.intersectObject(mesh)[0]!.point.z;
+    };
+    expect(depth(0) - (depth(-0.04) + depth(0.04)) / 2).toBeLessThan(0.015);
+  }
+});
 
 it('maps the eye exactly once to each flank, including the smoking rack', async () => {
   for (const id of [...FISH_MODEL_IDS, 'small/silver_dace']) {

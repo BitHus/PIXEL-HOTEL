@@ -1,5 +1,17 @@
 # Vangsten op 1 januari
 
+## Vlakke ogen, 2 januari lokaal
+
+De geschilderde pupil lag op een hoekige uitstulping van de kop. Gemeten op de oude piek, ten opzichte van de lijn tussen de huid 4% van de vislengte ervoor en erachter, op gelijke hoogte. Alle maten zijn percentages van de vislengte.
+
+| Vis | Vóór 1405 (c59579391) | Na 1405 en 1430 | Nu |
+|---|---:|---:|---:|
+| Mudfin | 5,17 | 5,56 | 1,01 |
+| Pebble perch | 4,42 | 4,68 | 0,48 |
+| Flint bass | 4,58 | 4,98 | 1,08 |
+
+De bredere kop uit 1405 versterkte de bestaande bult. De aanpassing van de huidtekening in 1430 liet de bult staan. Nu strijkt `settleEye` de punten rond de iris glad, ook bij de kleinere modellen van kraam en rookrek. Grondel en grotvis houden hun eigen kopvorm. Bij tijdelijke en springende vissen volgen de gekleurde oogvlakken de driehoeken van de wang. Op `Beelden/vissen-ogen2-01jan.png` is oud de stand van 183918faa.
+
 ## Ogen en vorm, lokale hercontrole
 
 De huid werd op de kop teruggevouwen tot over de geschilderde iris. Daardoor kon dezelfde pupil nogmaals op het voorhoofd verschijnen. De geladen vis krijgt geen extra losse ogen. De tijdelijke vis en de kleine sprong hebben een eigen paar ogen en geen huidfoto.
