@@ -2,7 +2,6 @@
 // the tavern life (guests, bar, taps, kitchen, casks, the night), the commission board tile, the frog's welcome, the cloud save tile
 // and the debug trade window. Order of the Menu rows is the old main.ts order. No rules here.
 import type { LocalGameAPI } from '../../api/localGameAPI.ts';
-import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -61,11 +60,6 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     isNight: () => stage.night,
     toggleNight: () => stage.setNight(!stage.night),
     togglePixel: () => stage.setPixel(!stage.pixel),
-    togglePickup: () => {
-      api.pickupFilter = api.pickupFilter === 'rare' ? 'all' : 'rare';
-      savePrefs(storage, { ...loadPrefs(storage), pickup: api.pickupFilter });
-      return api.pickupFilter;
-    },
     toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
     ringBell: () => tavern.ringBell(),
     // TOWN MAP slice 1: on the castle square Worlds opens the town map (square/worldsRoute.ts); elsewhere the Travel map.

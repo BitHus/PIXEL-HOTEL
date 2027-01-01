@@ -100,18 +100,17 @@ export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | '
   return `${mood.name}. ${r.moodRules ? mood.rule.note : mood.line}`;
 }
 
-/** Preview the crypt sweep without releasing a pack if the player chooses to stay.
+/** Preview the floor sweep without releasing a pack if the player chooses to stay.
  * Overflow comes down too, as ground loot at the player's feet. */
 function downstairs(r: DungeonRun): DungeonRun {
-  if (r.place !== 'crypt') return r;
   const loot = [...(r.drops ?? [])];
-  let gems = r.bag.gems;
+  let gems = r.bag.gems + r.pickups.reduce((sum, g) => sum + g.qty, 0);
   for (const { held } of r.packs ?? []) {
     if (!held) continue;
     loot.push(...held.drops);
     for (const g of held.pickups) gems += g.qty;
   }
-  const { bag } = addToBag(r.bag, loot.filter(d => !d.soft), Infinity);
+  const { bag } = addToBag(r.bag, loot, Infinity);
   return { ...r, bag: { ...bag, gems } };
 }
 

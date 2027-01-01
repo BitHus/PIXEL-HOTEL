@@ -559,12 +559,12 @@ export type RunEvent =
   | { t: 'no_use' }
   | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean; elder?: true }
   | { t: 'level_up'; level: number }
-  /** rank: only for drops that rolled a rank above common (step 9e: the coloured, sparkling drop text). */
-  | { t: 'loot'; item: string; qty: number; rank?: Rank }
+  /** rank: only above common. visualAt: direct reward, already in the bag, draw once in the live reply. */
+  | { t: 'loot'; item: string; qty: number; rank?: Rank; visualAt?: Point }
   | { t: 'left_behind'; item: BagItem }
   /** Gems dropped on the floor at a point (step BG4), and collected into the bag. */
   | { t: 'gem_drop'; id: number; x: number; y: number; qty: number }
-  | { t: 'gem_pickup'; id: number; qty: number }
+  | { t: 'gem_pickup'; id: number; qty: number; visualAt?: Point }
   /** OB-8: a ground drop popped out at a point (it reaches the bag later: then a 'loot' event); full = the bag refused it once. */
   | { t: 'drop'; id: number; item: string; qty: number; rank: Rank; x: number; y: number }
   | { t: 'drop_full'; id: number }
@@ -753,7 +753,7 @@ export interface DungeonRun {
   varied?: true;
   /** SURPRISE LADDER V3 (minePouch.ts): the loot pouches of a mine visit started with them (missing = none, as before). */
   pouches?: PouchState;
-  /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
+  /** Gems on this floor (step BG4), swept into the bag on departure. */
   pickups: GemPickup[];
   /**
    * OB-8 ground drops of this floor (shared/src/drops.ts): dig-mine ore and crypt kill drops land here and the magnet

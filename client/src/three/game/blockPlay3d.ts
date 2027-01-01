@@ -1,3 +1,4 @@
+import { spawnRoomRewards } from './roomDrops3d.ts';
 // BLOCKS AND PLANTS in 3D play (the 3D port of game/blockInput.ts doBlock): place a block, stack it, punch it (hold repeats at the
 // block's cooldown, sliding moves on to the next one), plant a seed (soil or a block top), harvest a ripe plant, splice a second seed
 // into a young plant (asks first like 2D), and walk closer when out of reach, then try again. Drawn by three/blocks/ (BlockLayer3d,
@@ -487,6 +488,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (id && grew > was.length && !isPreciousBlock(id)) undo.note('room', res.room.id, id, { x: c, y: grew - 1, z: r }, !!o.line);
     }
     h.roomChanged(res.room);
+    if (res.kind === 'broken' || res.kind === 'harvested') {
+      spawnRoomRewards(res.gains, { x: (c + 0.5) * BUILD_CELL, y: (r + 0.5) * BUILD_CELL });
+    }
     h.popups.show(res.gains);
     h.bagChanged();
     // BREAK ROW: a break / harvest lets a still-held press carry on to the next thing under the pointer (HoldControl aim).

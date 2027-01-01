@@ -135,6 +135,29 @@ describe('a full run bag never destroys a find (owner 24 Dec)', () => {
     expect(r.lost.slots).toEqual([]);
   });
 
+  it('a full bag keeps loose filler and gems after a reload and immediate rope up', () => {
+    const mine = digRun(['coal']);
+    const loose = { ...lying, item: 'stone', soft: true };
+    const saved = JSON.stringify({ ...mine, bag, drops: [loose], pickups: [{ id: 1, x: 0, y: 0, qty: 5 }] });
+    const out = step(JSON.parse(saved), [{ t: 'leave' }], 0, seededRng(1));
+    expect(out.status).toBe('left');
+    expect(out.banked.slots).toContainEqual({ kind: 'material', id: 'stone', qty: 2 });
+    expect(out.banked.gems).toBe(5);
+    expect(out.pickups).toEqual([]);
+    expect(out.drops).toEqual([]);
+  });
+
+  it('stairs and a second exit cannot lose or multiply loose filler', () => {
+    const mine = digRun(['coal']);
+    const loose = { ...lying, item: 'stone', soft: true };
+    const down = step({ ...mine, status: 'exit_choice', bag, drops: [loose] }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+    expect(down.floor).toBe(2);
+    expect(down.drops).toHaveLength(1);
+    const out = step(down, [{ t: 'leave' }, { t: 'leave' }], 0, seededRng(1));
+    expect(total(out.banked, 'stone')).toBe(2);
+    expect(out.drops).toEqual([]);
+  });
+
   it('going deeper it comes down with you and waits at the new stairs', () => {
     const r = step({ ...testRun(), status: 'exit_choice', bag, drops: [lying] }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
     expect(r.floor).toBe(2);

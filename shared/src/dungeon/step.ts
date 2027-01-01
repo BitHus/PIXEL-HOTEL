@@ -416,7 +416,7 @@ function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): vo
   const paid: Loot[] = [];
   const add = (loot: readonly (Loot & { rank?: Rank })[]): void => {
     paid.push(...loot);
-    addLoot(r, loot);
+    addLoot(r, loot, c);
   };
   add(rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
   // RT2 TODAY'S CRYPT: a 'gilded chests' twist rolls the same table again, ITEMS ONLY (never more gold; the gems below stay as they are).
@@ -600,7 +600,7 @@ function swing(r: DungeonRun, rock: Rock, now: number, rng: Rng): void {
   r.events.push({ t: 'rock_broken', rockId: rock.id });
   const loot: Loot[] = [{ item: `${rock.kind}_ore`, qty: oreQtyOf(rngInt(rng, ROCK_ORE_MIN, ROCK_ORE_MAX), p.skill, rng) }];
   if (rng() < rockGemChanceOf(p.skill)) loot.push({ item: 'gem', qty: 1 });
-  addLoot(r, loot);
+  addLoot(r, loot, rock);
   dropGems(r, 'rock', ROCK_GEM_RANK[rock.kind], rock, rng);
 }
 
@@ -618,7 +618,7 @@ function dropGems(r: DungeonRun, source: GemSource, rank: Rank, at: Point, rng: 
   }
   if (direct) {
     r.bag.gems += qty;
-    r.events.push({ t: 'gem_pickup', id, qty });
+    r.events.push({ t: 'gem_pickup', id, qty, visualAt: { x: at.x, y: at.y } });
     return;
   }
   // GEM STACKS (owner 2 Dec): the amount lies as denomination gems, spread a little round the point (a hash of the id, no rng). One
@@ -656,18 +656,22 @@ function collectGems(r: DungeonRun): void {
   r.pickups = left;
 }
 
-function addLoot(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[]): void {
-  layDown(r, putIn(r, loot, r.player.bagSlots));
+function addLoot(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[], at?: Point): void {
+  layDown(r, putIn(r, loot, r.player.bagSlots, at));
 }
 
 /** Loot into the run bag; what does not fit comes back (never lost: owner 24 Dec). The 'loot' event counts what went in. */
-function putIn(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[], limit?: number): DropItem[] {
+function putIn(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[], limit?: number, at?: Point): DropItem[] {
   const rest: DropItem[] = [];
   for (const l of loot) {
     const added = addToBag(r.bag, [l], limit);
     r.bag = added.bag;
     const left = added.leftBehind.reduce((a, s) => a + (s.kind === 'material' ? s.qty : 1), 0);
-    if (l.qty > left) r.events.push({ t: 'loot', item: l.item, qty: l.qty - left, ...(l.rank && l.rank !== 'common' ? { rank: l.rank } : {}) });
+    if (l.qty > left) r.events.push({
+      t: 'loot', item: l.item, qty: l.qty - left,
+      ...(l.rank && l.rank !== 'common' ? { rank: l.rank } : {}),
+      ...(at && l.item !== 'gold' ? { visualAt: { x: at.x, y: at.y } } : {}),
+    });
     if (left > 0) rest.push({ item: l.item, qty: left, ...(l.rank ? { rank: l.rank } : {}) });
   }
   return rest;
@@ -696,8 +700,7 @@ function dropLoot(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[], at: 
   r.drops = [...have, ...(soft ? drops.map((d) => ({ ...d, soft: true })) : drops)];
   for (const d of drops) r.events.push({ t: 'drop', id: d.id, item: d.item, qty: d.qty, rank: d.rank, x: at.x, y: at.y });
   if (overflow.length > 0) {
-    if (soft) for (const o of overflow) takeDrop(r, { item: o.item, qty: o.qty, rank: o.rank ?? 'common' });
-    else addLoot(r, overflow);
+    addLoot(r, overflow, at);
   }
 }
 
@@ -719,15 +722,17 @@ function tickDrops(r: DungeonRun): void {
 }
 
 /** Leaving the floor (exit, deeper, leave): every drop still lying there goes in the bag (`limit` Infinity = the bag is emptied right after,
- *  so all of it fits); what does not fit comes back for the caller to lay down on the next floor (filler is just left). */
+ *  so all of it fits); what does not fit comes back for the caller to lay down on the next floor. */
 function sweepDrops(r: DungeonRun, limit = r.player.bagSlots): DropItem[] {
   sweepPouches(r); // SURPRISE LADDER V3: a pouch is never left behind
   packFlush(r); // C5: the held loot of a room left unfinished comes along
+  for (const g of r.pickups) r.bag.gems += g.qty;
+  r.pickups = [];
   const all = r.drops ?? [];
   if (all.length === 0) return [];
   r.drops = [];
-  for (const d of all) if (d.soft) takeDrop(r, d);
-  return putIn(r, dropsLoot(all.filter((d) => !d.soft)), limit);
+  // Give ore first claim on slots. Even loose filler comes home if the player leaves immediately.
+  return putIn(r, dropsLoot([...all.filter((d) => !d.soft), ...all.filter((d) => d.soft)]), limit);
 }
 
 /** Death in the crypt: the drops on the floor are lost with the bag (filler is not counted). */
@@ -767,9 +772,9 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   if (!r.met.includes(seenAs)) r.met.push(seenAs);
   if (e.elder) noteElder(r, e.kind, true); // BOOK ELDERS: felled
   gainRunXp(r, xp);
-  if (e.mimic) addLoot(r, rollLoot(getLootTable('golden_chest'), rng));
+  if (e.mimic) addLoot(r, rollLoot(getLootTable('golden_chest'), rng), e);
   // Both boss rolls are banked immediately below, even when the carried bag is full.
-  if (e.kind === 'bone_king') putIn(r, rollLoot(getLootTable('boss'), rng), Infinity);
+  if (e.kind === 'bone_king') putIn(r, rollLoot(getLootTable('boss'), rng), Infinity, e);
   // The enemy's own drop table (step 9e): RARE_DROP_CHANCE per kill, and the table decides the
   // rank. The Bone King always drops. No such drops in the mine (step 9c): there only the M-G mine find below.
   // OB-8: it lands on the ground at the enemy (the boss's goes in at once: its bag is banked in this step).
@@ -778,7 +783,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // C-C: an elder always drops a find from its kind's table (items only; its gem roll below is the kind's usual one).
   if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || elderOf(e) !== null || rng() < RARE_DROP_CHANCE + (moodRuleOf(r)?.dropChancePlus ?? 0))) {
     const drop = rollLoot(getLootTable(enemyTypeOf(e)), rng);
-    if (e.kind === 'bone_king') putIn(r, drop, Infinity);
+    if (e.kind === 'bone_king') putIn(r, drop, Infinity, e);
     else dropLoot(r, drop, e);
   }
   // M-G: a mine critter may drop ONE mine find (bone, crystal, the band's block) on the ground; a hash roll, no rng drawn.
@@ -1015,7 +1020,6 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   r.map = plan.map;
   r.enemies = plan.enemies;
   r.chests = r.varied && !digPlan ? lockChest(plan.map, plan.chests, plan.enemies) : plan.chests;
-  r.pickups = [];
   const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r)) + shaftHeal(shaft, p.maxHp)); // D23 'stair_heal'
   p.hp += healed;
   p.x = plan.map.spawn.x;

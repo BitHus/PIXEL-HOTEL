@@ -42,7 +42,7 @@ export interface Drop {
   state: DropState;
   /** True once the bag could not take it; it stops flying and waits until walked over again. */
   full?: boolean;
-  /** Filler (stone, dirt): never counts as lost; a sweep that cannot fit it just leaves it. */
+  /** Mine filler (stone, dirt): silent on a full bag, swept after ore so it never takes priority. */
   soft?: boolean;
 }
 

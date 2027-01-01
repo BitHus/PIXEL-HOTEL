@@ -1,7 +1,7 @@
 // ROOM DROPS through the GameAPI (LocalGameAPI): a broken block pops its items on the floor, the avatar's magnet takes them on the
 // drops step; the player drops an item and takes it back after the owner delay; the drops are saved with the room.
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, DROP_OWNER_DELAY_MS, applyChange, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { BLOCK_HIT_COOLDOWN_MS, DROP_OWNER_DELAY_MS, applyChange, createNewPlayer, readSave, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -32,7 +32,7 @@ async function steps(api: LocalGameAPI, ms: number) {
 describe('room drops through the GameAPI', () => {
   it('a broken block drops on the floor, then flies into the bag when the avatar is near', async () => {
     t = 1000;
-    const { s, api } = open();
+    const { s, api, storage } = open();
     await api.enterRoom(s.player.hotelRoomId);
     const c = 9;
     const r = 9;
@@ -57,6 +57,10 @@ describe('room drops through the GameAPI', () => {
       t += BLOCK_HIT_COOLDOWN_MS;
     }
     expect(lying.length).toBeGreaterThan(0);
+    // No pagehide, timer or explicit save. The break and all its piles must already be durable.
+    const reloaded = readSave(storage.data.get(saveKey())!);
+    expect(reloaded.ok && reloaded.state.rooms.find(room => room.id === s.player.hotelRoomId)?.drops).toEqual(lying);
+    expect(reloaded.ok && reloaded.state.player.materials).toEqual(api.snapshot().player.materials);
     const bagDirt = api.snapshot().player.materials.dirt ?? 0;
     // Walk onto them: the magnet takes them.
     await api.walk({ x: lying[0]!.x, y: lying[0]!.y + 32 });

@@ -1,6 +1,4 @@
-// PERF 17 DEC: hot realm actions (place, hit, drops pickup) join the coalesced save. Proven here: a burst of actions makes at most one
-// write per SAVE_COALESCE_MS, a flush (page hide) writes the latest state, an explicit save or import never lets an older pending
-// write land over a newer one, and the written text reloads to exactly the state in memory (nothing lost, nothing doubled).
+// A reward must survive a crash. Movement, placement and visual pickup still coalesce.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BLOCK_HIT_COOLDOWN_MS, SAVE_COALESCE_MS, applyChange, createNewPlayer, newRealm, readSave, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
@@ -28,22 +26,32 @@ describe('hot realm actions and the coalesced save', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('a burst of places and hits writes once per window; the flushed save reloads to the state in memory', async () => {
+  it('each rewarded break writes once before pickup; the flushed save reloads to the state in memory', async () => {
     t = 1000;
     const { api, storage, writes } = open();
     const sp = (await api.enterRealm())!.realm.spawn!;
     writes.length = 0;
     const ground = { x: sp.x + 1, y: sp.y - 1, z: sp.z };
-    let actions = 0;
+    let actions = 0, rewards = 0;
     for (let i = 0; i < 6; i++) {
       t += BLOCK_HIT_COOLDOWN_MS;
       expect((await api.realmPlace({ ...ground, n: [0, 1, 0] }, 'dirt')).kind).toBe('placed');
       t += BLOCK_HIT_COOLDOWN_MS;
       const placed = { x: ground.x, y: ground.y + 1, z: ground.z };
       for (let k = 0; k < 4; k++) {
+        const nextId = api.snapshot().nextUid;
         const r = await api.realmHit(placed, true);
         actions++;
-        if (r.kind === 'broken') break;
+        if (r.kind === 'broken') {
+          const state = api.snapshot();
+          if (state.realm.drops.some(d => d.id >= nextId) || r.gains.length) {
+            rewards++;
+            const back = readSave(storage.data.get(saveKey())!);
+            expect(back.ok && back.state.realm).toEqual(state.realm);
+            expect(back.ok && back.state.player.materials).toEqual(state.player.materials);
+          }
+          break;
+        }
         t += BLOCK_HIT_COOLDOWN_MS;
       }
       for (let k = 0; k < 5; k++) {
@@ -52,10 +60,13 @@ describe('hot realm actions and the coalesced save', () => {
       }
     }
     expect(actions).toBeGreaterThanOrEqual(6);
-    expect(writes.length).toBe(0); // nothing written inside the window
+    expect(rewards).toBeGreaterThan(0);
+    expect(writes.length).toBe(rewards);
+    t += BLOCK_HIT_COOLDOWN_MS;
+    expect((await api.realmPlace({ ...ground, n: [0, 1, 0] }, 'dirt')).kind).toBe('placed');
     expect(api.savePending).toBe(true);
     vi.advanceTimersByTime(SAVE_COALESCE_MS);
-    expect(writes.length).toBe(1);
+    expect(writes.length).toBe(rewards + 1);
     const back = readSave(storage.data.get(saveKey())!);
     expect(back.ok && back.state).toEqual(api.snapshot());
   });

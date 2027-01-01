@@ -15,6 +15,7 @@ import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { thingCue } from '../core/cueShapes.ts';
 import { createDoorWatch, type DoorHere, OUT_RIGHT, OUT_UP } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
+import { spawnRoomRewards } from '../game/roomDrops3d.ts';
 import { mineLockText } from '../game/lockText.ts';
 import { stageLockLine, stageOpen } from '../game/stageStore.ts';
 import { tapOnPlane } from '../game/tapPlane.ts';
@@ -192,7 +193,10 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     audio3d.sfx(n.kind === 'tree' ? (done ? 'treeFall' : 'chop') : n.kind === 'rock' ? (done ? 'break' : 'punch') : 'harvest');
     if (!done) return 'go';
     hushKind();
-    if (gains.length > 0) h.popups.show(gains);
+    if (gains.length > 0) {
+      spawnRoomRewards(gains, n);
+      h.popups.show(gains);
+    }
     for (const id of Object.keys(r.loot) as MaterialId[]) {
       const m = getMaterialType(id);
       // Resin is a fir's everyday extra: its chip over your head says enough.

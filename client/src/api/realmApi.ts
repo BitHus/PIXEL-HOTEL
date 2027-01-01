@@ -258,7 +258,10 @@ export const realmApi = {
 
   /** Saves a realm change; the grid cache stays (the rules wrote into it). */
   commitRealm(h: LocalGameAPI, next: GameState): void {
-    h.commitSoon(next); // PERF 17 DEC: hot realm actions join the coalesced save
+    // Persist the source change and reward together, even if the tab dies mid-flight.
+    const before = h.land;
+    if (next.realm.drops !== before.realm.drops || next.ledger !== before.ledger && gainsSince(before, next).length) h.commit(next);
+    else h.commitSoon(next);
     h.realmGridChunks = h.land.realm.chunks;
   },
 

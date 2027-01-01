@@ -243,11 +243,20 @@ export const dungeonApi = {
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
     // MINE LIFT: arriving at a new mine depth is remembered at once (Player.mineDeepest), not only when the visit ends.
     if (next.place === 'mine' && next.events.some((e) => e.t === 'stairs')) h.state = noteMineDepth(h.state, next.floor);
+    // Per-step drawing coordinates belong only to the live reply. Save the original event shape.
+    const run = next.events.some(e => 'visualAt' in e) ? {
+      ...next,
+      events: next.events.map(e => {
+        if (!('visualAt' in e)) return e;
+        const { visualAt: _point, ...event } = e;
+        return event;
+      }),
+    } : next;
     if (worth || next.timeMs - h.runSavedAt >= RUN_SAVE_EVERY_MS) {
       h.runSavedAt = next.timeMs;
-      h.commit({ ...h.state, run: next });
+      h.commit({ ...h.state, run });
     } else {
-      h.state = { ...h.state, run: next };
+      h.state = { ...h.state, run };
     }
     return { run: next, result: null, gains: gainsFromRunEvents(next.events), ...(pouches.opened.length > 0 ? { surprises: pouches.opened } : {}) };
   },

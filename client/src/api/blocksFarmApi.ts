@@ -132,6 +132,7 @@ export const blocksFarmApi = {
     }
     const gains = gainsSince(h.state, res.state);
     h.commitBlocks(res.state);
+    h.flushSave();
     if (res.kind === 'cracked') return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains, ...swept };
     return { kind: 'broken', room: h.roomById(room.id)!, c, r, gains, ...swept };
   },
@@ -208,6 +209,7 @@ export const blocksFarmApi = {
     const clothing = ownedClothing(res.state.player).find((id) => clothingCount(h.state.player, id) === 0);
     const recipe = res.state.player.splicesFound.find((k) => !h.state.player.splicesFound.includes(k));
     h.commitBlocks(res.state);
+    h.flushSave();
     return { kind: 'harvested', room: h.roomById(room.id)!, c, r, gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe, mix: mixHarvest(res.roll) ?? undefined } : {}) };
   },
 

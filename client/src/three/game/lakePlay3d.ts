@@ -72,7 +72,9 @@ import {
 import type { CameraRig } from '../core/cameraRig.ts';
 import { CARD_H, catchPoints, crownHides, floatMarker, linePoints, SHOT_TOP, shotFree, stripH, type FishShot } from './fishShot.ts';
 import { fishingElapsed } from '../core/calmControls.ts';
-import { CATCH_LEAP_MS } from './fishFeel.ts';
+import { catchExtras, CATCH_LEAP_MS } from './fishFeel.ts';
+import { spawnRoomRewards } from './roomDrops3d.ts';
+import type { RealmDrops3d } from '../realm/realmDrops3d.ts';
 import { reelClicks, ROD_FEEL } from './rodFeel.ts';
 import { setLakeSee } from '../outdoors/lakeSee3d.ts';
 import { ISO_PITCH, ISO_VIEW_H } from '../core/isoCamera.ts';
@@ -278,7 +280,9 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** One swing. 'go' = hold on, 'stop' = felled or not choppable, 'walk' = walking to the tree first. */
   const swing = async (i: number): Promise<'go' | 'stop' | 'walk'> => {
+    const room = parkRoom;
     const r = await api.chopTree(i);
+    if (!active || room !== parkRoom) return 'stop';
     if (!r && (await lacksTool(api, 'axe'))) {
       offerTool(takeHooks, 'axe'); // TOOLS 21 DEC: no axe = one hint with 'Take it', never a dead tap
       return 'stop';
@@ -298,12 +302,14 @@ export function setupLake3d(h: Lake3dHooks) {
     me.c.hold('axe');
     // O20: the axe strike; the chop sound and the shake land on its impact.
     await waitImpact(me.c.strike(AXE_COOLDOWN_MS, { tool: 'axe', reduced: prefersReducedMotion() }));
+    if (!active || room !== parkRoom) return 'stop';
     audio3d.sfx(r.kind === 'felled' ? 'treeFall' : 'chop');
     haptic(r.kind === 'felled' ? 'break' : 'hit'); // HF1
     axeUntil = performance.now() + AXE_MS;
     const t = trees[i]!;
     t.shake = SHAKE_MS;
     if (r.kind === 'felled') {
+      spawnRoomRewards(r.gains, treeAnchor(i));
       guideEvent('tree_chopped');
       t.fall = FALL_MS;
       for (const [id, qty] of Object.entries(r.loot ?? {}) as [MaterialId, number][]) {
@@ -523,7 +529,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let again: (() => void) | null = null;
   let frameFishing = true;
   let camYaw = 0;
-  let lateGains: FishUpdate['gains'] = [];
+  let pondDrops: RealmDrops3d['spawn'] | undefined;
   const nowShow = (): ReturnType<typeof setupCatchShow3d> => (inPond && pondShow ? pondShow : show);
   let roundLine: ThreeCastRound | null = null;
   function finishRound(caught: FishUpdate['caught'], chest: boolean): ThreeCastRound | null {
@@ -713,7 +719,6 @@ export function setupLake3d(h: Lake3dHooks) {
   function beginCast(spot: THREE.Vector3, stocked: readonly string[] = []): number {
     const my = ++gen;
     castStocked = stocked;
-    beachCast = false;
     river = false;
     target = spot;
     surfaceY = undefined;
@@ -721,6 +726,7 @@ export function setupLake3d(h: Lake3dHooks) {
     show.close();
     pondShow?.close();
     frameFishing = h.frameFishing?.() ?? true;
+    beachCast = false;
     h.castStarted?.();
     landing = false;
     stopHoming();
@@ -925,7 +931,7 @@ export function setupLake3d(h: Lake3dHooks) {
     h.afterChange();
   };
 
-  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0, find?: FishUpdate['find']): void => {
+  const apply = (s: FishSession, caught: FishUpdate['caught'], gains: FishUpdate['gains'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0, find?: FishUpdate['find']): void => {
     session = s.phase === 'done' ? null : s;
     const round = s.phase === 'done' ? finishRound(caught, s.chest != null) : null;
     const progress = round ? ' · ' + threeCastText(round) : '';
@@ -1052,6 +1058,16 @@ export function setupLake3d(h: Lake3dHooks) {
       if (paidMark) window.setTimeout(() => audio3d.day('weighIn', paidMark), 500); // 19 DEC SOUND: after the catch sting
       const filled = caught.recordKind === 'first' ? pageFilledBy(bookSeen, caught.id) : null; // THE FISH BOOK: the sixth of its page
       const star = find === 'drowned_star';
+      // The card owns the spotlight. Only its extras land at the bank when the card closes.
+      const afterShow = () => {
+        const extras = catchExtras(gains, star ? 'drowned_star' : caught.id);
+        if (extras.length > 0) {
+          if (inPond && pondDrops) pondDrops(extras, me.c.root.position);
+          else if (active || beachCast) spawnRoomRewards(extras, me.pos);
+        }
+        const chips = !star && caught.rank !== 'common' ? gains : extras;
+        if (chips.length > 0) h.popups.show(chips);
+      };
       const detail = find === 'merrow_scale' ? 'A merrow scale came up with it!' : weighText ? weighText : filled ? `${filled.name} is full! Look in your Book.` : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && !river && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
@@ -1070,8 +1086,7 @@ export function setupLake3d(h: Lake3dHooks) {
           if (!on) {
             if (me.c.gestureNow === 'holdup') me.c.gesture(null);
             if (cast === gen) putRodAway();
-            if (lateGains.length > 0) h.popups.show(lateGains);
-            lateGains = [];
+            afterShow();
             return;
           }
           landing = false;
@@ -1096,8 +1111,7 @@ export function setupLake3d(h: Lake3dHooks) {
           if (!on) {
             if (me.c.gestureNow === 'holdup' || me.c.gestureNow === 'showfish') me.c.gesture(null);
             if (cast === gen) putRodAway();
-            if (lateGains.length > 0) h.popups.show(lateGains);
-            lateGains = [];
+            afterShow();
             return;
           }
           landing = false;
@@ -1354,11 +1368,10 @@ export function setupLake3d(h: Lake3dHooks) {
       if (my !== gen) return;
       if (!u) return endFishing();
       // V5: a chest's loot flies out of the opening itself. F2: what came with a catch pops up when its card closes (the fish itself is on it).
-      if (u.caught) lateGains = u.gains.filter((g) => (u.find === 'drowned_star' ? g.itemId !== u.find : g.itemId !== u.caught!.id || g.rank !== 'common'));
-      else if (u.gains.length > 0 && !u.surprise) h.popups.show(u.gains);
+      if (!u.caught && u.gains.length > 0 && !u.surprise) h.popups.show(u.gains);
       const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
       if (ew) word.show(ew, bobber.position.clone());
-      apply(u.session, u.caught, u.baitBack, u.weighIn, u.chestLeft, u.find);
+      apply(u.session, u.caught, u.gains, u.baitBack, u.weighIn, u.chestLeft, u.find);
       if (u.surprise) openChest(u.surprise);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
@@ -1442,7 +1455,7 @@ export function setupLake3d(h: Lake3dHooks) {
       press(): boolean;
       release(): void;
       /** Per realm frame (dt s, t s). */
-      update(dt: number, t: number, rig?: FishingView): void;
+      update(dt: number, t: number, rig?: FishingView, spawn?: RealmDrops3d['spawn']): void;
       /** The rod is out or the catch is held up there: the doll is drawn as in the park (showHeld). */
       readonly inHand: boolean;
       /** Leaving the realm, the stick moved, Escape: the line comes in. */
@@ -1470,7 +1483,8 @@ export function setupLake3d(h: Lake3dHooks) {
       release() {
         if (inPond && session) bar.water(false);
       },
-      update(dt, t, rig) {
+      update(dt, t, rig, spawn) {
+        pondDrops = spawn;
         if (!realmOn) { realmOn = true; void refreshBait(); }
         if (inPond) camYaw = sessionYaw();
         pondShow?.update(dt * 1000, t, camYaw);
@@ -1479,6 +1493,7 @@ export function setupLake3d(h: Lake3dHooks) {
       },
       stop() {
         if (inPond) stopFishing();
+        pondDrops = undefined;
         beachCast = false;
         // Pond frames stop outside the island. Remove the card and its pointer listener now.
         pondShow?.dispose();
