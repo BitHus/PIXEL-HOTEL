@@ -15,7 +15,7 @@ import { WORLD_KINDS, type WorldKind } from './realm/gen4/config.ts';
 import { worldKindOf } from './realm/gen4/world.ts';
 import { realmPaletteFull, type RealmCell, type RealmGrid } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
-import { realmPlaceProblem, realmReachBonus, writeRealmCell, type RealmProblem } from './realm/place.ts';
+import { realmPlaceProblem, realmReachBonus, writePlacedBlock, type RealmProblem } from './realm/place.ts';
 import { pondBaseChunk } from './realm/pond.ts';
 import { newRealm, type RealmState } from './realm/state.ts';
 import { placeCellOf, type Face } from './realm/target.ts';
@@ -268,7 +268,7 @@ export function lockWorld(state: GameState, g: RealmGrid, face: Face, at: number
   const paid = applyChange(state, { reason: 'world_lock', materials: { [WORLD_LOCK_ID]: -1 }, note: `world ${wild.id}` }, at);
   if (!paid) return refuse('empty');
   const kept: OwnWorld = { ...wild, keptAt: at, lock: cell };
-  return { ok: true, state: { ...paid, realm: writeRealmCell(state.realm, g, cell, WORLD_LOCK_ID), worlds: { ...state.worlds, wild: null, kept: [...state.worlds.kept, kept] } }, cell, id: wild.id };
+  return { ok: true, state: { ...paid, realm: writePlacedBlock(state.realm, g, cell, WORLD_LOCK_ID), worlds: { ...state.worlds, wild: null, kept: [...state.worlds.kept, kept] } }, cell, id: wild.id };
 }
 
 // ---------- the name ----------

@@ -514,6 +514,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     wildDirt: () => { if (!hasFirstStone) stoneHunt.offer(); },
     stoneFound: () => { hasFirstStone = true; stoneHunt.seedFound(); },
     onLand: () => active,
+    async grass(change) {
+      if (active && change.worldId === worldId) await refresh(change.changed);
+    },
     gemHead: () => {
       const me = walker!.feet;
       return cam.toScreen(new THREE.Vector3(me.x, me.y + 0.9, me.z));

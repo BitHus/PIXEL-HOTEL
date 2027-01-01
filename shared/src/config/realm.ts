@@ -84,6 +84,8 @@ export const REALM_QUICK_DIV = 2;
 export const REALM_STAND_SLACK = 1;
 /** S2: terrain (the seeded base) pays no gems in B1 (decision e); a later terrain gem source changes this number and the realmStartYield gate. */
 export const REALM_TERRAIN_GEMS = 0;
+export const REALM_GRASS_MS = 3 * 60_000;
+export const REALM_GRASS_CAP = 10;
 
 // ---------- W1: the tavern plot (docs/PLAN-WORLD-BLEND.md 4; all sizes are PROPOSAL, owner may change) ----------
 /** PROPOSAL: the tavern's footprint on the land, columns (w across, d deep), just north of the window centre; the doorstep is the centre cell. */

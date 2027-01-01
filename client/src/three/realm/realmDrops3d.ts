@@ -62,6 +62,7 @@ export interface RealmDrops3dHooks {
   stoneFound?(): void;
   harvestTrip?(crop: CropType, line: string): void;
   onLand(): boolean;
+  grass(change: NonNullable<RealmDropsView['grass']>): Promise<void>;
   gemHead(): { x: number; y: number };
   /** BIG-LAND-4 THE MUSHROOM RING: every drops step says whether the avatar stands in it (null = not) and the gift it left, if any. */
   ring?(v: RealmDropsView['ring'] | null): void;
@@ -170,6 +171,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       lastFull = performance.now();
       h.toast(fullBagHint(v.drops));
     }
+    if (v.grass) await h.grass(v.grass);
   };
 
   const step = (): void => {

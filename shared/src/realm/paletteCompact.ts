@@ -50,6 +50,8 @@ export function compactRealmPalette<R extends { gen: number; palette: string[]; 
     parsed.set(key, list);
     for (const [idx] of list) if (idx >= 0) used.add(idx);
   }
+  // Covering grass on placed dirt needs its original slot even in a full palette.
+  if (used.has(realm.palette.indexOf('dirt@grass'))) used.add(realm.palette.indexOf('dirt'));
   const keep = (i: number): boolean => i < base || realm.palette[i]!.startsWith('t:') || used.has(i);
   if (realm.palette.every((_, i) => keep(i))) return realm;
   const map = new Map<number, number>();

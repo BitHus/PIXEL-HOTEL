@@ -18,6 +18,28 @@ function open() {
 }
 
 describe('the realm through the GameAPI', () => {
+  it('leaves loading alone and catches up exposed dirt once per interval on entry or while playing', async () => {
+    t = 1000;
+    const { api } = open();
+    const sp = (await api.enterRealm())!.realm.spawn!;
+    const p = { x: sp.x + 1, y: sp.y - 1, z: sp.z };
+    const face = { ...p, n: [0, 1, 0] as [number, number, number] };
+    const placed = await api.realmPlace(face, 'dirt');
+    if (placed.kind !== 'placed') throw Error(placed.kind);
+    const soil = (a: LocalGameAPI) => kindOf(decodeRealm(a.snapshot().realm), p.x, p.y, p.z);
+    expect(soil(api)).toBe('t:dirt');
+    await api.realmUndoLine([placed.cell], 'dirt');
+    const text = toSaveText(api.snapshot(), t);
+    t += 180_000;
+    const reopened = LocalGameAPI.open(memoryStorage({ [saveKey()]: text }), clock, seededRng(7)).api;
+    expect(soil(reopened)).toBe('t:dirt');
+    await reopened.enterRealm();
+    expect(soil(reopened)).toBe('grass');
+    expect((await api.realmDropsStep(100)).grass?.changed.length).toBeGreaterThan(0);
+    expect(soil(api)).toBe('grass');
+    expect((await api.realmDropsStep(100)).grass).toBeUndefined();
+  });
+
   it('previews the same natural land and spawn as first entry without changing the save', async () => {
     t = 1000;
     const state = { ...createNewPlayer(undefined, 0), playerCreated: true, realm: newRealm(41425, undefined, 2) };

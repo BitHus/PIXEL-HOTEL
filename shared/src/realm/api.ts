@@ -127,6 +127,7 @@ export type RealmFishResult =
 
 /** The realm's drops after a step (RoomDropsView for the realm). */
 export interface RealmDropsView {
+  grass?: { worldId: number; changed: RealmChunkList };
   drops: RealmDrop[];
   picked: RealmDrop[];
   gains: GainList;
