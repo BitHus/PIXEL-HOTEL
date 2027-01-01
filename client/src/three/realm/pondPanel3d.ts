@@ -3,7 +3,7 @@
 // realmUnstock, shared realm/pondStock.ts); this file only draws and words the refusals. The tile only shows once the realm has a bucket
 // (the way to make ponds), and a tap outside the realm says where to stand. WG8b: one Garden view line (shared pondCharmLine: the appeal a
 // made pond near the tavern door gives) and the pond renown toasts. Class hook for the artist: pp-garden.
-import { getCatchType, pondCharmLine, REALM_FISH_MIN_SURFACE, type GameAPI, type PondStockView, type RealmProblem } from '@pixel-hotel/shared';
+import { getCatchType, pondCharmLine, REALM_FISH_MIN_SURFACE, stockExpansion, type GameAPI, type PondStockView, type RealmProblem } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -35,6 +35,20 @@ export const STOCK_WORDS: Readonly<Partial<Record<RealmProblem, string>>> = {
   no_water: 'Stand at the edge of a pond first.',
   outside: 'Stand at the edge of a pond on your land.',
 };
+
+function stockNote(v: PondStockView, b: PondStockView['bag'][number]): string {
+  if (!b.problem) return `x${b.count}`;
+  if (b.problem === 'too_small' || b.problem === 'wrong_water' || b.problem === 'pond_full') {
+    const need = stockExpansion(v, b.id);
+    if (need) {
+      const hints = [];
+      if (need.surface) hints.push(`Add ${need.surface} water square${need.surface === 1 ? '' : 's'}.`);
+      if (need.depth) hints.push(`Deepen one spot by ${need.depth} block${need.depth === 1 ? '' : 's'}.`);
+      if (hints.length) return hints.join(' ');
+    }
+  }
+  return STOCK_WORDS[b.problem] ?? '';
+}
 
 export function setupPondPanel3d(h: PondPanel3dHooks) {
   const { api, panels, toast } = h;
@@ -92,7 +106,7 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
     const [v, tavern]: [PondStockView | null, Awaited<ReturnType<GameAPI['getTavern']>>] = await Promise.all([api.getPondStock(), api.getTavern()]);
     garden.textContent = tavern.garden ? pondCharmLine(tavern.garden) : '';
     if (!v) {
-      head.textContent = 'Stand at the edge of a pond (6 water squares or more) on your land.';
+      head.textContent = `Stand at the edge of a pond (${REALM_FISH_MIN_SURFACE} water squares or more) on your land.`;
       swim.replaceChildren();
       bagList.replaceChildren();
       return false;
@@ -103,7 +117,7 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
     swim.replaceChildren(...(mine.length + adrift.length > 0 ? [...mine, ...adrift] : [el('div', 'pp-empty', EMPTY_LINES.pondSwim)]));
     bagList.replaceChildren(
       ...(v.bag.length > 0
-        ? v.bag.map((b) => row(b.id, button('Release', `Release ${nameOf(b.id)}`, () => void act(b.id, true), b.problem !== null), b.problem ? (STOCK_WORDS[b.problem] ?? '') : `x${b.count}`))
+        ? v.bag.map((b) => row(b.id, button('Release', `Release ${nameOf(b.id)}`, () => void act(b.id, true), b.problem !== null), stockNote(v, b)))
         : [el('div', 'pp-empty', 'No fish in your bag. Catch some first.')]),
     );
     return true;

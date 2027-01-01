@@ -1,8 +1,8 @@
 // LW10 FISH JUMPS, the PURE part (docs/PLAN-LIVELY-WORLDS-4DEC.md LW10, look only): now and then a small fish arcs out of open realm water
 // near the avatar with a ring ripple where it leaves and where it lands. Only by day and dusk (never at night), never under reduced
-// motion. NO gameplay effect: the hot spot rule of LW10 (a cast inside the ripple) is a shared rule for later; nothing here reads or
-// changes fishing. No three.js, no clock: time comes in. The 3D side is realmFishJumps3d.ts.
-import { getCell, R_AIR, R_WATER, REALM_POND_WATER_TOP, type RealmGrid } from '@pixel-hotel/shared';
+// motion. Read the pond's catch table without touching the player's fishing RNG.
+import { BASE_CATCH_TYPES, factsOf, frontOf, getCell, R_AIR, R_WATER, REALM_POND_WATER_TOP, rollWaterCatch,
+  stockedIn, waterBodyAt, waterTierOf, type RealmGrid, type RealmState } from '@pixel-hotel/shared';
 import { BOX_TRIS, type BoxPart } from './boxBatch.ts';
 import { critterHash } from './critterPlan.ts';
 
@@ -37,6 +37,20 @@ export interface WaterSpot {
   x: number;
   z: number;
   y: number;
+}
+
+// Only species that bite regardless of weather or hour. No junk or yellow accents.
+const jumpPool = BASE_CATCH_TYPES.filter(c => c.kind === 'fish' && !c.icon.colors.some(p => p === 'butter' || p === 'gold'));
+
+export function jumpParts(g: RealmGrid, realm: Pick<RealmState, 'water' | 'pondStock'>, at: WaterSpot, n: number): BoxPart[] | null {
+  const body = waterBodyAt(realm, g, { ...at, y: Math.floor(at.y) });
+  if (!body) return null;
+  const tier = waterTierOf(factsOf(body));
+  if (!tier) return null;
+  const front = frontOf(body.region, stockedIn(realm, body));
+  let salt = 0x6d;
+  const { type } = rollWaterCatch(() => critterHash(g.seed, n, salt++), tier, front, {}, jumpPool);
+  return FISH_PARTS.map((part, i) => ({ ...part, pal: type.icon.colors[i === 0 ? 0 : 1] ?? type.icon.colors[0]! }));
 }
 
 /** The top non-air cell of a column (-1 = none). */

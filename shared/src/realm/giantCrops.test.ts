@@ -5,7 +5,7 @@ import { GIANT_BONUS_ITEMS, GIANT_CROPS, GIANT_HITS, GIANT_ITEMS, GIANT_MERGE_CH
 import type { GameState } from '../gameState.ts';
 import type { Plant } from '../room.ts';
 import { seedGrows } from '../seeds.ts';
-import { giantMerges, hitRealmGiant, realmGiantAt, realmGiantFields, realmGiants } from './giantCrops.ts';
+import { giantGaps, giantMerges, hitRealmGiant, realmGiantAt, realmGiantFields, realmGiants } from './giantCrops.ts';
 import { hitRealmPlant } from './plants.ts';
 import { always, realmKit } from './testKit.ts';
 
@@ -30,6 +30,23 @@ function mergingField(seed: string, x0: number, y: number, z0: number, want = tr
 }
 
 describe('FV9 giant crops (realm)', () => {
+  it('marks any missing ninth host only for eight matching free plants within the planting window', () => {
+    for (let x = 4; x <= 6; x++) for (let z = 4; z <= 6; z++) {
+      const plants = field('pumpkin_seed', 4, 3, 4, 3, 3, 0, 0);
+      delete plants[key(x, 3, z)];
+      expect(giantGaps(plants, 'pumpkin_seed', GIANT_PLANT_SPAN_MS)).toEqual([{ x, y: 3, z }]);
+      expect(giantGaps(plants, 'pumpkin_seed', GIANT_PLANT_SPAN_MS + 1)).toEqual([]);
+      expect(giantGaps(plants, 'berry_seed', 0)).toEqual([]);
+      Object.values(plants)[0]!.with = 'turnip_seed';
+      expect(giantGaps(plants, 'pumpkin_seed', 0)).toEqual([]);
+    }
+  });
+
+  it('never counts plants already assigned to a failed giant roll', () => {
+    const plants = { ...mergingField('pumpkin_seed', 4, 3, 4, false), ...field('pumpkin_seed', 7, 3, 4, 1, 2) };
+    expect(giantGaps(plants, 'pumpkin_seed', READY)).toEqual([]);
+  });
+
   it('a ripe 3 x 3 of pumpkin that merges is one giant centred on the middle plant; unripe = a field but no giant', () => {
     const f = mergingField('pumpkin_seed', 4, 3, 4);
     const giants = realmGiants(f, READY);

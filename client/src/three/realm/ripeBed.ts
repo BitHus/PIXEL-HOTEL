@@ -43,6 +43,16 @@ export function ripeBed(plants: Plants, start: RealmCell, body: RealmBody, at: n
 
 export type Replant = { seed: SeedId; cells: readonly RealmCell[] };
 
+/** Match harvest order. A blocked spot does not use up a seed. */
+export function replantTargets(plan: Replant, stock: number, empty: (cell: RealmCell) => boolean) {
+  const cells: RealmCell[] = [];
+  for (const cell of plan.cells) {
+    if (cells.length >= stock) break;
+    if (empty(cell)) cells.push(cell);
+  }
+  return cells;
+}
+
 /** Leave time to walk over loose seeds. A new task or leaving the patch ends the offer. */
 export function nearBed(plan: Replant, body: RealmBody, bonus: number): boolean {
   const feet = feetCell(body);

@@ -1,15 +1,25 @@
 ﻿import * as THREE from 'three';
 import {
-  arePartners, companionsOf, feetCell, getMaterialType, inRealmReach, parseRealmKey,
+  arePartners, companionsOf, COMPANION_GROW_MULT, feetCell, getMaterialType, giantGaps, GIANT_MERGE_CHANCE, inRealmReach, parseRealmKey,
   realmKey, realmKeyNeighbours, realmPlantProblem, realmTreeAt, realmTreeTrunkAt, splicePreview,
   type Plant, type RealmBody, type RealmCell, type RealmGrid, type RealmState, type SeedId,
 } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import './seedHints.css';
 
+/** Only the just-planted crop got its entire grow time reduced. */
+export function companionSavingText(plant?: Plant) {
+  if (!plant?.companion || plant.with) return null;
+  return `Good neighbours! This crop saves ${Math.round((1 - COMPANION_GROW_MULT) * 100)}% growing time.`;
+}
+
+function openSpot(realm: RealmState, g: RealmGrid, c: RealmCell, seed: SeedId, body: RealmBody, bonus: number, other: number, now: number, plus: number) {
+  return inRealmReach(feetCell(body), c, bonus) && !realmPlantProblem(realm, g, c, seed, body, bonus, other, plus)
+    && !realmTreeAt(realm, g, c, now) && !realmTreeTrunkAt(realm, g, { ...c, y: c.y + 1 }, now);
+}
+
 /** Work outwards from partners so an empty field costs no grid scan. */
 export function companionSpots(realm: RealmState, g: RealmGrid, seed: SeedId, body: RealmBody, bonus: number, other: number, now: number, plus = 0) {
-  const feet = feetCell(body);
   const seen = new Set<string>();
   const spots: RealmCell[] = [];
   if (!companionsOf(seed).length) return spots;
@@ -19,8 +29,7 @@ export function companionSpots(realm: RealmState, g: RealmGrid, seed: SeedId, bo
       if (seen.has(k)) continue;
       seen.add(k);
       const c = parseRealmKey(k);
-      if (!c || !inRealmReach(feet, c, bonus) || realmPlantProblem(realm, g, c, seed, body, bonus, other, plus)) continue;
-      if (!realmTreeAt(realm, g, c, now) && !realmTreeTrunkAt(realm, g, { ...c, y: c.y + 1 }, now)) spots.push(c);
+      if (c && openSpot(realm, g, c, seed, body, bonus, other, now, plus)) spots.push(c);
     }
   }
   return spots;
@@ -60,13 +69,37 @@ function leafTiles() {
   return { geometry, material };
 }
 
+function giantMarker() {
+  const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.46, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x69edff, transparent: true, depthWrite: false }));
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 40;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#152a40';
+  ctx.fillRect(0, 0, 160, 40);
+  ctx.fillStyle = '#aff7ff';
+  ctx.textAlign = 'center';
+  ctx.font = "26px 'Pixelify Sans', monospace";
+  ctx.fillText(`Giant ${Math.round(GIANT_MERGE_CHANCE * 100)}%`, 80, 29);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false }));
+  label.scale.set(1.6, 0.4, 1);
+  label.position.y = 0.7;
+  marker.add(label);
+  return marker;
+}
+
 export function seedHints(scene: THREE.Scene, ui: HTMLElement) {
   let tiles: THREE.InstancedMesh | undefined;
+  const giants = new THREE.Group();
   let previous: RealmState | undefined, stamp = '', until = 0;
   let tag: HTMLDivElement | undefined, last = '';
   let mix: { plant: Plant; seed: SeedId; found: readonly string[]; hint: ReturnType<typeof mixHint> } | undefined;
   return {
     hide() {
+      giants.visible = false;
       if (tiles) tiles.visible = false;
       if (tag) tag.hidden = true;
     },
@@ -76,6 +109,14 @@ export function seedHints(scene: THREE.Scene, ui: HTMLElement) {
         previous = realm;
         stamp = key;
         until = now + 500;
+        const gaps = giantGaps(realm.plants, seed, now).filter(c => openSpot(realm, g, c, seed, body, bonus, other, now, plus));
+        if (gaps.length && !giants.parent) scene.add(giants);
+        while (giants.children.length < gaps.length) giants.add(giants.children[0]?.clone() ?? giantMarker());
+        giants.children.forEach((marker, i) => {
+          const c = gaps[i];
+          marker.visible = !!c;
+          if (c) marker.position.set(c.x + 0.5, c.y + 1.04, c.z + 0.5);
+        });
         const cells = companionSpots(realm, g, seed, body, bonus, other, now, plus);
         if (cells.length > (tiles?.instanceMatrix.count ?? 0)) {
           const { geometry, material } = tiles ?? leafTiles();
@@ -91,6 +132,7 @@ export function seedHints(scene: THREE.Scene, ui: HTMLElement) {
           tiles.boundingSphere = null;
         }
       }
+      giants.visible = true;
       if (tiles) tiles.visible = tiles.count > 0;
     },
     mix(plant: Plant, seed: SeedId, found: readonly string[], now: number, x: number, y: number) {

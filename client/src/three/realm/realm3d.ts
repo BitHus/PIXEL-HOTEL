@@ -39,6 +39,7 @@ import {
   realmPlantProblem,
   realmSoilHost,
   realmTreeAt,
+  realmTreeTrunkAt,
   holdsWater,
   REALM_REACH,
   BUILD_CELL,
@@ -128,7 +129,9 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
-import { nearBed, replantBed, trackBed, type Replant } from './ripeBed.ts';
+import { nearBed, replantBed, replantTargets, trackBed, type Replant } from './ripeBed.ts';
+import { bedHighlights } from './cropBed3d.ts';
+import { companionSavingText } from './seedHints.ts';
 import { createRealmInput3d, pressTreeOrNear, toolKind } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
@@ -455,7 +458,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     ducks.fill(herd, prefersReducedMotion());
   };
   let roadTavernAt = -Infinity;
-  const jumps = new RealmFishJumps3d(scene); // LW10 FISH JUMPS (?life=1)
+  const jumps = new RealmFishJumps3d(scene, undefined, () => realm); // LW10 FISH JUMPS (?life=1)
   /** WA3: the rare critter of the weather out now (null = none or no sky clock): set by updateSky, read by the critters and the WA2 card. */
   let rareNow: RareCritterKind | null = null;
   // WA2 TODAY ON THE LAND card (?life=1): on entering the land after the first visit (never during the arrival shot).
@@ -779,30 +782,38 @@ export function setupRealm3d(h: Realm3dHooks) {
   replant.dataset.toastAvoid = '';
   h.ui.append(replant);
   let harvested = trackBed();
-  type BedOffer = Replant & { until: number; count: number };
+  const markReplant = bedHighlights(scene);
+  type BedOffer = Replant & { until: number; targets: RealmCell[] };
   let offer: BedOffer | null = null;
+  function freeHost(cell: RealmCell, seed: Replant['seed']) {
+    const now = apiNow();
+    return !!realm && !!grid && realmPlantProblem(realm, grid, cell, seed, null, bonus, otherCrops, cropPlus) === null
+      && !realmTreeAt(realm, grid, cell, now) && !realmTreeTrunkAt(realm, grid, { ...cell, y: cell.y + 1 }, now);
+  }
   async function countSeeds(plan: BedOffer) {
     const stock = (await api.getInventory()).materials[plan.seed] ?? 0;
     if (offer !== plan) return;
-    plan.count = Math.min(stock, plan.cells.length);
-    replant.textContent = `Replant ${getMaterialType(seedProduct(plan.seed)).name.toLowerCase()} ×${plan.count}`;
+    plan.targets = replantTargets(plan, stock, cell => freeHost(cell, plan.seed));
+    replant.textContent = `Replant ${getMaterialType(seedProduct(plan.seed)).name.toLowerCase()} ×${plan.targets.length}`;
   }
   function showBed() {
     if (offer && (!walker || !nearBed(offer, walker.body, bonus) || offer.until <= performance.now())) offer = null;
-    const hidden = !offer?.count || !nextPlank.hidden || busy || !!walker?.walking || input.airborne || input.steering;
+    const hidden = !offer?.targets.length || !nextPlank.hidden || busy || !!walker?.walking || input.airborne || input.steering;
+    markReplant(!hidden && offer ? offer.targets : []);
     if (hidden !== replant.hidden) replant.hidden = hidden;
   }
   replant.addEventListener('click', () => {
     showBed();
     if (!offer || replant.hidden || !walker || !grid || !replant.getClientRects().length) return;
-    const plan = offer, w = walker, g = grid;
+    const plan = { seed: offer.seed, cells: offer.targets, count: offer.targets.length }, w = walker;
     offer = null;
     replant.hidden = true;
+    markReplant([]);
     const intent = ++actionIntent;
     const current = () => active && !respawning && walker === w && intent === actionIntent && !busy && !input.airborne && !input.steering;
     void replantBed(plan, {
       api, current,
-      empty: cell => !!realm && realmPlantProblem(realm, g, cell, plan.seed, null, bonus, otherCrops, cropPlus) === null,
+      empty: cell => freeHost(cell, plan.seed),
       async walk(to) {
         reportHere();
         const path = await api.realmWalk(to);
@@ -1275,6 +1286,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     respawning = true;
     offer = null;
     replant.hidden = true;
+    markReplant([]);
     pierTrail.cancelReturn();
     course.reset();
     actionIntent++;
@@ -1337,6 +1349,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     harvested = trackBed();
     offer = null;
     replant.hidden = true;
+    markReplant([]);
     stoneHunt.reset();
     landMark.set(null);
     pierTrail.clear();
@@ -1702,6 +1715,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         await refresh();
         gains(res.gains);
         if (res.kind === 'spliced') toast(spliceSuccess(realm?.plants[realmKey(res.cell)], (await api.getPlayer()).splicesFound ?? []));
+        else {
+          const saving = companionSavingText(realm?.plants[realmKey(res.cell)]);
+          if (saving) toast(saving);
+        }
         h.bagChanged();
         break;
       case 'harvested': {
@@ -1722,7 +1739,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         drops.poke();
         h.bagChanged();
         if (plan && active && !respawning && actionIntent === intent) {
-          offer = { ...plan, count: 0, until: performance.now() + readingMs('Replant this bed', 6000) };
+          offer = { ...plan, targets: [], until: performance.now() + readingMs('Replant this bed', 6000) };
           void countSeeds(offer);
         }
         break;

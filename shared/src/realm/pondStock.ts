@@ -13,7 +13,7 @@ import type { MaterialId } from '../types.ts';
 import type { RealmProblem } from './place.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { fishable, type WaterBody } from './water.ts';
-import { factsOf, waterTierOf } from './waterFish.ts';
+import { factsOf, WATER_TIERS, waterTierOf, type BodyFacts } from './waterFish.ts';
 
 /** The kinds that may be stocked at all: caught fish below legendary; never a WA4 place / weather / night fish (`only`: it lives only in its own water). */
 export const STOCKABLE_FISH: readonly string[] = CATCH_TYPES.filter((c) => c.kind === 'fish' && c.rank !== 'legendary' && !c.only).map((c) => c.id);
@@ -85,9 +85,8 @@ export function unstockFish(state: GameState, body: Pick<WaterBody, 'cells'> | n
 }
 
 /** What the Pond panel shows for the body the avatar stands at (api.getPondStock). */
-export interface PondStockView {
+export interface PondStockView extends BodyFacts {
   tier: string;
-  surface: number;
   cap: number;
   /** Stocked kinds (sorted ids). */
   kinds: string[];
@@ -105,7 +104,17 @@ export function pondStockView(state: Pick<GameState, 'player' | 'realm'>, body: 
     count: state.player.materials[id as MaterialId] ?? 0,
     problem: stockProblem(state, body, id),
   }));
-  return { tier: tier?.name ?? 'Puddle', surface: body.surface.length, cap: stockCap(body.surface.length), kinds: stockedIn(state.realm, body), bag, adrift: adriftStock(state.realm, isWater) };
+  return { tier: tier?.name ?? 'Puddle', ...factsOf(body), cap: stockCap(body.surface.length), kinds: stockedIn(state.realm, body), bag, adrift: adriftStock(state.realm, isWater) };
+}
+
+/** What a refused release still needs. At equal surface, natural water may need less depth. */
+export function stockExpansion(v: PondStockView, fish: string) {
+  const rank = getCatchType(fish).rank;
+  const tier = WATER_TIERS.filter(t => (!t.naturalOnly || v.natural) && t.ranks.includes(rank))
+    .sort((a, b) => a.minSurface - b.minSurface || a.minDepth - b.minDepth)[0];
+  if (!tier || v.kinds.length >= REALM_STOCK_KINDS_MAX || v.kinds.includes(fish)) return null;
+  const surface = Math.max(tier.minSurface, (v.kinds.length + 1) * REALM_STOCK_PER_SURFACE);
+  return { surface: Math.max(0, surface - v.surface), depth: Math.max(0, tier.minDepth - v.depth) };
 }
 
 /** One stocked pond for the 3D cue: its surface columns and the kinds swimming in it. */
