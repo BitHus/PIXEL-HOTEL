@@ -58,6 +58,8 @@ export interface LandMark {
   at: Pt3;
   /** True = nothing to do yet (a plant still growing): a still, dimmer mark. */
   calm: boolean;
+  /** A block in flat ground (only its top shows): the draw side lays a plate on it (a box round it read as an empty ghost cube). */
+  flat?: boolean;
 }
 
 export interface LandMarkWorld {
@@ -174,7 +176,9 @@ export function nearestPlantTop(w: LandMarkWorld, prev: Pt3 | null = null): Pt3 
 export function pickLandMark(step: LandMarkStep, w: LandMarkWorld, prev: LandMark | null = null): LandMark | null {
   if (step === 'punch' || step === 'seed') {
     const c = nearestPunch(w, step === 'punch', prev?.shape === 'block' ? prev.cell : null);
-    return c ? { shape: 'block', cell: c, at: { x: c.x + 0.5, y: c.y + 0.5, z: c.z + 0.5 }, calm: false } : null;
+    if (!c) return null;
+    const flat = SIDES.every(([ox, oz]) => w.kindAt(c.x + ox, c.y, c.z + oz) !== '');
+    return { shape: 'block', cell: c, at: { x: c.x + 0.5, y: c.y + 0.5, z: c.z + 0.5 }, calm: false, ...(flat ? { flat } : {}) };
   }
   if (step === 'plant') {
     if (!w.hasSeed) return null;
@@ -223,7 +227,7 @@ export function aimLeads(mark: Pick<LandMark, 'calm'> | null, hand: { acting: bo
 /** True when two marks are the same thing at the same place (the draw side then keeps its pulse running). */
 export function sameLandMark(a: LandMark | null, b: LandMark | null): boolean {
   if (!a || !b) return a === b;
-  return a.shape === b.shape && a.calm === b.calm && a.at.x === b.at.x && a.at.y === b.at.y && a.at.z === b.at.z;
+  return a.shape === b.shape && a.calm === b.calm && a.flat === b.flat && a.at.x === b.at.x && a.at.y === b.at.y && a.at.z === b.at.z;
 }
 
 /** The glow's box (world units) by shape. */

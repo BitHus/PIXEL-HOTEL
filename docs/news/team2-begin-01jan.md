@@ -1,0 +1,1 @@
+- 1 Jan (local). First minutes: one order on the guide card at a time, the land mark lies flat on the ground, the Seed Barrow marks the potato seeds, and the door button no longer lies over the order cards.

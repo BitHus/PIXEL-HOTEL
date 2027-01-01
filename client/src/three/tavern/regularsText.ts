@@ -45,9 +45,10 @@ export function heartsUpText(r: Regular, hearts: number): string {
   return hearts >= HEARTS_MAX ? `${r.name} is a true friend now: ${hearts} of ${HEARTS_MAX} hearts.` : `${r.name} likes you more: ${hearts} of ${HEARTS_MAX} hearts.`;
 }
 
-/** The toast when a regular told the next step of their story. */
-export function storyStepText(r: Regular, step: number, total: number): string {
-  return step >= total ? `${r.name} told you the end of their story. Read it in the Book.` : `${r.name} told you a bit more (${step} of ${total}). Read it in the Book.`;
+/** The toast when a regular told the next step of their story. `book` = false while the Book is not in the Menu yet (staging). */
+export function storyStepText(r: Regular, step: number, total: number, book = true): string {
+  const said = step >= total ? `${r.name} told you the end of their story.` : `${r.name} told you a bit more (${step} of ${total}).`;
+  return book ? `${said} Read it in the Book.` : said;
 }
 
 /** The toast when the keepsake went into the bag. */

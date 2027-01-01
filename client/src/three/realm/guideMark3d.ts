@@ -42,9 +42,10 @@ export function createLandMark3d(parent: THREE.Object3D) {
       group.visible = next !== null && !away;
       arrow.visible = group.visible && !next!.calm;
       if (!next) return;
-      const s = LAND_MARK_SIZE[next.shape];
-      group.position.set(next.at.x, next.at.y, next.at.z);
-      arrowY = next.at.y + s.y / 2 + 1.1; // above the avatar's head height, so the body never hides it
+      const s = LAND_MARK_SIZE[next.flat ? 'top' : next.shape];
+      const y = next.flat ? next.cell.y + 1 : next.at.y;
+      group.position.set(next.at.x, y, next.at.z);
+      arrowY = y + s.y / 2 + 1.1; // above the avatar's head height, so the body never hides it
       arrow.position.set(next.at.x, arrowY, next.at.z);
       group.scale.set(s.x, s.y, s.z);
       line.opacity = next.calm ? 0.45 : 0.9;

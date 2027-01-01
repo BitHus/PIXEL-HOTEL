@@ -438,7 +438,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
   // TAVERN 19 DEC C: name tags keep clear of the pour gauge (`pour` is made below; avoid() runs only from update()).
   const regulars = setupRegulars3d(h.ui, {
-    store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects(),
+    store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects(), bookOpen: () => stageOpen('book'),
     evening: { api, async changed() { h.bagChanged?.(); await store.refresh(); } },
     prepareFavourite(item) {
       const roomId = store.view.roomId, trip = carryTrip;

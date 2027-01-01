@@ -28,6 +28,8 @@ export interface Regulars3dHooks {
   /** The ids guests can order now (menu rows on and in stock). */
   menuIds(): string[];
   prepareFavourite?: PrepareFavourite;
+  /** The Book is in the Menu (staging); false = a story line does not send the player there. */
+  bookOpen?(): boolean;
   /** GUEST OF THE EVENING: the card on top of the fold (eveningGuest3d.ts); absent = no card. */
   evening?: Pick<EveningCardHooks, 'api' | 'changed'>;
   /** TAVERN 19 DEC C: screen rects (viewport CSS px) a tag keeps clear of (the pour gauge); a tag slides aside or hides (tagDodge.ts). */
@@ -139,7 +141,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       known.set(r.id, now);
       if (now.hearts > was.hearts && now.hearts > 1) h.toast(heartsUpText(r, now.hearts));
       const card = onCard.get(r.id);
-      if (now.told > was.told && now.told > (card?.step ?? 0)) h.toast(storyStepText(r, now.told, r.story?.length ?? 0));
+      if (now.told > was.told && now.told > (card?.step ?? 0)) h.toast(storyStepText(r, now.told, r.story?.length ?? 0, h.bookOpen?.() ?? true));
       if (now.keepsake && !was.keepsake && r.keepsake && !card?.keepsake) h.toast(keepsakeText(r, r.keepsake));
       for (const g of here) if (g.regular === r.id) showHearts(g.id, r.id);
     }
