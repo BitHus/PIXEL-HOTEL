@@ -70,13 +70,14 @@ import {
   DIVE_DIP, pondTally, RARE_SHADOW_PLUS, rareInWater, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity,
   REEL_SHADOW_K, REEL_SHADOW_OPACITY, shadowShimmers, tugBuzz, tugNow,
 } from './fishLook.ts';
-import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, shotFree, stripH, type FishShot } from './fishShot.ts';
+import type { CameraRig } from '../core/cameraRig.ts';
+import { CARD_H, catchPoints, crownHides, floatMarker, linePoints, SHOT_TOP, shotFree, stripH, type FishShot } from './fishShot.ts';
 import { fishingElapsed } from '../core/calmControls.ts';
 import { CATCH_LEAP_MS } from './fishFeel.ts';
 import { reelClicks, ROD_FEEL } from './rodFeel.ts';
 import { stageOpen } from './stageStore.ts';
 import { setLakeSee } from '../outdoors/lakeSee3d.ts';
-import { ISO_PITCH } from '../core/isoCamera.ts';
+import { ISO_PITCH, ISO_VIEW_H } from '../core/isoCamera.ts';
 import { sessionYaw } from '../core/cameraPrefs.ts';
 import { weighInCatchText } from './weighInText.ts';
 
@@ -115,7 +116,10 @@ interface Tree3d {
   own: { mesh: THREE.Mesh; solid: THREE.Material | THREE.Material[]; clear: THREE.Material }[] | null;
 }
 
+type FishingView = Pick<CameraRig, 'camera' | 'toScreen'>;
+
 export interface Lake3dHooks {
+  rig: FishingView;
   api: GameAPI;
   ui: HTMLElement;
   scene: THREE.Object3D;
@@ -136,8 +140,8 @@ export interface Lake3dHooks {
   castStarted?(): void;
   /** The pet walking with you (outdoors/parkAnimals.ts). */
   petOut?(): string | null;
-  /** F1: Settings 'Fishing close-up' (asked once per cast); absent = on. */
-  closeUp?(): boolean;
+  /** F1: Settings 'Fishing focus' (asked once per cast); absent = on. */
+  frameFishing?(): boolean;
   /** 25 DEC: gets the shaders of `o` ready for `scene` in the background (three compileAsync), so the first cast does not stall. */
   warm?(o: THREE.Object3D, scene: THREE.Object3D): void;
 }
@@ -340,6 +344,25 @@ export function setupLake3d(h: Lake3dHooks) {
       haptic('hurt');
     },
   });
+  const marker = document.createElement('div');
+  marker.className = 'fish-float-marker';
+  marker.hidden = true;
+  h.ui.append(marker);
+  function updateMarker(rig: FishingView): void {
+    // At the bite the float goes under, including its on-screen cue.
+    const mark = session && castAge === null && session.phase !== 'bite'
+      ? floatMarker(rig.toScreen(bobber.position), innerWidth, innerHeight, rig.camera.zoom, session.phase === 'reel')
+      : null;
+    marker.hidden = !mark;
+    if (!mark) return;
+    marker.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
+    // The pop rises from the real float, which may be behind the meter. Keep its bottom above the cue.
+    if (word.sprite.visible && mark.y > SHOT_TOP + 80) {
+      const bottom = rig.toScreen(word.sprite.position).y;
+      const pixelsPerUnit = innerHeight * rig.camera.zoom / ISO_VIEW_H;
+      word.sprite.position.y += Math.max(0, bottom - mark.y + 18) / (pixelsPerUnit * Math.cos(ISO_PITCH));
+    }
+  }
   const bobber = new THREE.Group();
   // A real float (25 Dec): white under water, red on top and a short red stick.
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 10, 0, Math.PI * 2, Math.PI * 0.44, Math.PI * 0.56), mat('white').clone()); // never inside the cap: their see-through copies fought
@@ -500,9 +523,9 @@ export function setupLake3d(h: Lake3dHooks) {
   let nibbled = false;
   let sag = 0.18;
   let gen = 0;
-  /** F2: the same water once more ('Cast again'); F1: the close view is on for this cast, and the camera's yaw this frame. */
+  /** F2: the same water once more ('Cast again'); F1: the fishing view is on for this cast, and the camera's yaw this frame. */
   let again: (() => void) | null = null;
-  let closeUp = true;
+  let frameFishing = true;
   let camYaw = 0;
   let lateGains: FishUpdate['gains'] = [];
   const nowShow = (): ReturnType<typeof setupCatchShow3d> => (inPond && pondShow ? pondShow : show);
@@ -583,6 +606,7 @@ export function setupLake3d(h: Lake3dHooks) {
     queue = [];
     track.clear();
     castAge = null;
+    marker.hidden = true;
     bar.show(false, landed);
     guideEvent('line_in');
     bobber.visible = empty;
@@ -679,7 +703,7 @@ export function setupLake3d(h: Lake3dHooks) {
     h.warm(fishGroup, top);
     h.warm(all, top);
     for (const [o, v] of seen) o.visible = v;
-    h.warm(top, top); // and what the close view brings into the picture (the garden round the pond, a stroller)
+    h.warm(top, top); // and what the fishing view brings into the picture (the garden round the pond, a stroller)
   }
 
   /** The fish of this line as it will be held up (its see-through copy too): the shaders are made while the bobber floats, not at the catch. */
@@ -712,7 +736,7 @@ export function setupLake3d(h: Lake3dHooks) {
     casting = true;
     show.close();
     pondShow?.close();
-    closeUp = h.closeUp?.() ?? true;
+    frameFishing = h.frameFishing?.() ?? true;
     h.castStarted?.();
     landing = false;
     stopHoming();
@@ -880,7 +904,7 @@ export function setupLake3d(h: Lake3dHooks) {
     again = o.again ?? null;
     castBaited = o.baited ?? null;
     if (!o.scene) {
-      // The park's own river: the lake place fishes on (its show, its close view), only the pond's shore rules are off.
+      // The park's own river: the lake place fishes on (its show, its fishing view), only the pond's shore rules are off.
       inPond = false;
       river = true;
       group.add(fishGroup);
@@ -1117,7 +1141,7 @@ export function setupLake3d(h: Lake3dHooks) {
     endFishing(supper, landed, !landed && s.outcome !== 'caught');
   };
 
-  /** Where the fight is now without its side pull: the view closes in as the fish comes in. */
+  /** Where the fight is now without its side pull: the focus moves as the fish comes in. */
   const fightAt = (): THREE.Vector3 => {
     const p = me.c.root.position;
     const t = target!;
@@ -1171,7 +1195,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const heavy = session && rareOne ? NIBBLE_WEIGHT[session.rank] : 1;
     rings.update(dtMs);
     splash.update(dtMs);
-    word.update(dtMs, active && !inPond && closeUp ? 0.55 : 1);
+    word.update(dtMs, active && !inPond && frameFishing ? 0.55 : 1);
     leap.update(dtMs, t);
     const s = session;
     if (!s || !target) {
@@ -1418,9 +1442,7 @@ export function setupLake3d(h: Lake3dHooks) {
     walkedAway(): void;
     /** S2 ONLINE (e2e, debug): who holds each park bench seat (folk index, -2 me, -3 another player, -1 nobody); null outside the park. */
     parkSeatOwners(): readonly number[] | null;
-    /** FISHING 10 Dec: while a lake line is out, the point between the angler and the bobber (the view frames both); else null. */
-    focus(): { x: number; z: number } | null;
-    /** F1: the close view on the angler and the bobber, or on the held-up catch (fishShot.ts); null = none, or switched off. */
+    /** F1: the fishing view on the angler and the bobber, or on the held-up catch (fishShot.ts); null = none, or switched off. */
     shot(): FishShot | null;
     /** e2e / debug: the line's phase and the bobber (world) while a session runs; null otherwise. */
     fishDebug(): { phase: string; x: number; y: number; z: number; waitMs: number; fight?: string; tension?: number; mood?: string; catchId: string; chest: string | null; biteMs: number; nibbleMs: number; boxPos: number; boxVel: number; fishPos: number } | null;
@@ -1439,7 +1461,7 @@ export function setupLake3d(h: Lake3dHooks) {
       press(): boolean;
       release(): void;
       /** Per realm frame (dt s, t s). */
-      update(dt: number, t: number): void;
+      update(dt: number, t: number, rig?: FishingView): void;
       /** The rod is out or the catch is held up there: the doll is drawn as in the park (showHeld). */
       readonly inHand: boolean;
       /** Leaving the realm, the stick moved, Escape: the line comes in. */
@@ -1467,11 +1489,12 @@ export function setupLake3d(h: Lake3dHooks) {
       release() {
         if (inPond && session) bar.water(false);
       },
-      update(dt, t) {
+      update(dt, t, rig) {
         if (!realmOn) { realmOn = true; void refreshBait(); }
         if (inPond) camYaw = sessionYaw();
         pondShow?.update(dt * 1000, t, camYaw);
         if (inPond) updateFishing(dt * 1000, t);
+        if (inPond && session) updateMarker(rig ?? h.rig);
       },
       stop() {
         if (inPond) stopFishing();
@@ -1503,19 +1526,14 @@ export function setupLake3d(h: Lake3dHooks) {
     parkSeatOwners: () => life?.owners() ?? null,
     fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs, fight: session.fight, tension: session.tension, mood: session.fishMood, catchId: session.catchId, chest: session.chest ?? null, biteMs: session.biteMs, nibbleMs: session.nibbleMs, boxPos: session.boxPos, boxVel: session.boxVel, fishPos: session.fishPos } : null),
     shot() {
-      if (!closeUp || !(inPond ? beachCast : active)) return null;
+      if (!frameFishing || !(inPond ? beachCast : active)) return null;
       const p = me.c.root.position;
       const cut = reducedMotion();
       const card = nowShow();
-      if (card.busy) return { key: gen, points: catchPoints(p, card.overHead, card.long), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
-      if (homing && !me.c.walking) return { key: gen, points: linePoints(p, homing.from), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut }; // the same picture until the bobber is home
+      if (card.busy) return { angler: p, points: catchPoints(p, card.overHead, card.long), free: shotFree(innerWidth, innerHeight, CARD_H), cut };
+      if (homing && !me.c.walking) return { angler: p, points: linePoints(p, homing.from), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), cut }; // the same picture until the bobber is home
       if (!target || me.c.walking) return null;
-      return { key: gen, points: linePoints(p, fightAt()), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), maxZoom: SHOT_MAX_ZOOM, cut };
-    },
-    focus() {
-      if (!active || inPond || !session || !target) return null;
-      const p = me.c.root.position;
-      return { x: (p.x + target.x) / 2, z: (p.z + target.z) / 2 };
+      return { angler: p, points: linePoints(p, fightAt()), free: shotFree(innerWidth, innerHeight, stripH(innerHeight)), cut };
     },
     walkedAway() {
       if (active && !show.quiet) show.close();
@@ -1704,6 +1722,7 @@ export function setupLake3d(h: Lake3dHooks) {
         }
       });
       updateFishing(dtMs, t);
+      if (session && !inPond) updateMarker(h.rig);
     },
   };
   return place;

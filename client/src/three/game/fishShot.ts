@@ -2,6 +2,7 @@
 // while a line is out (the angler, the bobber and the water it is pulled over) or a catch is held up (the angler and the fish), which part
 // of the screen the calm HUD leaves for them, and which trees stand between the camera and that picture (they fade). Used by
 // game/lakePlay3d.ts and core/cameraRig.ts setShot.
+import { ISO_VIEW_H } from '../core/isoCamera.ts';
 import { REEL_SIDE } from './fishLook.ts';
 
 export interface V3 {
@@ -9,22 +10,14 @@ export interface V3 {
   y: number;
   z: number;
 }
-/** One held view: `key` changes with every cast (the player's own zoom lasts until then), `cut` = reduced motion (no glide). */
+/** Pan only. The angler takes priority when the line spans more than the screen. */
 export interface FishShot {
-  key: number;
+  angler: V3;
   points: readonly V3[];
   free: { x: number; y: number; w: number; h: number };
-  maxZoom: number;
   cut: boolean;
-  /** Also in the picture while that needs no zoom below minZoom, nor below the zoom from before the shot. */
-  near?: { points: readonly V3[]; minZoom: number };
-  /** After it the room comes to rest like after a stop (instead of the avatar in the middle). */
-  settle?: boolean;
 }
 
-export const SHOT_MAX_ZOOM = 3.6;
-/** The catch: close on the angler, but the pond still shows round them. */
-export const CATCH_MAX_ZOOM = 3.4;
 /** The top bar (player chip, gems, Menu) stays. */
 export const SHOT_TOP = 68;
 /** The fishing panel at the bottom edge (fishTouch3d.css) with its bars out, and its gap: kept free from the cast on, so the view never
@@ -41,6 +34,17 @@ export function shotFree(w: number, h: number, bottom: number): FishShot['free']
   return { x: SIDE, y: top, w: Math.max(80, w - 2 * SIDE), h: Math.max(80, h - top - bottom) };
 }
 
+/** Use the existing float icon when the 3D float is tiny or outside the unobstructed area. */
+export function floatMarker(p: { x: number; y: number }, w: number, h: number, zoom: number, reeling: boolean): { x: number; y: number } | null {
+  // Only the reel has a meter and a line of advice above it. Don't duplicate a visible float while waiting.
+  const free = shotFree(w, h, reeling ? stripH(h) + 36 : 8);
+  const pad = 20;
+  const x = Math.max(free.x + pad, Math.min(p.x, free.x + free.w - pad));
+  const y = Math.max(free.y + pad, Math.min(p.y, free.y + free.h - pad));
+  const diameter = 0.3 * h * zoom / ISO_VIEW_H;
+  return x !== p.x || y !== p.y || diameter < 12 ? { x, y } : null;
+}
+
 /** The angler from feet to hat, and the bobber with the water the fish drags it over. */
 export function linePoints(angler: V3, bobber: V3): V3[] {
   const s = REEL_SIDE * 0.75;
@@ -51,7 +55,7 @@ export function linePoints(angler: V3, bobber: V3): V3[] {
 }
 
 /** The angler with the fish held over the head, or (`over` false) beside it in one hand. `long` = the length of the fish (cells):
- *  the view steps back until a giant is in the picture from nose to tail. */
+ *  centre even a giant at the current zoom. */
 export function catchPoints(angler: V3, over = true, long = 0): V3[] {
   const wide = Math.max(1.1, over ? long / 2 + 0.2 : 0);
   return [0, over ? 2.7 : 1.8].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * wide, y: angler.y + y, z: angler.z + dz! * wide })));

@@ -27,7 +27,7 @@ import { addParkWood } from '../woods/parkWood3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
 import { addPierBoard } from '../outdoors/pierBoard3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
-import { setupLake3d } from './lakePlay3d.ts';
+import { setupLake3d, type Lake3dHooks } from './lakePlay3d.ts';
 import { REALM_DOOR_ID, type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
 import { withFrontDoor } from './tavernFrontDoor.ts';
@@ -39,6 +39,7 @@ import type { RoomDrops3d } from './roomDrops3d.ts';
 import type { Places3dHooks } from './places3d.ts';
 
 export interface Rooms3dHooks {
+  rig: Lake3dHooks['rig'];
   api: GameAPI;
   storage: SaveStorage;
   /** True while the 0-100 guide runs (also before the progress part exists). */
@@ -172,11 +173,12 @@ export function setupRooms3d(h: Rooms3dHooks) {
   // L2e TOWN PARK: the park's town gate walks back onto the square (null while the park or the square is off).
   const toTown = places.leavePark();
   const lake = setupLake3d({
+    rig: h.rig,
     api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}), playing: () => panels.open === null,
     ...(h.surprise ? { surprise: h.surprise } : {}),
     ...(h.castStarted ? { castStarted: h.castStarted } : {}),
     ...(h.petOut ? { petOut: h.petOut } : {}),
-    closeUp: () => loadPrefs(h.storage).fishCamera,
+    frameFishing: () => loadPrefs(h.storage).fishCamera,
     ...(h.warm ? { warm: h.warm } : {}),
     toTavern() {
       if (view.room.kind !== 'lakeside' || places.away() || places.dataPlaceIn()) return;

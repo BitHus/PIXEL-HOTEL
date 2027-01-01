@@ -2370,7 +2370,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         toast('Hot! Lava next to you.');
       }
       h.popups.update(cam.toScreen(new THREE.Vector3(feet.x, floatAbove(me.c.headTopY()), feet.z))); // DOLL HEIGHTS
-      h.lake?.pond.update(dt, t);
+      h.lake?.pond.update(dt, t, cam);
       const mv = Math.hypot(feet.x - lastFeet.x, feet.y - lastFeet.y, feet.z - lastFeet.z);
       walkingNow = mv > 0.002 && mv < 1;
       lastFeet.x = feet.x;
