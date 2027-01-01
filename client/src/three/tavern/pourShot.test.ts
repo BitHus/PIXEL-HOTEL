@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_Z, CASK, drinkY, foamT, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
+import { BOARD_Z, CASK, drinkY, eyeGroundOf, foamT, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
 
 describe('the pouring view', () => {
   it('the drink rises evenly from the foot to under the rim; the green of the rules is where the drink is', () => {
@@ -36,5 +36,14 @@ describe('the pouring view', () => {
     const [phone, wide] = [viewOf(360, 780), viewOf(1280, 800)];
     for (const v of [phone, wide]) expect(v.eye[2]).toBeGreaterThan(1 + STEP.z + 0.5); // behind the doll
     expect(wide.look[0]).toBeLessThan(phone.look[0]);
+  });
+});
+describe('which walls come down in the pour view', () => {
+  it('a phone: square to the bar; a wide screen: the wall on the lens side too', () => {
+    expect(eyeGroundOf(Math.PI, 360, 780)).toEqual({ x: Math.sin(Math.PI), z: Math.cos(Math.PI) });
+    const wide = eyeGroundOf(Math.PI, 1280, 800);
+    // A wall facing this way (normal -x) lowers when the dot is over 0.18 (world.ts cutaway).
+    expect(-wide.x).toBeGreaterThan(0.18);
+    expect(-wide.z).toBeGreaterThan(0.18);
   });
 });

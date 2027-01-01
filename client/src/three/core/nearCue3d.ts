@@ -160,7 +160,35 @@ export function createNearCue3d(h: NearCueHooks) {
     }
   };
 
+  /** The thing of this place under a screen point, or null. */
+  const under = (s: CueStage, at: Point): Cue | null => {
+    let best: Cue | null = null;
+    let near = Infinity;
+    for (const c of list) {
+      const b = c.body ?? { x: c.x, z: c.z, hw: c.hw, hd: c.hd, h: c.top };
+      const y = c.y ?? 0;
+      const r = boxScreenRect({ x: b.x - b.hw, y, z: b.z - b.hd }, { x: b.x + b.hw, y: y + b.h, z: b.z + b.hd }, (p) => s.toScreen(v.set(p.x, p.y, p.z)));
+      if (!r) continue;
+      const d = distanceToRect(at, r);
+      if (d > CUE.tapPx) continue;
+      // Boxes overlap in a tilted view: the one whose middle the finger is nearest to, measured in its own size.
+      const score = d + Math.hypot((at.x - r.x - r.w / 2) / r.w, (at.y - r.y - r.h / 2) / r.h);
+      if (score < near) [best, near] = [c, score];
+    }
+    return best;
+  };
+  const wordOf = (c: Cue): string => (c.ready && c.act !== 'open' ? 'Take' : CUE_WORD[c.act]);
+
   return {
+    /** PC MOUSE: the word of the thing under the pointer (its bubble too), or null. It lights and chooses nothing. */
+    hovered(at: Point): string | null {
+      const s = h.stage();
+      if (!s) return null;
+      refresh(s, performance.now());
+      const aim = bubbleAim(spots, at);
+      const c = under(s, aim ?? at);
+      return c ? wordOf(c) : null;
+    },
     /** Once a frame, after the camera moved. */
     update(now: number): void {
       const dt = Math.min(100, now - last);
@@ -224,19 +252,7 @@ export function createNearCue3d(h: NearCueHooks) {
       const s = h.stage();
       if (!s) return false;
       refresh(s, now);
-      let best: Cue | null = null;
-      let near = Infinity;
-      for (const c of list) {
-        const b = c.body ?? { x: c.x, z: c.z, hw: c.hw, hd: c.hd, h: c.top };
-        const y = c.y ?? 0;
-        const r = boxScreenRect({ x: b.x - b.hw, y, z: b.z - b.hd }, { x: b.x + b.hw, y: y + b.h, z: b.z + b.hd }, (p) => s.toScreen(v.set(p.x, p.y, p.z)));
-        if (!r) continue;
-        const d = distanceToRect(at, r);
-        if (d > CUE.tapPx) continue;
-        // Boxes overlap in a tilted view: the one whose middle the finger is nearest to, measured in its own size.
-        const score = d + Math.hypot((at.x - r.x - r.w / 2) / r.w, (at.y - r.y - r.h / 2) / r.h);
-        if (score < near) [best, near] = [c, score];
-      }
+      const best = under(s, at);
       if (!best) return false;
       state.choose(best.id, now);
       flashAt = now;
@@ -250,7 +266,7 @@ export function createNearCue3d(h: NearCueHooks) {
       if (!usable || !place) return null;
       // A tool's own work shows the tool in your hand; everything else the picture of its bubble (the taps a mug, a finished dish itself).
       const own = usable.ready ?? usable.icon;
-      return { word: usable.ready && usable.act !== 'open' ? 'Take' : CUE_WORD[usable.act], icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: middle(place, usable) };
+      return { word: wordOf(usable), icon: own ? { url: own } : CUE_TOOL[usable.act] ? null : CUE_ICON[usable.act], at: middle(place, usable) };
     },
     /** What is lit now (e2e). */
     get lit(): { id: string; act: CueAct; bubble: boolean } | null {

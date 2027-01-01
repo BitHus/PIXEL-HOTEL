@@ -3928,3 +3928,11 @@
 #ui .workshop-orders .recipe-needs .need { display: block; max-width: 100%; box-sizing: border-box; white-space: normal; }
 .workshop-orders-head::after { content: ''; width: 8px; height: 8px; margin: 0 8px 4px 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s; }
 .workshop-orders[open] > .workshop-orders-head::after { transform: rotate(-135deg); margin-bottom: -4px; }
+
+/* PC: the wide hotbar is taller than the 62px that --bottom-clear was worked out with at :root, so tall panels (the map) ran under it. Only
+   panels ask again here, with the measured --bar-h (layoutVars.ts). A touch screen keeps what it had. */
+@media (pointer: fine) and (min-width: 681px) {
+  #ui .panel {
+    --bottom-clear: calc(var(--bar-h) + var(--edge) + 6px + env(safe-area-inset-bottom));
+  }
+}

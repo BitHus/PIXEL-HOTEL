@@ -316,3 +316,47 @@ body.thumbs-on.hand-left #ui#ui .hotbar.ui-hud .inv3d-handle {
 body:is(.in-mine3d, .in-crypt3d) #ui .hud3d-signwrap {
   visibility: hidden;
 }
+
+/* ---------- PC (mouse and keyboard, owner wish): the things in the world are clicked, so the big round buttons become a small key label
+   ('E Talk'). The crypt and the mine keep their own. A touch screen never gets here. ---------- */
+@media (pointer: fine) and (hover: hover) and (min-width: 681px) {
+  :root:not([data-size='phone']) #ui#ui :is(.hb3d-room, .rl3d) > .hb3d-main,
+  :root:not([data-size='phone']) #ui#ui .sn3d > .sn3d-throw {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: 32px;
+    padding: 0 12px 0 6px;
+    border-radius: 8px;
+    background: #3e2731;
+    box-shadow: inset 0 0 0 2px #b86f50;
+  }
+  :root:not([data-size='phone']) #ui#ui .sn3d > .sn3d-throw {
+    right: calc(var(--hb-edge) + 120px);
+  }
+  :root:not([data-size='phone']) #ui#ui :is(.hb3d-room, .rl3d, .sn3d) > button .hb3d-pic {
+    display: none;
+  }
+  :root:not([data-size='phone']) #ui#ui :is(.hb3d-room, .rl3d, .sn3d) > button .hb3d-word {
+    display: block;
+    position: static;
+  }
+  :root:not([data-size='phone']) #ui#ui :is(.hb3d-room, .rl3d, .sn3d) > button .key-hint {
+    display: block;
+    position: static;
+    order: -1;
+    min-width: 12px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #ead4aa;
+    color: #181425;
+    text-shadow: none;
+  }
+}
+/* On a touch screen the letter on the hand says nothing. */
+@media not all and (pointer: fine) {
+  #ui .hb3d:is(.hb3d-room, .rl3d, .sn3d) .key-hint {
+    display: none;
+  }
+}

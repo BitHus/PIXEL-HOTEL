@@ -34,6 +34,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   act.type = 'button';
   act.title = 'Act on the yellow block (hold to repeat) [E]';
   const face = handFace(act, 'Punch');
+  act.append(el('span', 'key-hint', 'E'));
   const jump = el('button', 'fb3d-btn rl3d-jump');
   secondFace(jump, 'jump', 'Jump');
   jump.type = 'button';

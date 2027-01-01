@@ -122,6 +122,7 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   btn.title = 'Snowball [G]: hold to throw further, let go to throw';
   btn.setAttribute('aria-label', 'Snowball');
   secondFace(btn, 'snowball', 'Snow'); // the second button's place: the hand button beside it stays free for what you stand at
+  btn.append(el('span', 'key-hint', 'G'));
   wrap.append(btn);
   h.ui.append(wrap);
 
