@@ -1,1 +1,0 @@
-- 1 Jan (local). Only houses blocking your doll fade on the square. On portrait phones you get a closer look at the fair stalls and more room around your doll in the castle hall and tavern.

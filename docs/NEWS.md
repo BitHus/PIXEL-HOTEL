@@ -1,3 +1,5 @@
+- 1 Jan (local). Only houses blocking your doll fade on the square. On portrait phones you get a closer look at the fair stalls and more room around your doll in the castle hall and tavern.
+- 1 Jan (local). Park trees fade when they come between you and the camera.
 - 1 Jan (local). A shorter Midwinter hint leaves the market in view. Rooms opens the hotel list, Full screen matches the menu and Settings explains pickup and one-tap carry.
 - 1 Jan (local). Chat bubbles now disappear when players fade out after a lost connection.
 - 1 Jan (local). Workshop Smelt and Max now show the ore and total gem cost and ask before spending.

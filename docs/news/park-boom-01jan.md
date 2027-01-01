@@ -1,1 +1,0 @@
-- 1 Jan (local). Park trees fade when they come between you and the camera.
