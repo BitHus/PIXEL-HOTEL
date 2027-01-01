@@ -1,1 +1,0 @@
-- 1 Jan (local). Cellar: come down the stair and one line says which cask is ready and takes you there; beside a cask you see its drink and how long still; a tap on a young cask asks first, so no ageing is lost by accident; beside the stair a tap walks, only the steps and the lit arrows go up.
