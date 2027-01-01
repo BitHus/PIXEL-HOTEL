@@ -1,3 +1,4 @@
+- The bag now sorts itself by kind from the start; tapping Sort still changes it and that choice is remembered.
 - 1 Jan (local). Cellar: come down the stair and one line says which cask is ready and takes you there; beside a cask you see its drink and how long still; a tap on a young cask asks first, so no ageing is lost by accident; beside the stair a tap walks, only the steps and the lit arrows go up.
 - Panels read better: Workshop pictures are bigger, in colour and on light paper; missing or too-expensive things no longer fade into the dark; unfound Book shapes and Midwinter stall pictures are clearer.
 - 1 Jan (local). Mine and crypt show what you can hit: a ring lies round the rock Dig takes and round the foe, pot or crate Hit takes; mithril without a steel pickaxe, the locked chest, the crystals in the wall and solid crypt things answer a tap; floor crystals and dripstones you could never dig are gone.
