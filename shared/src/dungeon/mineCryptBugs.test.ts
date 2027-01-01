@@ -66,6 +66,16 @@ function cornerFight(y: number) {
   return r;
 }
 
+it.each([false, true])('rounds a wall inside stopping distance before winding up (fight2=%s)', fight2 => {
+  const r = cornerFight(5 * B + 9); // 18 across, 15 down: closer than either stop radius.
+  if (fight2) r.fight2 = true;
+  const first = step(r, [], 100, () => 0);
+  expect(first.enemies[0]!.windupMs).toBe(0);
+  expect(first.enemies[0]!.x).toBeLessThan(r.enemies[0]!.x);
+  const next = step(first, [], 500, () => 0);
+  expect(next.events.some(e => e.t === 'windup')).toBe(true);
+});
+
 it('does not start a melee attack through a wall corner', () => {
   const after = step(cornerFight(5 * B + 12), [], 100, () => 0);
   expect(after.enemies[0]!.windupMs).toBe(0);

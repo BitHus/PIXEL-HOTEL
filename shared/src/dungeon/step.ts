@@ -1256,7 +1256,8 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
   if (libraryWalk(r, e, grid, move)) return; // the book circles you, the ink spirit keeps its distance
   const stop = enemyStopPx(r); // C1 FIGHT 2: beside the doll, not inside it
-  if (d <= stop) return;
+  const canSeePlayer = lineOfSight(grid, e, p);
+  if (canSeePlayer && d <= stop) return;
   const wander = elderWander(e); // C-C: a Pale Elder never flutters off course
   if (wander > 0 && rng() < wander) {
     const a = rng() * Math.PI * 2;
@@ -1267,7 +1268,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     }
     return;
   }
-  if (lineOfSight(grid, e, p)) {
+  if (canSeePlayer) {
     e.path = [];
     walk(e, [{ x: p.x, y: p.y }], Math.min(move, d - stop));
     return;
