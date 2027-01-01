@@ -127,6 +127,8 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
+import { waitingCard } from './waitingCard.ts';
+import { ripeInReach } from './ripeBeside.ts';
 import { nearBed, replantBed, replantTargets, trackBed, type Replant } from './ripeBed.ts';
 import { bedHighlights } from './cropBed3d.ts';
 import { companionSavingText } from './seedHints.ts';
@@ -486,6 +488,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
   });
   let harvestTrip = 0;
+  const stoveCard = waitingCard(() => performance.now(), 800);
+  let replanting = false;
   let foundPairs: readonly string[] = [];
   const drops = setupRealmDrops3d({
     api,
@@ -502,14 +506,14 @@ export function setupRealm3d(h: Realm3dHooks) {
     harvestTrip(crop, line) {
       if (!active || respawning || homeButton.hidden || !h.portalUsed) return;
       const trip = ++harvestTrip;
-      toast(line, {
+      stoveCard.offer(() => toast(line, {
         label: 'To stove', keepDuringDoubleTap: true,
         run() {
           if (!active || respawning || trip !== harvestTrip || homeButton.hidden) return;
           harvestTrip++;
           h.portalUsed?.(crop.id);
         },
-      });
+      }));
     },
     wildDirt: () => { if (!hasFirstStone) stoneHunt.offer(); },
     stoneFound: () => { hasFirstStone = true; stoneHunt.seedFound(); },
@@ -799,6 +803,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     const hidden = !offer?.targets.length || !nextPlank.hidden || busy || !!walker?.walking || input.airborne || input.steering;
     markReplant(!hidden && offer ? offer.targets : []);
     if (hidden !== replant.hidden) replant.hidden = hidden;
+    stoveCard.tick(() => !!offer?.targets.length || replanting
+      || !!realm && !!walker && !!ripeInReach(realm.plants, feetCell(walker.body), apiNow(), bonus));
   }
   replant.addEventListener('click', () => {
     showBed();
@@ -809,6 +815,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     markReplant([]);
     const intent = ++actionIntent;
     const current = () => active && !respawning && walker === w && intent === actionIntent && !busy && !input.airborne && !input.steering;
+    replanting = true;
     void replantBed(plan, {
       api, current,
       empty: cell => freeHost(cell, plan.seed),
@@ -831,7 +838,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       },
       refused: problem => refused(problem, false),
       partial: done => toast(`Replanted ${done} of ${plan.count}. Some spots were blocked.`),
-    });
+    }).finally(() => { replanting = false; });
   });
 
   function plankGoal() {
@@ -1345,6 +1352,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     jumps.clear();
     arrival.clear();
     harvestTrip++;
+    stoveCard.drop();
     harvested = trackBed();
     offer = null;
     replant.hidden = true;

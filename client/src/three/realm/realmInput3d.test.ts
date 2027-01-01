@@ -655,3 +655,46 @@ it.each([3, 2, 1])('the Fish button finds top water in row %i from a bank with t
   input.action(true);
   expect(tap).toHaveBeenCalledWith(expect.objectContaining({ water: { x: 5, z: 4 } }));
 });
+
+it('FARM 1 JAN: the fist harvests a ripe crop a few steps off before it digs the land ground, never before a built block', () => {
+  // natural: the seed's own cell kind under the front, so a punch there would dig a pit
+  const farm = controls();
+  setCell(farm.grid, 5, 3, 4, baseCell(farm.grid.gen, farm.grid.seed, 5, 3, 4));
+  setCell(farm.grid, 4, 3, 6, kindIndex(farm.grid, 'dirt'));
+  farm.plants['4,3,6'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  farm.input.action(true);
+  expect(farm.actions).toEqual(['pick']);
+  const built = controls();
+  setCell(built.grid, 5, 3, 4, kindIndex(built.grid, 'planks'));
+  setCell(built.grid, 4, 3, 6, kindIndex(built.grid, 'dirt'));
+  built.plants['4,3,6'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  built.input.action(true);
+  expect(built.actions).toEqual(['punch']);
+});
+
+it('FARM 1 JAN: Plant sows the next free top instead of the block seed already growing in front', () => {
+  const target = vi.fn();
+  const { input, plants, grid, tick } = controls(null, undefined, false, false, target);
+  for (const [x, z] of [[4, 4], [5, 4], [5, 5]] as const) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
+  plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  input.select('dirt_seed');
+  tick(16);
+  expect(target.mock.lastCall![0]).not.toMatchObject({ x: 5, z: 4 });
+  // a different seed still aims at the young plant: that is the splice
+  input.select('hearthstar_seed');
+  tick(16);
+  expect(showTag).toHaveBeenLastCalledWith('These seeds cannot mix', 180, 200);
+});
+
+it('FARM 1 JAN: a second press of Plant does not stay on the block seed just sown', () => {
+  const { input, plants, grid, actions, tick } = controls();
+  for (const [x, z] of [[4, 4], [5, 4], [5, 5]] as const) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
+  input.select('dirt_seed');
+  input.action(true);
+  input.action(false);
+  plants['5,3,4'] = { seed: 'dirt_seed', plantedAt: 1, readyAt: 9 };
+  tick(600);
+  input.action(true);
+  expect(actions).toEqual(['plant', 'plant']);
+  expect(showTag).not.toHaveBeenLastCalledWith('Same seed. Tap to inspect', 180, 200);
+});

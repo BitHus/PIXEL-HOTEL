@@ -83,7 +83,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { aimLeads } from './guideMarkPlan.ts';
 import { ripeBed } from './ripeBed.ts';
 import { seedHints } from './seedHints.ts';
-import { ripeBeside } from './ripeBeside.ts';
+import { ripeBeside, ripeInReach } from './ripeBeside.ts';
 import { nextBedCell } from './cropBed.ts';
 import { bedHighlights } from './cropBed3d.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -348,13 +348,37 @@ export function createRealmInput3d(h: RealmInputHooks) {
     return { x: hit.x - hit.n[0], y: hit.y - hit.n[1], z: hit.z - hit.n[2], n: hit.n };
   }
 
+  /** The seed in hand already grows on `c`, unmixed: a press there would only inspect it. */
+  function sameSeedOn(c: RealmCell): boolean {
+    const p = h.realm()?.plants[realmKey(c)];
+    return !!p && !p.with && p.seed === tool;
+  }
+
   /** The seed's host for the Action button: the block in front whose top is open (the floor ahead first). */
   function seedHost(g: RealmGrid, b: RealmBody, facing: { x: number; z: number }): RealmTarget | null {
     const f = feetCell(b);
     const ahead = { x: Math.floor(b.x + facing.x * 0.9), y: f.y - 1, z: Math.floor(b.z + facing.z * 0.9) };
-    for (const c of [ahead, { x: f.x, y: f.y - 1, z: f.z }]) if (isSolid(g, c.x, c.y, c.z) && getCell(g, c.x, c.y + 1, c.z) === R_AIR) return { ...c, kind: 'punch', n: [0, 1, 0] };
-    const t = pickTarget(g, b, facing, 'fist', h.bonus());
-    return t && getCell(g, t.x, t.y + 1, t.z) === R_AIR ? { ...t, n: [0, 1, 0] } : null;
+    const open = (c: RealmCell): boolean => isSolid(g, c.x, c.y, c.z) && getCell(g, c.x, c.y + 1, c.z) === R_AIR;
+    let first: RealmTarget | null = null;
+    const front = [ahead, { x: f.x, y: f.y - 1, z: f.z }].find(open);
+    if (front) first = { ...front, kind: 'punch', n: [0, 1, 0] };
+    else {
+      const t = pickTarget(g, b, facing, 'fist', h.bonus());
+      first = t && getCell(g, t.x, t.y + 1, t.z) === R_AIR ? { ...t, n: [0, 1, 0] } : null;
+    }
+    // FARM 1 JAN: the same seed already grows there (a press would only inspect it): sow the next free top around the feet instead.
+    const realm = h.realm(), seed = tool as SeedId;
+    if (!realm || !first || !sameSeedOn(first) || isSaplingId(seed)) return first;
+    let best = first;
+    let score = -Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const c = { x: f.x + dx, y: f.y - 1, z: f.z + dz };
+      const s = dx * facing.x + dz * facing.z - 0.1 * Math.hypot(dx, dz);
+      if (s <= score || !open(c) || realm.plants[realmKey(c)] || realmPlantProblem(realm, g, c, seed, b, h.bonus(), h.otherCrops?.(), h.cropPlus?.()) !== null) continue;
+      score = s;
+      best = { ...c, kind: 'punch', n: [0, 1, 0] };
+    }
+    return best;
   }
 
   /** THE ONE TARGET for the Action button: the one in front, except that a tapped or held one stays while valid and you stand still. */
@@ -387,7 +411,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const beside = kind === 'fist' && !repeated ? fistRipe(g, w) : null;
     if (beside) return beside;
     const t = kept?.t;
-    if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
+    if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) && !sameSeedOn(t) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
     if (kind === 'seed') return seedHost(g, b, w.facing);
     const front = pickTarget(g, b, w.facing, kind === 'fist' ? 'fist' : (tool as string), h.bonus());
@@ -431,11 +455,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (!plants || at == null || !f || !b) return null;
     const mark = h.guidePunch?.();
     if (mark && inRealmReach(f, mark, h.bonus())) return null;
-    const side = ripeBeside(plants, f, at);
-    if (!side || !breakable(g, side.x, side.y, side.z)) return null;
+    const near = ripeBeside(plants, f, at);
     const front = pickTarget(g, b, w.facing, 'fist', h.bonus());
     if (front && (ripeHost(front) || front.y >= f.y)) return null;
-    return { ...side, kind: 'punch', n: [0, 1, 0] };
+    // FARM 1 JAN: a ripe crop a step or two further still goes before digging a pit in the land's own ground (never before a built block).
+    const side = near ?? (!front || sweepLook(front) !== 'block' && sweepLook(front) !== 'precious' ? ripeInReach(plants, f, at, h.bonus()) : null);
+    return side && breakable(g, side.x, side.y, side.z) ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
   }
   /** CLARITY 3: the host block of the grown plant `c` is (its host or its own cell), else null. */
   function ripeHost(c: RealmCell): RealmCell | null {
