@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BREW_MUG } from '../models/stations.ts';
+import { BREW_MUG, STATION_MODELS } from '../models/stations.ts';
 import { expect, it } from 'vitest';
 import { DRINK_TYPES, type FurnitureItem } from '@pixel-hotel/shared';
 import { staticMeshes } from '../room/mergeStatic.ts';
@@ -73,7 +73,7 @@ it('keeps only stocked dishes on their own hatch, following a move and clearing 
   const merged = (counter.children[0] as THREE.Mesh).geometry;
   merged.computeBoundingBox();
   expect(merged.boundingBox!.min.x).toBeLessThan(-0.4);
-  expect(merged.boundingBox!.max.x).toBeGreaterThan(0.4);
+  expect(merged.boundingBox!.max.x).toBeLessThan(0); // slots 0 and 1 occupy the left half
   let disposed = false;
   merged.addEventListener('dispose', () => { disposed = true; });
   const moved = station('serving_hatch');
@@ -86,6 +86,52 @@ it('keeps only stocked dishes on their own hatch, following a move and clearing 
   dishes.sync(moved, view, 3);
   dishes.clear();
   expect(moved.model().children).toHaveLength(0);
+});
+
+it('keeps the last hatch dish in place and at the same size when the other slots empty', () => {
+  const room = station('serving_hatch');
+  const dishes = new KitchenDishes3d();
+  const stash = [0, 1, 2, 3].map(slot => ({ slot, pieceUid: 3, dish: 'roasted_turnip' as const, plates: 1 }));
+  const bounds = (from: number) => {
+    dishes.sync(room, { roomId: 1, cooks: [], brews: [], stash: stash.slice(from) }, 0);
+    return new THREE.Box3().setFromObject(room.model());
+  };
+  const full = bounds(0);
+  const last = bounds(3);
+  expect(last.min.x).toBeGreaterThan(0.4);
+  expect(last.max.x).toBeCloseTo(full.max.x);
+  expect(last.max.y).toBeCloseTo(full.max.y);
+  dishes.clear();
+});
+
+it('leaves the brick oven peel empty before baking finishes and after collection', () => {
+  const room = station('brick_oven');
+  const model = room.model();
+  STATION_MODELS.brick_oven!(model, 2, 1);
+  const fixtures = new Set(model.children);
+  const batch = () => model.children.filter(child => !fixtures.has(child));
+  const dishes = new KitchenDishes3d();
+  const view = { roomId: 1, cooks: [], brews: [], stash: [] };
+  const works = [{ uid: 3, recipe: 'bread', qty: 1, readyAt: 100 }];
+  const height = () => {
+    model.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(new THREE.Vector3(0.35, 1, 0.13), new THREE.Vector3(0, -1, 0));
+    return ray.intersectObject(model)[0]!.point.y;
+  };
+  dishes.sync(room, { ...view, works }, 99);
+  expect(batch()).toHaveLength(0);
+  expect(height()).toBeCloseTo(0.545);
+  dishes.sync(room, { ...view, works }, 100);
+  // Merged dishes disable raycasting. Check their geometry above the peel.
+  expect(batch()).toHaveLength(1);
+  const bread = new THREE.Box3().setFromObject(batch()[0]!);
+  expect(bread.min.x).toBeLessThan(0.44);
+  expect(bread.max.x).toBeGreaterThan(0.44);
+  expect(bread.max.y).toBeGreaterThan(0.56);
+  dishes.sync(room, view, 101);
+  expect(batch()).toHaveLength(0);
+  expect(height()).toBeCloseTo(0.545);
+  dishes.clear();
 });
 
 it('stands a dish on its own spot of the food counter: it does not move when another dish runs out', () => {

@@ -337,14 +337,9 @@ function breadOven(g: THREE.Group, w: number): void {
   for (const s of [-1, 1]) c.board(0.105, 0.14, 0.2, 'stonePale', x + s * 0.2925, 0.5, 0.365, { edge: 0.01, trim: true });
   c.board(0.5, 0.14, 0.02, 'soot', x, 0.5, 0.386, { edge: 0, trim: true });
   c.at([x, 0.63, 0.386], [Math.PI / 2, 0, 0], 1, () => c.turn([[0, 0], [0.25, 0], [0.25, 0.01], [0, 0.01]], 14, 'soot', 0, 0, 0, { trim: true }));
-  lump(c, 0.095, 0.1, 'bread', x + 0.1, 0.505, 0.425, 8);
-  // The bench: two loaves on the peel, a flour crock.
+  // KitchenDishes3d puts the finished batch on the peel until collection.
   c.board(0.42, 0.035, 0.34, 'pale', 0.44, 0.51, 0.08, { edge: 0, grain: 'x' });
   c.beam([0.64, 0.528, 0.08], [0.93, 0.545, 0.02], 0.06, 0.04, 'pale', { edge: 0 });
-  for (const [dx, dz] of [[-0.09, 0.05], [0.1, -0.05]] as const) {
-    lump(c, 0.105, 0.13, 'bread', 0.44 + dx, 0.54, 0.08 + dz, 9);
-    c.board(0.14, 0.012, 0.022, 'cream', 0.44 + dx, 0.655, 0.08 + dz, { edge: 0, trim: true, rot: [0, 0.6, 0] });
-  }
   c.turn([[0, 0], [0.1, 0], [0.13, 0.1], [0.1, 0.22], [0.115, 0.26], [0, 0.26]], 9, 'cream', 0.8, 0.505, -0.27, { tones: [undefined, undefined, undefined, undefined, 'chestnut'] });
   c.finish(g);
   rb(g, 0.26, 0.035, 0.03, glow('orange', 1.1), x - 0.07, 0.505, 0.42, 0);
