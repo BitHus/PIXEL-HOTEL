@@ -149,6 +149,16 @@ export function writeRealmCell(realm: RealmState, g: RealmGrid, cell: RealmCell,
 
 export type RealmPlaceResult = { ok: true; state: GameState; cell: UndoCell; kind: string } | { ok: false; problem: RealmProblem };
 
+/** Only a new placement buries grass. Both cells belong to the same vertical chunk. */
+export function writePlacedBlock(realm: RealmState, g: RealmGrid, cell: RealmCell, kind: string): RealmState {
+  const { x, y, z } = cell;
+  const below = kindOf(g, x, y - 1, z);
+  if (below === 'grass' || below === 'dirt@grass') {
+    setCell(g, x, y - 1, z, kindIndex(g, below === 'grass' ? 't:dirt' : 'dirt'));
+  }
+  return writeRealmCell(realm, g, cell, kind);
+}
+
 /**
  * Puts one block of the bag on a face (the cell the face looks into; ledger 'block_place', note "<kind>@realm@x,y,z"). A stairs block keeps
  * `facing` (0..3). Lava is filled. `body` null = no reach or body check.
@@ -166,5 +176,5 @@ export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, bloc
   const paid = applyChange(state, { reason: 'block_place', materials: { [blockId]: -1 }, note: `${kind}@realm@${realmKey(cell)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
   if (isLava(g, cell.x, cell.y, cell.z)) cell.filledLava = true;
-  return { ok: true, state: { ...paid, realm: writeRealmCell(state.realm, g, cell, kind) }, cell, kind };
+  return { ok: true, state: { ...paid, realm: writePlacedBlock(state.realm, g, cell, kind) }, cell, kind };
 }

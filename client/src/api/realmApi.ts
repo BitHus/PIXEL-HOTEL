@@ -17,6 +17,8 @@ import { mergeGains, takeDropsAlong,
   changedChunks,
   chopRealmTree,
   decodeRealm,
+  growGrass,
+  REALM_GRASS_MS,
   discoverLandmarks,
   discoverLanterns,
   visitMushroomRing,
@@ -192,6 +194,7 @@ export const realmApi = {
     h.realmBody = settle(g, middle(spawn));
     h.realmPath = [];
     h.realmStandAt = h.now();
+    realmApi.stepGrass(h, h.realmStandAt);
     return realmApi.view(h);
   },
 
@@ -427,8 +430,25 @@ export const realmApi = {
   },
 
   /** One step of the realm's drops (dtMs clamped to 0..1000). Saved only when something went in the bag or turned full. */
+  /** One clock per world. Preview and save loading never run growth. */
+  stepGrass(h: LocalGameAPI, now: number): RealmDropsView['grass'] {
+    if (!h.inRealm) return;
+    const id = h.worldId;
+    if (!h.grassTicks.has(id)) h.grassTicks.set(id, Math.min(h.openedSavedAt ?? now, now));
+    const since = h.grassTicks.get(id)!;
+    if (now - since < REALM_GRASS_MS) return;
+    const result = growGrass(h.land.realm, realmApi.grid(h), since, now, h.rng);
+    h.grassTicks.set(id, result.at);
+    if (!result.count) return;
+    const next = { ...h.land, realm: result.realm };
+    if (realmApi.tooFull(h, next)) return;
+    realmApi.commitRealm(h, next);
+    return { worldId: id, changed: result.changed };
+  },
+
   async realmDropsStep(h: LocalGameAPI, dtMs: number): Promise<RealmDropsView> {
     const now = h.now();
+    const grass = realmApi.stepGrass(h, now);
     const dt = Number.isFinite(dtMs) ? Math.max(0, Math.min(1000, dtMs)) : 0;
     const before = h.land;
     const r = stepRealmDrops(before, realmApi.body(h), dt, now, { pickup: h.pickupFilter, grid: realmApi.grid(h) });
@@ -460,6 +480,6 @@ export const realmApi = {
       if (rv.inRing) ring = { gift: rv.gift };
     }
     const landmarks = lm?.found.map((d) => ({ id: d.id, name: d.name, line: d.line, gift: d.gift })) ?? [];
-    return { drops: [...h.land.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}), ...(lanterns ? { lanterns } : {}), ...(ring ? { ring } : {}) };
+    return { drops: [...h.land.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}), ...(lanterns ? { lanterns } : {}), ...(ring ? { ring } : {}), ...(grass ? { grass } : {}) };
   },
 };

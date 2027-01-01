@@ -42,6 +42,7 @@ export const WILD_FACE: Readonly<Record<string, string>> = {
 export function atlasId(kind: string): string {
   // OWN WORLDS: the oak trunks and leaf roofs of a wild world wear the very faces of their blocks
   // LAND BANK 25 DEC: and so does every wild kind that is a block (loose stones, the ruins' planks and bricks stood there as bare cubes)
+  if (kind === 'dirt@grass') return 'grass';
   const id = WILD_FACE[kind] ?? kind.split('@')[0]!;
   return formOf(id)?.material ?? id;
 }

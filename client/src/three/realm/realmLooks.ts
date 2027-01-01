@@ -50,7 +50,7 @@ export function kindColors(kind: string): BlockColors {
   if (GEN2_COLORS[kind]) c = GEN2_COLORS[kind]!;
   else if (kind === 't:dirt') c = BASE_COLORS[R_DIRT]!;
   else if (kind === 't:stone') c = BASE_COLORS[R_STONE]!;
-  else if (kind === 'grass') c = BASE_COLORS[R_GRASS]!;
+  else if (kind === 'grass' || kind === 'dirt@grass') c = BASE_COLORS[R_GRASS]!;
   else if (kind === 'lava') c = BASE_COLORS[R_LAVA]!;
   else if (kind === 'bedrock') c = BASE_COLORS[R_BEDROCK]!;
   else if (id === 'dirt') c = BASE_COLORS[R_DIRT]!;
@@ -98,16 +98,16 @@ export function meshLookOf(palette: () => readonly string[]): MeshLook {
 
 const PATH_BLOCKS = new Set(['pale_gravel', 'cobblestone', 'grit']);
 const WAY_KINDS = new Set(['t:path', 't:cobble']);
-const GROUND_KINDS = new Set(['grass', 'dirt', 't:dirt', 't:sand', 't:moss', 't:heath', 't:tilled']);
+const GROUND_KINDS = new Set(['grass', 'dirt@grass', 'dirt', 't:dirt', 't:sand', 't:moss', 't:heath', 't:tilled']);
 
 /** LAND BANK 25 DEC: the natural ground kinds and what their sides show. */
 const BANK_KINDS: Readonly<Record<string, number>> = {
-  grass: GROUND_EARTH, dirt: GROUND_OWN, 't:dirt': GROUND_EARTH, 't:path': GROUND_EARTH, 't:tilled': GROUND_EARTH, 't:moss': GROUND_TURF, 't:heath': GROUND_TURF,
+  grass: GROUND_EARTH, 'dirt@grass': GROUND_TURF, dirt: GROUND_OWN, 't:dirt': GROUND_EARTH, 't:path': GROUND_EARTH, 't:tilled': GROUND_EARTH, 't:moss': GROUND_TURF, 't:heath': GROUND_TURF,
   't:sand': GROUND_OWN, 't:clay': GROUND_OWN, 't:stone': GROUND_OWN,
 };
 /** LAND GROUND 26 DEC: the land's own ground in the order it lies over each other (groundLip.ts). Tilled soil keeps its straight beds. */
 const LAY: Readonly<Record<string, number>> = {
-  grass: LAY_GRASS, 't:moss': LAY_MOSS, 't:heath': LAY_HEATH, 't:path': LAY_EARTH, 't:dirt': LAY_EARTH, 't:sand': LAY_LOW, 't:clay': LAY_LOW, 't:stone': LAY_LOW, 't:cobble': LAY_LOW,
+  grass: LAY_GRASS, 'dirt@grass': LAY_GRASS, 't:moss': LAY_MOSS, 't:heath': LAY_HEATH, 't:path': LAY_EARTH, 't:dirt': LAY_EARTH, 't:sand': LAY_LOW, 't:clay': LAY_LOW, 't:stone': LAY_LOW, 't:cobble': LAY_LOW,
 };
 export const layOf = (kind: string): number => LAY[kind] ?? 0;
 export const groundOf = (kind: string): number => BANK_KINDS[kind] ?? 0;

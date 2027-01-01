@@ -998,6 +998,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   inRealm = false;
   // OWN WORLDS (client/src/api/worldsApi.ts). The world the avatar is in: 0 = the home land (session only, never saved).
   worldId = 0;
+  readonly grassTicks = new Map<number, number>();
   private lensMemo: { of: GameState; id: number; land: GameState } | null = null;
   /** The state as the realm calls see it: `state` itself at home, else `state` with that world's land in `realm` (lensWorld). */
   get land(): GameState {
