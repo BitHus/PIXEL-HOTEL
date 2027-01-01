@@ -7,7 +7,7 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
+  chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
   BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, ownedWeapon, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
   SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
@@ -446,6 +446,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const r = run();
       if (r) return runTap(r, rendered[index] ?? null);
+      if (mouse.matches && drawer.movePicked(index)) return;
       // L2c: a pet on the hotbar: a tap lets it out or puts it away (it never goes into the hand), on the square too: it follows you there.
       const pet = rendered[index];
       if (pet && h.companion && isCompanionPet(pet.id)) return void equip(pet);
@@ -604,21 +605,24 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     use: (e, take) => void putOnBar(e, take),
     inspected: () => inspected(),
     inspectKnown: () => inspectKnown,
-    toHotbar: (e, slot) => {
+    toHotbar: async (e, slot) => {
       if (slot >= HOTBAR_SLOTS) {
-        if (e.bagSlot && slot < row.length) {
-          pinExtra(slot, e.id);
-          void refresh().then(() => pickOnBar(e.id, false));
+        if (slot >= row.length) return;
+        // Desktop shortcuts point into the bag. Release a saved stack before pinning it.
+        if (!e.bagSlot) {
+          if (e.hotbar === null || inv.hotbar[e.hotbar] !== e.id) return;
+          if (!await api.hotbarToBag(e.hotbar)) return toast('That cannot go there.');
         }
-        return;
+        pinExtra(slot, e.id);
+        await refresh();
+        return pickOnBar(e.id, false);
       }
       const from = e.bagSlot ?? (e.hotbar !== null ? { area: 'hotbar' as const, index: e.hotbar } : null);
       if (!from) return;
-      void api.moveSlot(from, { area: 'hotbar', index: slot }).then(async (l) => {
-        if (!l) toast('That cannot go there.');
-        await refresh();
-        if (l) pickOnBar(e.id, false);
-      });
+      const moved = await api.moveSlot(from, { area: 'hotbar', index: slot });
+      if (!moved) toast('That cannot go there.');
+      await refresh();
+      if (moved) pickOnBar(e.id, false);
     },
     toBag: (e) => {
       if (e.hotbar === null) return;
@@ -643,22 +647,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (panels.open !== null) drawer.close();
   });
   watchLayout(h.ui, h.info, [hotbar.el]);
-
-  // I2c: the first block you own goes into a free hotbar slot by itself, once per device (shared/hotbarAutoFill.ts).
-  const AUTOFILL_KEY = 'hotbarAutoFilled';
-  async function autoFill(): Promise<void> {
-    if (storage.get(AUTOFILL_KEY) === '1') return;
-    const r = hotbarAutoFill(inv);
-    if (r.move) await api.moveSlot(r.move.from, { area: 'hotbar', index: r.move.slot });
-    if (r.done) {
-      try {
-        storage.set(AUTOFILL_KEY, '1');
-      } catch {
-        /* a blocked storage only means it may fill again next time */
-      }
-      if (r.move) inv = await api.getInventory();
-    }
-  }
 
   // BAG 10 DEC: the one-time hint line for INSPECT (hold / right-click) goes once this device has inspected an item.
   const INSPECT_KEY = 'bagInspected';
@@ -712,9 +700,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
   async function putOne(e: { id: string; hotbar: number | null }, chosen: boolean): Promise<void> {
     if (reserving) await reserving;
-    // The shortcut of a tool in the hand keeps its slot too.
+    // Reserve a held tool. paintBar keeps an unheld shortcut wherever space remains.
     const keep = quickId !== null && toolHeld === toolKey(quickId);
-    if (!keep) setQuick(null);
     const give = slotToGive(row, material);
     const put = hotbarPutSlot(row, e.id, chosen && selected !== null && !toolAt.has(selected) ? selected : give, toolReserve() + Number(keep));
     if (!put) return;
@@ -742,7 +729,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     applyMode(); // Realm entry and exit can change the mode even when the square remains mounted.
     inv = await api.getInventory();
     await h.bagItems?.(inv.furniture, inv.hotbar);
-    await autoFill();
     const p = await api.getPlayer();
     gearNow = p.gear;
     sizesNow = p.fishSizes;

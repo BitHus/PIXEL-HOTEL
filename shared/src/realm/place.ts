@@ -2,6 +2,7 @@
 // THE GRID IS THE API'S CACHE: a rule that succeeds writes the changed cell into `g` (and copies the palette when it grows), and the new
 // state's realm carries the re-encoded chunk; a refused rule changes nothing. placeIn is ignored in the realm (every block goes).
 import { isBlockId } from '../blockTypes.ts';
+import type { UndoCell } from '../blockUndo.ts';
 import { blockReachOf, bonusesOf } from '../skillRules.ts';
 import { BLOCK_REACH } from '../config/blocks.ts';
 import { REALM_CHUNK } from '../config/realm.ts';
@@ -10,7 +11,7 @@ import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import type { Player } from '../types.ts';
 import { chunkOf, storeChunk } from './codec.ts';
-import { isSolid, kindIndex, kindOf, realmPaletteFull, setCell, type RealmCell, type RealmGrid } from './grid.ts';
+import { isLava, isSolid, kindIndex, kindOf, realmPaletteFull, setCell, type RealmCell, type RealmGrid } from './grid.ts';
 import { placedKind, realmNoTop } from './kinds.ts';
 import { realmBuildTop } from './plate.ts';
 import { protectedPlot } from './plots.ts';
@@ -90,7 +91,7 @@ export const realmReachBonus = (player: Player): number => Math.max(0, blockReac
  * Why a block cannot go into `cell` now (null = it can): too_high, outside, taken (a block, or the cell over a planted host), avatar,
  * stairs (on a stair's top), support (nothing solid next to it), reach. `body` null = no reach and no body check (tests, the server's own).
  */
-export function realmPlaceProblem(realm: Pick<RealmState, 'plants' | 'trees'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0): RealmProblem | null {
+export function realmPlaceProblem(realm: Pick<RealmState, 'plants' | 'trees'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0, blockId?: string | null): RealmProblem | null {
   if (cell.y >= g.h || cell.y > realmBuildTop(g.gen)) return 'too_high'; // GEN 3: the plate builds up to REALM_PLATE_BUILD_TOP
   if (protectedPlot(g, cell.x, cell.z)) return 'protected';
   const open = openCellProblem(g, cell, body ? bodyCells(body) : []);
@@ -99,6 +100,8 @@ export function realmPlaceProblem(realm: Pick<RealmState, 'plants' | 'trees'>, g
   if (plantedTrunkAt(realm, cell)) return 'tree';
   const below = kindOf(g, cell.x, cell.y - 1, cell.z);
   if (realmNoTop(below)) return 'stairs'; // S4: a half slab and a post have no flat top either
+  // Filling a gap must obey the same stacking rule as placing the top block last.
+  if (blockId && isSolid(g, cell.x, cell.y + 1, cell.z) && realmNoTop(placedKind(blockId))) return 'stairs';
   const next = [
     [1, 0, 0],
     [-1, 0, 0],
@@ -144,7 +147,7 @@ export function writeRealmCell(realm: RealmState, g: RealmGrid, cell: RealmCell,
   return next;
 }
 
-export type RealmPlaceResult = { ok: true; state: GameState; cell: RealmCell; kind: string } | { ok: false; problem: RealmProblem };
+export type RealmPlaceResult = { ok: true; state: GameState; cell: UndoCell; kind: string } | { ok: false; problem: RealmProblem };
 
 /**
  * Puts one block of the bag on a face (the cell the face looks into; ledger 'block_place', note "<kind>@realm@x,y,z"). A stairs block keeps
@@ -154,13 +157,14 @@ export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, bloc
   if (!isBlockId(blockId)) return { ok: false, problem: 'unknown' };
   if (blockId === WORLD_LOCK_ID) return { ok: false, problem: 'lock_home' }; // only worlds.ts lockWorld places it
   if ((state.player.materials[blockId] ?? 0) < 1) return { ok: false, problem: 'empty' };
-  const cell = placeCellOf(face);
-  const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));
+  const cell: UndoCell = placeCellOf(face);
+  const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player), blockId);
   if (problem) return { ok: false, problem };
   if (realmTreeTrunkAt(state.realm, g, cell, at, realmRegrowMs(state))) return { ok: false, problem: 'tree' }; // WG1: a trunk fills the cell
   const kind = placedKind(blockId, facing);
   if (realmPaletteFull(g, kind)) return { ok: false, problem: 'palette_full' }; // S4: a spoken refusal instead of the old throw
   const paid = applyChange(state, { reason: 'block_place', materials: { [blockId]: -1 }, note: `${kind}@realm@${realmKey(cell)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
+  if (isLava(g, cell.x, cell.y, cell.z)) cell.filledLava = true;
   return { ok: true, state: { ...paid, realm: writeRealmCell(state.realm, g, cell, kind) }, cell, kind };
 }

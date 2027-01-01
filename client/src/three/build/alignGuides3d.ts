@@ -2,7 +2,7 @@
 // The maths is pure (alignGuides, wallCentreAt: tested in alignGuides3d.test.ts); AlignGuides3d draws the lines. Nothing here decides
 // whether a spot is allowed: the shared placing rules still do (a guide is only a hint, a centre move goes through GameAPI.moveItem).
 import * as THREE from 'three';
-import { footprintRect, getFurnitureType, ridersOf, wallItemRect, WALL_BAND, type FurnitureItem, type Placement, type Point, type Rect, type Room } from '@pixel-hotel/shared';
+import { footprintRect, getFurnitureType, ridersOf, wallItemRect, WALL_BAND, type FurnitureItem, type PlaceAt, type Placement, type Point, type Rect, type Room } from '@pixel-hotel/shared';
 import { bandOf } from '../room/itemPose.ts';
 import { U } from '../kit.ts';
 
@@ -97,6 +97,12 @@ export function wallCentreAt(room: Room, item: FurnitureItem): Point | null {
   const x = band.x + band.w / 2;
   if (Math.abs(x - item.x) <= ALIGN_EPS) return null;
   return { x, y: item.y - Math.min(type.height, WALL_BAND) / 2 };
+}
+
+/** Centre only changes x. Keep the whole-pixel height of hooks set with Shift. */
+export function wallCentreMove(room: Room, item: FurnitureItem): PlaceAt | null {
+  const center = wallCentreAt(room, item);
+  return center && { center, facing: item.facing, snap: false };
 }
 
 const MAT = new THREE.LineBasicMaterial({ color: 0xfee761, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false });

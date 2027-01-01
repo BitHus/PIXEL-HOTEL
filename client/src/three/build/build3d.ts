@@ -29,7 +29,7 @@ import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
 import { dropPiece } from './dropPiece.ts';
-import { AlignGuides3d, alignGuides, wallCentreAt } from './alignGuides3d.ts';
+import { AlignGuides3d, alignGuides, wallCentreMove } from './alignGuides3d.ts';
 import { createPiecesList } from './piecesList3d.ts';
 import { seatLineFor } from './seatLine.ts';
 import { AisleTint3d, aislePlan } from './aisleTint3d.ts';
@@ -306,9 +306,9 @@ export function setupBuild3d(h: Build3dHooks) {
     onAlign: (uid) => {
       const it = view.item(uid);
       if (!it) return;
-      const c = wallCentreAt(view.room, it);
-      if (!c) return void toast('Already in the middle of the wall.');
-      void api.moveItem(uid, { center: c, facing: it.facing, snap: true }).then((next) => apply(next) || toast('Something is in the way in the middle.'));
+      const move = wallCentreMove(view.room, it);
+      if (!move) return void toast('Already in the middle of the wall.');
+      void api.moveItem(uid, move).then((next) => apply(next) || toast('Something is in the way in the middle.'));
     },
     docked: true,
   });

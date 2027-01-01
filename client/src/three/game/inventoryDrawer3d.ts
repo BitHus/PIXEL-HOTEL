@@ -87,6 +87,7 @@ export interface InventoryDrawer {
   open(): void;
   close(): void;
   toggle(): void;
+  movePicked(slot: number): boolean;
   /** New stacks (after any inventory change). */
   refresh(entries: readonly InvEntry[]): void;
 }
@@ -453,7 +454,15 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     drawInfo();
   }
 
-  /** SH3: the six hotbar slots at the top of the bag. */
+  // The actual hotbar rides above the bag even when the drawer's own row is hidden.
+  function movePicked(slot: number): boolean {
+    const target = picked && entries.find(e => e.id === picked);
+    if (!d.isOpen || !target || !hotbarable(target) || h.slots()[slot] !== null) return false;
+    h.toHotbar(target, slot);
+    return true;
+  }
+
+  /** SH3: the hotbar slots at the top of the bag. */
   function drawSlots(): void {
     const slots: HTMLElement[] = [];
     for (const [i, e] of h.slots().entries()) {
@@ -475,7 +484,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
           if (picked === e.id) picked = null;
           if (e.hotbar === null) h.clearQuick(e);
           else h.toBag(e);
-        } else if (target && hotbarable(target)) h.toHotbar(target, i);
+        } else movePicked(i);
       });
       s.addEventListener('dragover', (ev) => {
         if (dragId) ev.preventDefault();
@@ -583,6 +592,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     open: () => d.open(),
     close: () => d.close(),
     toggle: () => d.toggle(),
+    movePicked,
     refresh(next) {
       entries = next;
       meta = applyGains(meta, next, firstGains);

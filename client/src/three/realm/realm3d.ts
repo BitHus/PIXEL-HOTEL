@@ -1628,7 +1628,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         input.clearMatch();
         // W-B7: a repeat or slide place within UNDO_LINE_GAP_S of the last one joins its line; a tap or a new press starts a new one.
         // R3 L1: a precious block never joins an undo line (its question says it cannot be picked up again).
-        if (!selected || !isPreciousBlock(selected)) undo.note('realm', 0, selected ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
+        if (!selected || !isPreciousBlock(selected)) undo.note('realm', 0, selected ?? 'stone', res.cell, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
         placedStill = !input.steering && !input.airborne;
         const wasFlowing = water?.flowsAt(res.cell.x, res.cell.y, res.cell.z);

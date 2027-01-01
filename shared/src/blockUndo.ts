@@ -15,6 +15,8 @@ export interface UndoCell {
   x: number;
   y: number;
   z: number;
+  /** Realm only. Remember the displaced lava for this undo line, never in the save. */
+  filledLava?: true;
 }
 
 export interface UndoLine {
