@@ -1,1 +1,0 @@
-- Op de wereldkaart blijven de plaatskaartjes en hun tekst boven de snelbalk.

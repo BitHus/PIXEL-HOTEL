@@ -1,3 +1,6 @@
+- Op de wereldkaart blijven de plaatskaartjes en hun tekst boven de snelbalk.
+- Grand Hotel: pressing Enter keeps the player name you typed, even when only a longer name appears in the list.
+- Fair and claw: music and play cues stop at closing time, the claw says what a try costs (ticket plus try, closing counts), right click no longer grabs, and the big tent says there is no show.
 - 1 Jan (local). The stove panel closes when cooking starts so you can stir the pan. If cooking cannot start, the panel stays open.
 - 1 Jan (local). In the tavern the stove stays in view when you stand in the kitchen, a quick tap while pouring no longer opens the Bar panel behind the glass, a second tap on the guest you walk to is not refused, taps, counter and casks say what you just put in, and cooking tells its time once.
 - 1 Jan (local). Shorter hints for pouring, shops and trips to the park, crypt and mine.
