@@ -87,7 +87,7 @@ export class Sound {
         this.organ = this.ctx.createGain();
         this.organ.connect(this.ctx.destination);
         this.fxIn = this.limited(this.ctx, this.master);
-        this.applyVolume();
+        this.applyVolume(true);
         // White noise, reused by every noisy sound.
         const n = Math.floor(this.ctx.sampleRate * NOISE_S);
         this.noise = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
@@ -175,13 +175,15 @@ export class Sound {
     this.bed.set(this.bedScene, this.crowd, this.bedNight, this.enabled, this.bedZone, this.bedWeather);
   }
 
-  /** A short tune (step 9g-2): notes of [Hz, ms], soft triangle tones, one after the other. Follows the sound setting. */
-  playTune(notes: readonly (readonly [number, number])[]): void {
+  /** Only the travelling bard shares the barrel organ's music output. Game cues stay on effects. */
+  playTune(notes: readonly (readonly [number, number])[], bus: 'fx' | 'organ' = 'fx'): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || !this.enabled || this.volume <= 0 || ctx.state !== 'running') return;
+    const out = bus === 'organ' ? this.organ : this.fxIn ?? this.master;
+    const volume = bus === 'organ' ? this.musicVolume : this.volume;
+    if (!ctx || !out || !this.enabled || volume <= 0 || ctx.state !== 'running') return;
     let at = 0;
     for (const [hz, ms] of notes) {
-      this.tone(this.fxIn ?? this.master, 'triangle', hz, hz, (ms / 1000) * 1.1, 0.06, at, 0.02);
+      this.tone(out, 'triangle', hz, hz, (ms / 1000) * 1.1, 0.06, at, 0.02);
       at += ms / 1000;
     }
   }
@@ -204,9 +206,9 @@ export class Sound {
   }
 
   /** Music volume 0 to 1 (its own slider); `setVolume` stays the sound-effects volume. */
-  setMusicVolume(v: number): void {
+  setMusicVolume(v: number, backing = 1): void {
     this.musicVolume = v;
-    this.music.setVolume(v);
+    this.music.setVolume(v * backing);
     this.applyVolume();
   }
 
@@ -216,11 +218,20 @@ export class Sound {
     this.syncAmbience();
   }
 
-  private applyVolume(): void {
-    // Squared: the slider feels even to the ear.
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(volumeGain(this.enabled, this.volume), this.ctx.currentTime, 0.03);
-    if (this.amb && this.ctx) this.amb.gain.setTargetAtTime(this.enabled && this.ambienceOn && this.ambienceVolume > 0 ? AMBIENCE_BUS_GAIN : 0, this.ctx.currentTime, 0.03);
-    if (this.organ && this.ctx) this.organ.gain.setTargetAtTime(this.enabled && this.musicVolume > 0 ? AMBIENCE_BUS_GAIN : 0, this.ctx.currentTime, 0.03);
+  private applyVolume(initial = false): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const set = (node: GainNode | null, level: number): void => {
+      if (!node) return;
+      if (initial) node.gain.value = level;
+      else node.gain.setTargetAtTime(level, now, 0.03);
+    };
+    set(this.master, volumeGain(this.enabled, this.volume));
+    set(this.amb, this.enabled && this.ambienceOn && this.ambienceVolume > 0 ? AMBIENCE_BUS_GAIN : 0);
+    // Keep the old curve up to the default, then spread the remaining headroom over 40–100%.
+    const v = this.musicVolume;
+    const level = v <= 0.4 ? volumeGain(true, v / 0.4) : Math.min(1.6, 1 + (v - 0.4));
+    set(this.organ, this.enabled ? AMBIENCE_BUS_GAIN * level : 0);
   }
 
   /** `rank` only matters for 'found': a rank-pitched ping, rarer = higher. */

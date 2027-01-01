@@ -1,0 +1,1 @@
+- 1 Jan (local). Volume sliders show percentages and preserve records, Sound fx previews a click, and the bard and barrel organ follow Music.

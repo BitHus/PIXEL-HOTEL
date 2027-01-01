@@ -408,8 +408,8 @@ class Audio3d {
     const late = now > this.organNext + 250; // just arrived, or the frames stood still
     const start = late ? now + 40 : this.organNext;
     this.organNext = start + ORGAN_BAR_MS;
-    const gain = Math.min(1.6, ((this.prefs?.musicVolume ?? 0.4) / 0.4) ** 2) * organLevel(dist);
-    if (this.panelWas || document.hidden || gain <= 0) return;
+    const gain = organLevel(dist);
+    if (this.panelWas || document.hidden || gain <= 0 || !this.prefs?.musicVolume) return;
     const parts = organBar(this.organBarN++);
     if (parts.length === 0) return;
     const lead = Math.max(0, start - now) / 1000;
@@ -534,7 +534,7 @@ class Audio3d {
 
   /** A9: one note of the travelling bard's lute (the tune voice: Sound off and volume 0 mute it). */
   bardNote(hz: number, ms: number): void {
-    this.tune([[hz, ms]]);
+    this.sound?.playTune([[hz, ms]], 'organ');
   }
 
   /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */
@@ -707,6 +707,7 @@ class Audio3d {
   private readonly ducker = new Ducker();
   private duckNow = 1;
   private duckMusic(kind: DuckKind): void {
+    if (!this.prefs?.sound || !this.prefs.volume) return;
     this.ducker.duck(performance.now(), kind);
   }
 
@@ -718,10 +719,11 @@ class Audio3d {
   }
 
   private applyDuck(): void {
-    const f = this.ducker.level(performance.now()) * (this.bardOn ? BARD_MUSIC_DUCK : 1);
+    const dip = this.prefs?.sound && this.prefs.volume ? this.ducker.level(performance.now()) : 1;
+    const f = dip * (this.bardOn ? BARD_MUSIC_DUCK : 1);
     if (Math.abs(f - this.duckNow) < 0.02 && !(f === 1 && this.duckNow !== 1)) return;
     this.duckNow = f;
-    if (this.prefs) this.sound?.setMusicVolume(this.prefs.musicVolume * f);
+    if (this.prefs) this.sound?.setMusicVolume(this.prefs.musicVolume, f);
   }
 
   private blockAt = -1e9;
@@ -822,7 +824,11 @@ class Audio3d {
     const box = document.createElement('div');
     box.className = 'audio3d-set';
     box.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-family:var(--font);font-size:14px;color:inherit';
-    const save = (): void => void savePrefs(browserStorage(), p);
+    type Volume = 'volume' | 'ambienceVolume' | 'musicVolume';
+    const save = (key: Volume | 'sound' | 'gemTink'): void => {
+      const storage = browserStorage();
+      savePrefs(storage, { ...loadPrefs(storage), [key]: p[key] });
+    };
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'btn small';
@@ -834,9 +840,9 @@ class Audio3d {
       p.sound = !p.sound;
       this.sound?.setEnabled(p.sound);
       label();
-      save();
+      save('sound');
     });
-    const slider = (text: string, value: number, set: (v: number) => void): HTMLElement => {
+    const slider = (text: string, key: Volume, set: (v: number) => void): HTMLElement => {
       const row = document.createElement('label');
       row.style.cssText = 'display:flex;align-items:center;gap:6px;min-height:44px';
       const name = document.createElement('span');
@@ -847,12 +853,27 @@ class Audio3d {
       input.type = 'range';
       input.min = '0';
       input.max = '100';
-      input.value = String(Math.round(value * 100));
+      input.value = String(Math.round(p[key] * 100));
       input.style.cssText = 'flex:1;min-width:0';
       input.setAttribute('aria-label', `${text} volume`);
-      input.addEventListener('input', () => set(Number(input.value) / 100));
-      input.addEventListener('change', save);
-      row.append(input);
+      const percent = document.createElement('span');
+      percent.style.cssText = 'flex:0 0 4em;text-align:right';
+      percent.setAttribute('aria-hidden', 'true');
+      const display = (): void => {
+        percent.textContent = input.value + '%';
+        input.setAttribute('aria-valuetext', percent.textContent);
+      };
+      display();
+      input.addEventListener('input', () => {
+        display();
+        p[key] = Number(input.value) / 100;
+        set(p[key]);
+      });
+      input.addEventListener('change', () => {
+        save(key);
+        if (key === 'volume' && p.sound && p.volume > 0) this.sound?.play('click');
+      });
+      row.append(input, percent);
       return row;
     };
     const finds = document.createElement('button');
@@ -865,7 +886,6 @@ class Audio3d {
     finds.addEventListener('click', () => {
       const on = !findEffectsOn();
       setFindEffects(on);
-      p.findEffects = on; // this menu's Prefs object is saved by the sliders too: keep it in step
       findLabel();
     });
     effects.append(finds);
@@ -880,23 +900,14 @@ class Audio3d {
     tinks.addEventListener('click', () => {
       p.gemTink = !p.gemTink;
       tinkLabel();
-      save();
+      save('gemTink');
     });
     effects.append(tinks);
     box.append(
       toggle,
-      slider('Sound fx', p.volume, (v) => {
-        p.volume = v;
-        this.sound?.setVolume(v);
-      }),
-      slider('Ambience', p.ambienceVolume, (v) => {
-        p.ambienceVolume = v;
-        this.sound?.setAmbienceVolume(v);
-      }),
-      slider('Music', p.musicVolume, (v) => {
-        p.musicVolume = v;
-        this.sound?.setMusicVolume(v);
-      }),
+      slider('Sound fx', 'volume', (v) => this.sound?.setVolume(v)),
+      slider('Ambience', 'ambienceVolume', (v) => this.sound?.setAmbienceVolume(v)),
+      slider('Music', 'musicVolume', (v) => this.sound?.setMusicVolume(v, this.duckNow)),
     );
     sound.append(box);
   }

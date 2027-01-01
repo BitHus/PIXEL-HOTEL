@@ -26,22 +26,23 @@ export function toastCue(text: string): ToastCue {
 export function watchToasts(onText: (text: string) => void): () => void {
   const seen = new WeakSet<Element>();
   const observers: MutationObserver[] = [];
-  const attach = (box: Element): void => {
+  const attach = (box: HTMLElement): void => {
     if (seen.has(box)) return;
     seen.add(box);
     let last = '';
     const check = (): void => {
-      const shown = !(box as HTMLElement).hidden;
+      // toast.ts reserves space while a menu is in the way. It may discard the message.
+      const shown = !box.hidden && box.style.visibility !== 'hidden';
       const text = shown ? (box.textContent ?? '').trim() : '';
       if (shown && text !== '' && text !== last) onText(text);
       last = text;
     };
     const mo = new MutationObserver(check);
-    mo.observe(box, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+    mo.observe(box, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'style'] });
     observers.push(mo);
   };
   const scan = (): void => {
-    for (const b of document.querySelectorAll('.toast')) attach(b);
+    for (const b of document.querySelectorAll<HTMLElement>('.toast')) attach(b);
   };
   scan();
   const timer = window.setInterval(scan, 2000);

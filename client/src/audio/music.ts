@@ -75,11 +75,11 @@ export class Music {
     this.ctx = ctx;
     this.noise = noise;
     this.out = ctx.createGain();
+    this.out.gain.value = volumeGain(this.enabled, this.volume);
     this.out.connect(ctx.destination);
     const pc = pulseCoeffs(0.25);
     this.env = { ctx, noise, pulse: ctx.createPeriodicWave(pc.real, pc.imag) };
     this.buildGraph(ctx, this.out);
-    this.applyVolume();
     this.sync();
   }
 
