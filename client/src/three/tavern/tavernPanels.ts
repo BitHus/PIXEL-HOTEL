@@ -212,7 +212,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;
       const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cuts?.length ? Math.max(0, batch.readyAt - Date.now()) : cookMs(food, store.skills))}.`;
       if (walk && drink) toast(notice + ' Next: ' + getDrinkType(drink).name + '.', { label: 'Walk to barrel', run: walk });
-      else toast(notice);
+      // The open panel already shows the dish and the time left: the same words under it were one text too many.
+      else if (panels.open !== 'cooking' || cooking.stoveUid !== stoveUid) toast(notice);
     });
     const chopping = h.chopFirst?.(stoveUid, food.id);
     if (!chopping) return put();
@@ -294,6 +295,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     hint: 'Tap a drink to fill up. Tap a slot to take it back.',
     empty: 'Empty: tap a drink in your bag',
+    where: 'on tap',
     inventory: () => store.inv,
     slots: () => standCards().map((c) => ({ slot: c.slot, icon: c.drink ? materialIconUrl(c.drink) : null, name: c.drink ? getMaterialType(c.drink).name : '', count: c.mugs, progress: c.mugs / c.cap })),
     fit: (id, have, all, picked) => fitTaps(standCards(), id, have, all, picked),
@@ -320,7 +322,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const trip = last && h.emptyTap?.(c.standUid, c.slot, last, tapEvent);
       if (trip) return { line: trip.line ?? 'Your bag has no matching drink.', ...(trip.label && trip.run ? { label: trip.label, run: () => trip.run?.() } : {}) };
       const n = slotAt('tap', c.standUid, c.slot);
-      return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: noDrinkText(barrelNow()) };
+      return n ? { line: `Next: ${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: noDrinkText(barrelNow()) };
     },
     extra: () => {
       const n = cardsOf(standUids()).filter((c) => c.options.some((o) => o.drink === (c.drink ?? lastOn(c.standUid, c.slot)))).length;
@@ -378,6 +380,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     title: () => (counter === null || isCounter(counter) || !hatchIds().some(isCounter) ? 'Food counter' : 'Kitchen food counter'),
     hint: 'Tap a dish to put it out. Tap a slot to take it back.',
     empty: 'Empty: tap a dish in your bag',
+    where: 'put out',
     inventory: () => store.inv,
     slots: () => counterCards().map(c => ({ slot: c.slot, icon: c.dish ? materialIconUrl(c.dish) : null, name: c.dish ? getMaterialType(c.dish).name : '', count: c.plates, progress: c.plates / c.cap })),
     fit: (id, have, all, picked) => fitStash(counterCards(), id, have, all, picked),
@@ -411,7 +414,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const free = cards.find(c => c.dish === null);
       if (!free) return { line: hatchIds().some(isCounter) ? 'All slots are taken. Tap a dish to take it back.' : 'Counter full. Buy another at Hoop & Stave in Castle Square.' };
       const n = cards.map(c => c.dish === null ? slotAt('stash', c.pieceUid, c.slot) : undefined).find(x => x !== undefined);
-      return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: 'Cook a dish at the stove and collect it first.' };
+      return n ? { line: `Next: ${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: 'Cook a dish at the stove and collect it first.' };
     },
     extra: () => (stashView(hatchIds(), store.view.stash, store.view.lastLoaded, store.inv.materials).canRefill ? { label: 'Refill all', run: refillStash } : null),
     anchor: () => (counter === null ? null : h.stationAt?.(counter) ?? null),

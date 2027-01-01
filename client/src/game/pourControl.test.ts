@@ -20,7 +20,7 @@ async function control(coming: { on: boolean }, pass?: (s: { x: number; y: numbe
     drinkName: (id) => id,
     blocked: () => false,
     onStart: () => log.push('start'),
-    onFill: () => {},
+    onFill: (fill, ms) => { if (fill === 0 && ms === 0) log.push('dry'); },
     onEnd: (ms) => log.push(`end ${ms}`),
     glug: () => {},
     toast: (s) => log.push(`toast ${s}`),
@@ -115,7 +115,7 @@ describe('COLD READER round 2: a quick tap on a clear target while the pour wait
     c.down({ x: 400, y: 400 });
     at(90);
     c.up({ x: 400, y: 400 });
-    expect(log).toContain('away');
+    expect(log).toEqual(['start', 'dry', 'away']); // and no drop stays in the glass
     c.down({ x: 100, y: 100 });
     at(150);
     c.up({ x: 100, y: 100 });
@@ -166,7 +166,7 @@ describe('the first glass always ends in the green', () => {
     c.down({ x: 400, y: 400 });
     at(90);
     c.up();
-    expect(log).toEqual(['start', 'away']);
+    expect(log).toEqual(['start', 'dry', 'away']);
   });
 });
 

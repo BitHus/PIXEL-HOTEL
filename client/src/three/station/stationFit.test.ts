@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORGE, getDrinkType, STASH_CAP, stashCards, tapCards, type Cask } from '@pixel-hotel/shared';
-import { dropSlots, fitCasks, fitForge, fitsFirst, fitStash, fitTaps, splitCask } from './stationFit.ts';
+import { dropSlots, fitCasks, fitForge, fitsFirst, fitStash, fitTaps, splitCask, putLine } from './stationFit.ts';
 
 const cards = (taps: { slot: number; drink: string; mugs: number }[]) => tapCards([7], taps.map((t) => ({ ...t, standUid: 7 })) as never, {}, 12);
 
@@ -102,4 +102,10 @@ describe('slot + bag: forge', () => {
 
 it('what fits comes first, in the order of the bag', () => {
   expect(fitsFirst([1, 2, 3, 4], (n) => n % 2 === 0)).toEqual([2, 4, 1, 3]);
+});
+
+it('the line after a tap says what went in and what stayed', () => {
+  expect(putLine('Root ale', 5, 2, 'on tap')).toBe('5 \u00d7 Root ale on tap. 2 stay in your bag.');
+  expect(putLine('Potato stew', 4, 1, 'put out')).toBe('4 \u00d7 Potato stew put out. 1 stays in your bag.');
+  expect(putLine('Root ale', 7, 0, 'ageing')).toBe('7 \u00d7 Root ale ageing.');
 });

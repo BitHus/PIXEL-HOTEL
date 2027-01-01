@@ -15,7 +15,7 @@ import { el, textButton } from '../../ui/dom.ts';
 import { gemImg } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { slotCountText, slotLabel } from '../../ui/slotModel.ts';
-import { dropSlots, fitsFirst, splitCask, type Fit } from './stationFit.ts';
+import { dropSlots, fitsFirst, putLine, splitCask, type Fit } from './stationFit.ts';
 import './stationBag3d.css';
 
 /** One slot of the station as it shows now. */
@@ -65,6 +65,8 @@ export interface StationBagHooks {
   /** What one tap (or a hold: `all`) would put where. `picked` = the slot the player chose (an empty one tapped, or the one under a drag). */
   fit(id: string, have: number, all: boolean, picked: number | null): Fit;
   put(id: string, slot: number, qty: number): Promise<boolean>;
+  /** Where it is then ('on tap'): the line says what just went in and what stayed, before it offers the next thing. */
+  where?: string;
   take(slot: number): Promise<unknown>;
   /** A tap on a filled slot that is no taking back (the forge); true = done. */
   press?(slot: number): boolean;
@@ -152,6 +154,9 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
   let flying = 0;
   let said = '';
   let saidTimer = 0;
+  /** What just went in; a waiting guest's line (`first`) still goes before it. */
+  let did = '';
+  let didTimer = 0;
   let entries: InvEntry[] = [];
   /** The ids in the order they stand: set on opening and after a take back, never while the finger taps the bag. */
   let order: string[] | null = null;
@@ -164,6 +169,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     if (said) return { line: said };
     const first = h.first?.();
     if (first) return first;
+    if (did) return { line: did };
     if (entries.some((e) => fits(e))) return { line: typeof h.hint === 'string' ? h.hint : h.hint() };
     return h.need?.() ?? { line: 'Nothing in your bag goes in here.' };
   };
@@ -175,6 +181,14 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       update();
     }, LINE_MS);
     update();
+  };
+  const sayDid = (text: string): void => {
+    did = text;
+    window.clearTimeout(didTimer);
+    didTimer = window.setTimeout(() => {
+      did = '';
+      update();
+    }, LINE_MS);
   };
   const fits = (e: InvEntry): boolean => e.kind === 'material' && h.fit(e.id, e.count, false, picked).puts.length > 0;
 
@@ -302,15 +316,21 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     const from = at ?? cell.getBoundingClientRect();
     haptic('tap');
     audio3d.sfx('click');
-    said = '';
+    said = did = '';
     picked = null;
     const flights = plan.puts.map((p) => {
       const to = slotEl(p.slot)?.getBoundingClientRect();
       return to ? fly(src, from, to, at !== undefined) : Promise.resolve();
     });
     const ok: number[] = [];
-    for (const p of plan.puts) if (await h.put(id, p.slot, p.qty)) ok.push(p.slot);
+    let went = 0;
+    for (const p of plan.puts) {
+      if (!(await h.put(id, p.slot, p.qty))) continue;
+      ok.push(p.slot);
+      went += p.qty;
+    }
     void Promise.all(flights).then(() => {
+      if (went > 0 && h.where && !root.hidden) sayDid(putLine(entries.find((e) => e.id === id)?.name ?? '', went, have - went, h.where));
       update(true);
       ok.forEach(pop);
       if (ok.length < plan.puts.length) say('That did not fit.');
@@ -326,6 +346,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
     }
     haptic('tap');
     audio3d.sfx('click');
+    said = did = '';
     if (h.press?.(slot)) return;
     const g = grid.getBoundingClientRect();
     const flight = fly(src, at ?? b.getBoundingClientRect(), new DOMRect(g.left + 4, g.top + 4, 48, 48));
@@ -555,7 +576,7 @@ export function createStationBag(ui: HTMLElement, h: StationBagHooks): StationBa
       lead = item;
       order = null;
       cells = '';
-      said = '';
+      said = did = '';
       drawn = '';
       grid.scrollTop = 0;
       const low = h.low?.() ?? false;

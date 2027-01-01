@@ -82,6 +82,11 @@ export function fitForge(materials: Partial<Record<MaterialId, number>>, gems: n
   return { puts: [{ slot: 0, qty: (all ? most : 1) * FORGE.orePerBar }] };
 }
 
+/** What a tap on the bag just did, in one line: "5 × Root ale on tap. 2 stay in your bag." */
+export function putLine(name: string, qty: number, left: number, where: string): string {
+  return `${qty} \u00d7 ${name} ${where}.${left > 0 ? ` ${left} ${left === 1 ? 'stays' : 'stay'} in your bag.` : ''}`;
+}
+
 /** Dragging: the slots that take this item when it is let go on them. */
 export function dropSlots(slots: readonly number[], fit: (picked: number) => Fit): number[] {
   return slots.filter((s) => fit(s).puts[0]?.slot === s);

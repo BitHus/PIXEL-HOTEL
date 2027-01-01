@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HOTEL_LOBBY_ID } from '@pixel-hotel/shared';
-import { isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_FIT_ZOOM_MIN, TAVERN_PHONE_YAW, TAVERN_PHONE_ZOOM, tavernYaw } from './firstView3d.ts';
+import { createNewPlayer, HOTEL_LOBBY_ID, kitchenZone } from '@pixel-hotel/shared';
+import { inKitchen, isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_FIT_ZOOM_MIN, TAVERN_PHONE_YAW, TAVERN_PHONE_ZOOM, tavernYaw } from './firstView3d.ts';
 
 describe('T15B-5 the tavern frames its whole work line on a phone', () => {
   it('the tavern may sit further out than other rooms (bar, taps, barrel and stove together), never below a readable avatar', () => {
@@ -40,5 +40,17 @@ describe('SMOOTH 23 DEC: the tavern on a portrait phone stands more upright', ()
     expect(tavernYaw(360, 780, true)).toBeNull();
     expect(tavernYaw(780, 360, false)).toBeNull();
     expect(tavernYaw(1280, 800, false)).toBeNull();
+  });
+});
+
+describe('KITCHEN VIEW 1 JAN: what stays in view follows where you stand', () => {
+  it('in the kitchen yes, in the hall and behind the bar no', () => {
+    const s = createNewPlayer();
+    const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
+    const z = kitchenZone(room)!;
+    expect(inKitchen(room, { x: z.x + z.w / 2, y: z.y + z.h / 2 })).toBe(true);
+    const tap = s.items.find((i) => i.typeId === 'tap_stand')!;
+    expect(inKitchen(room, tap)).toBe(false);
+    expect(inKitchen(room, { x: room.w / 2, y: room.h - 40 })).toBe(false);
   });
 });

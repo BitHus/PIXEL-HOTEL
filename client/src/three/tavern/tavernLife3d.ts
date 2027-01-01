@@ -111,7 +111,7 @@ import { setupVisitors3d } from './visitors3d.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
-import { autoCarryOn, autoCarryTarget, secondStopHint } from './serveLoop.ts';
+import { autoCarryOn, autoCarryTarget, createDeliveries, secondStopHint } from './serveLoop.ts';
 import { createPresence } from './presence.ts';
 import { pourArrived } from './pourArrive.ts';
 import { reducedMotion, U } from '../kit.ts';
@@ -354,6 +354,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // A second chosen stop joins the current walk. Only the first tap starts a new path.
   let servingWalk = 0;
+  /** The path of the serving walk that is on (null = none yet). */
+  let servingRoute: readonly Point[] | null = null;
+  const deliveries = createDeliveries();
   /** True while a hold on an order card sends the avatar to the tap: the press is kept for the pour there. */
   let setOff = false;
   let serveIntent = 0;
@@ -381,10 +384,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (guestsTrayCanServe(store.view).includes(guestId)) {
       const walk = servingWalk;
       const guest = store.view.guests.find(g => g.id === guestId);
+      // Another walk (a tap on the floor) drops the delivery: then the same guest is a new wish.
+      const joins = me.c.walking && me.c.route === servingRoute;
+      if (deliveries.going(guestId, joins)) {
+        arcTo(guestId); // the tap is answered, the walk goes on
+        return;
+      }
       if (!(await api.serveGuest(guestId))) {
         toast(me.c.walking ? 'Finish this delivery first.' : 'There is no way to that table.');
       } else {
         arcTo(guestId);
+        deliveries.set(guestId, joins && servingWalk === walk);
         if (servingWalk === walk && guest?.order) {
           toast(`Next table: ${getMaterialType(guest.order.item).name}.`);
         } else if (!showedSecondStop && store.view.tray.length > 1) {
@@ -858,7 +868,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     standScreen: standAt,
     rimScreen: () => (pourScene.on ? h.toScreen(pourScene.rim(guestSpot)) : null),
     more: (spot) => tapOf(store.view.taps, spot.standUid, spot.slot) !== undefined && !trayFull(store.view, store.view.trayMax) && !store.view.toTap,
-    gliding: () => pourScene.on && !pourScene.full,
+    closeLook: () => pourScene.on,
     walking: () => me.c.walking,
     leave: () => void api.walk(me.pos),
   });
@@ -1224,6 +1234,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'walk':
         servingWalk++;
         me.follow(e.path);
+        servingRoute = me.c.route;
         void store.refresh(); // CR5: the view knows when the avatar walks to the taps (toTap)
         break;
       case 'tray':
@@ -1261,6 +1272,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       }
       case 'served':
+        deliveries.done(e.guestId);
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         if (isDrinkId(e.item)) h.particles?.burst('foam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
         else h.particles?.burst('wisp', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 6);
@@ -1586,6 +1598,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     leave(): void {
       lastPlate = undefined;
+      deliveries.clear();
       carryTrip++;
       casks.rememberBar();
       h.ui.classList.add('away-from-tavern');

@@ -160,7 +160,7 @@ it('an empty slot goes where its need is met: the garden with seeds, the stove w
   } as unknown as TavernPanelHooks);
   const slot = () => counterHooks().need!()!;
   host.openStash(undefined, hatch);
-  expect(slot()).toMatchObject({ line: 'Roasted turnip. Need 1 \u00d7 turnip.', label: 'Recipe' });
+  expect(slot()).toMatchObject({ line: 'Next: Roasted turnip. Need 1 \u00d7 turnip.', label: 'Recipe' });
   host.setGardenWalk(() => true, walk);
   expect(slot().label).toBe('Garden');
   view.tray.push({});
@@ -217,6 +217,25 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
   await Promise.resolve();
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('8 mugs of Root ale: ready in 384000 ms'));
   await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Cooking 2 \u00d7 Roasted turnip: ready in 12000 ms')));
+});
+
+it('a dish that goes on says its time once: in the open stove panel, or in a message when that is not there', async () => {
+  const toast = vi.fn();
+  const panels = { open: 'cooking' as string | null, add: vi.fn() };
+  const refresh = vi.fn();
+  createTavernPanels({} as HTMLElement, {
+    api: { startCook: async () => true }, panels, toast,
+    store: { refresh, skills: {}, player: { seen: {} }, view: { renown: { renown: 0 }, cooks: [{ stoveUid: 2, food: 'roasted_turnip', qty: 1, readyAt: 12000 }] } },
+  } as unknown as TavernPanelHooks);
+  const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
+  Object.assign(vi.mocked(createCookingPanel).mock.results.at(-1)!.value, { stoveUid: 2 });
+  stove.start(2, getFoodType('roasted_turnip'), 1);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  await Promise.resolve();
+  expect(toast).not.toHaveBeenCalled();
+  panels.open = null;
+  stove.start(2, getFoodType('roasted_turnip'), 1);
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Roasted turnip: ready in')));
 });
 
 it('shows seeds in hand at the stove and barrel, then falls back when the last seed is planted', () => {
