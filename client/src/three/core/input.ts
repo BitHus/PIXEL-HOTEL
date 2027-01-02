@@ -36,6 +36,8 @@ export interface InputHooks {
   tap(at: Screen): void;
   /** The hold-walk: called when it starts and while the pointer moves. */
   hold(at: Screen): void;
+  /** The finger of a running hold-walk lifted (or a second finger / the browser ended it). */
+  holdEnd?(): void;
   /** False = nothing walks or acts on a hold now (building): a finger that rested first still drags the view. */
   canHold?(): boolean;
   /** Z / C: one turn step (PC keys). */
@@ -124,6 +126,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const startPinch = (): void => {
     // A second finger: the press is a pinch now (a claimed press ends first; a pan ends so its glide state is clean, REVIEW L6).
     if (down?.claimed) h.release(down.last, false, true);
+    if (down?.holding) h.holdEnd?.();
     if (down?.panning) {
       cursor('');
       h.panEnd?.();
@@ -383,6 +386,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     down = null;
     window.clearTimeout(waitTimer);
     window.clearTimeout(holdTimer);
+    if (d.holding) h.holdEnd?.();
     // CR1: the press time comes from the events' own stamps (a long frame must not turn a quick tap into a hold).
     const ms = pressMs(d.stamp, e.timeStamp, d.t, performance.now());
     if (d.claimed) {
@@ -427,6 +431,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     dropPair();
     window.clearTimeout(waitTimer);
     if (down?.claimed) h.release(down.last, false, true);
+    if (down?.holding) h.holdEnd?.();
     down = null;
     pointers.clear();
     owned.clear();

@@ -29,6 +29,7 @@ import type { GameMenu } from './gameMenu3d.ts';
 import { attachInput, type Screen } from './input.ts';
 import { controlsStyle, defaultMode, isMoveKey, keysDir, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
 import { createStick3d } from './stick3d.ts';
+import { setHoldSteering } from '../../input/holdControl.ts';
 import { PAIR_WAIT_MS, PRESS_WAIT_MS, secondFingerOnClaim } from './gestures.ts';
 import { edgeScroll, keepPiece, keepRoom, viewKeysScroll } from '../build/buildView.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
@@ -132,7 +133,7 @@ const SELF_HALF = 0.35;
 interface RunInput {
   press(at: Screen): boolean;
   move(at: Screen): void;
-  release(at: Screen, tap: boolean): void;
+  release(at: Screen, tap: boolean, cancelled?: boolean): void;
   zoom(f: number): void;
   turn(d: number): void;
   drag(dx: number): void;
@@ -223,6 +224,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   let holdCell = '';
   /** This press has not held on anything yet. */
   let holdFresh = false;
+  /** Where the finger on the room is (null = none): after walking with the stick or keys a held action aims again from here. */
+  let heldAt: Screen | null = null;
+  let reAim = 0;
   // O18 NEVER STUCK ON A SEAT: seated or lying, a tap on your own figure stands up (GameAPI.walk to where you are: the rule picks the
   // nearest cell the door reaches, never a shut pocket), and in Joystick mode a floor tap stands up too instead of only the ring.
   const seatedNow = (): boolean => me.c.seated || me.c.lying;
@@ -370,6 +374,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const at = onBubble ?? finger;
       const rn = h.runOn();
       if (rn) return rn.press(at);
+      heldAt = at;
       owner = null;
       holdFresh = true;
       blocks.pressEnded();
@@ -399,6 +404,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     move: (at) => {
       const rn = h.runOn();
       if (rn) return rn.move(at);
+      heldAt = at;
       if (owner === 'paint' && dragFrom) dragAt = at;
       if (owner === 'paint') paint.move(at);
       if (owner === 'build') build.move(at);
@@ -415,10 +421,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     release: (finger, tap, cancelled) => {
       const at = (tap ? onBubble : null) ?? finger;
       dragFrom = dragAt = null;
+      heldAt = null;
       const rn = h.runOn();
       if (rn) {
         if (tap) h.taken?.(at);
-        return rn.release(at, tap);
+        return rn.release(at, tap, cancelled);
       }
       if (owner === 'pour') h.pour.up(tap ? at : undefined);
       if (owner === 'paint') cancelled ? paint.cancel() : paint.release(at, tap);
@@ -456,7 +463,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       h.answer?.(at, tapRoom(at));
     }),
     canHold: () => !build.busy,
+    holdEnd: () => ((heldAt = null), blocks.holdEnd()),
     hold: (at) => {
+      heldAt = at;
       if (build.busy || h.glass?.on() || panels.open !== null) return;
       const fresh = holdFresh;
       holdFresh = false;
@@ -568,6 +577,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   });
   // BUILD MODE KEYS: the avatar stands while you build, so WASD / arrows move the view (the walk keys, game/stickWalk3d.ts, take over after it).
   const viewKeys = new Set<string>();
+  setHoldSteering(() => stickWalk.steering);
   const keysLook = (): boolean => (build.busy || paint.active) && !h.runOn() && panels.open === null && !menu.isOpen;
   addEventListener('keydown', (e) => {
     const field = e.target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable);
@@ -585,6 +595,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   };
   /** Every room frame, before the camera step: the keys, a dragged piece or a painting finger at the screen edge move the view. */
   const buildView = (dt: number): void => {
+    // Two frames after the stick or keys let go (the held action has dropped its old target by then): aim again under the finger.
+    if (stickWalk.steering) reAim = 2;
+    else if (reAim > 0 && --reAim === 0 && heldAt && !h.runOn() && panels.open === null) {
+      if (owner === 'blocks') blocks.move(heldAt);
+      else if (owner === 'lake') lake.move(heldAt, rayAt(heldAt), view.groundPoint(rayAt(heldAt)));
+      else if (owner === 'place') places.current.hands?.move(rayAt(heldAt), view.groundPoint(rayAt(heldAt)));
+      else if (owner === null) blocks.holdSlide(heldAt);
+    }
     if (viewKeys.size > 0 && !keysLook()) viewKeys.clear();
     keyVel = viewKeysScroll(keyVel, keysDir(viewKeys), dt);
     const d = build.dragging ?? (dragFrom && dragAt ? { from: dragFrom, at: dragAt } : null);

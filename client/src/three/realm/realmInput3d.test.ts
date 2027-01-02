@@ -1,8 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Vector3 } from 'three';
+import { CHOP_REPEAT_MS, createRealmTrees3d, type RealmTrees3dHooks } from './realmTrees3d.ts';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
-import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
+import { createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
+import { calmControls, loadCalmControls } from '../core/calmControls.ts';
+import { CALM_TAP, classifyPress, DEFAULT_TAP, TAP_MS as BREAK_AFTER_MS } from '../core/mouseFeel.ts';
 
 const showTag = vi.hoisted(() => vi.fn());
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class { hide() {} }, GhostTag: class { hide() {} show = showTag; } }));
@@ -195,6 +198,7 @@ function pier() {
   const input = createRealmInput3d({
     canvas: new EventTarget(), grid: () => grid, walker: () => walker, realm: () => null,
     camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    stick: () => ({ x: 0, y: 0, m: 0 }),
     clock: () => 0, bonus: () => 0, moveMode: () => 'both', act, walkTo, water: { tap: water },
   } as unknown as RealmInputHooks);
   return { input, grid, water, act, walkTo, bank, body, deck: { x, y: 4, z }, at: { x: 180, y: 320 } };
@@ -223,7 +227,7 @@ it.each([null, '@bucket', '@can', 'turnip_seed'])('restores water controls when 
 });
 
 /** `builds`: a place really puts the block in the grid; `tilt`: the camera looks down along +x, as in the game. */
-function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {}) {
+function wide(canvas = new EventTarget(), { builds = false, tilt = false, stick = { x: 0, y: 0, m: 0 } } = {}) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -239,7 +243,7 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
   for (let x = 2; x <= 15; x++) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt'));
   const walker = {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
-    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
+    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {}, faceTo() {},
   };
   const toast = vi.fn(), busy = vi.fn(() => false);
   const plants: Record<string, Plant> = {};
@@ -249,7 +253,7 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
   const input = createRealmInput3d({
     canvas, toast, grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
-    moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     act: async (kind: string, cell: RealmCell) => { acts.push([kind, cell]); if (builds && kind === 'place') setCell(grid, cell.x, cell.y, cell.z, kindIndex(grid, 'stone')); return null; },
     reachFor: async (kind: 'place' | 'plant', cell: RealmCell) => { reach.push([kind, cell]); walker.walking = true; return { kind: 'walk', path: [] }; },
@@ -262,13 +266,14 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false } = {})
     const p = new Vector3(x, 4, 4.5).project(camera);
     return { x: (p.x + 1) * 180, y: (1 - p.y) * 320 };
   };
-  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy };
+  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy, grid };
 }
 
 it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %s drag out of reach walks closer, then acts on arrival', async (tool, kind) => {
   const { input, acts, reach, tick, walker, px } = wide();
   input.select(tool);
   input.press({ x: px(5), y: 320 });
+  if (kind === 'place') input.move({ x: px(6), y: 320 }); // a block finger draws at once (resting would break)
   expect(acts.map((a) => a[0])).toEqual([kind]);
   tick(400);
   input.move({ x: px(14), y: 320 });
@@ -292,7 +297,8 @@ it.each([false, true])('AUDIT 27 DEC: a slow drag with a block lays a row on the
   const { input, acts, tick, floorAt } = wide(undefined, { builds: true, tilt });
   input.select('stone');
   input.press(floorAt(5.5));
-  for (let x = 5.5; x <= 7.6; x += 0.1) {
+  input.move(floorAt(6.1)); // off at once: resting on a block would break it
+  for (let x = 6.1; x <= 7.6; x += 0.1) {
     tick(140);
     input.move(floorAt(x));
   }
@@ -374,6 +380,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
   const { input, acts, reach, tick, walker, px } = wide();
   input.select('stone');
   input.press({ x: px(5), y: 320 });
+  input.move({ x: px(6), y: 320 });
   tick(400);
   input.move({ x: px(14), y: 320 });
   expect(reach).toHaveLength(1);
@@ -381,11 +388,11 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
   walker.walking = false;
   walker.feet = { x: 12, y: 4, z: 4 };
   tick(REPEAT_MS + 1);
-  expect(acts).toHaveLength(1);
+  expect(acts).toHaveLength(1); // the pressed block only, nothing on the far cell
 });
 
 /** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
-function sweepRow(ground: number[]) {
+function sweepRow(ground: number[], durable = false) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -401,33 +408,436 @@ function sweepRow(ground: number[]) {
   }
   const walker = {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
-    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
+    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {}, faceTo() {},
   };
   const hits: string[] = [];
   const picks: string[] = [];
   const plants: Record<string, Plant> = {};
   let time = 0;
+  const canvas = new EventTarget();
+  const stick = { x: 0, y: 0, m: 0 };
+  const actions: string[] = [];
+  const hooks: Partial<RealmInputHooks> = {};
+
+  const slideTree: NonNullable<RealmInputHooks['slideTree']> = (at, hit) => hooks.slideTree?.(at, hit) ?? false;
   const input = createRealmInput3d({
-    canvas: new EventTarget(), grid: () => grid, walker: () => walker,
+    canvas,
+    slideTree,
+    releaseTree: () => hooks.releaseTree?.(), grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
-    moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0),
+      pan: () => hits.push('camera'), panEnd() {} },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     harvest: { now: () => 5, pick: async (c: RealmCell) => { picks.push(`${c.x}`); delete plants[`${c.x},${c.y},${c.z}`]; } },
-    act: async (_kind: string, c: RealmCell) => { hits.push(`act ${c.x}`); return null; },
+    act: async (_kind: string, c: RealmCell) => { actions.push(_kind); hits.push(`act ${c.x}`); return null; },
     // One beat breaks a block or picks a ripe crop (the API's punch).
     sweepHit: async (c: RealmCell) => {
       const k = `${c.x},${c.y},${c.z}`;
       hits.push(`${c.x}`);
       if (plants[k]) delete plants[k];
-      else setCell(grid, c.x, c.y, c.z, R_AIR);
+      else if (!durable) setCell(grid, c.x, c.y, c.z, R_AIR);
       return null;
     },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
   const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
-  return { input, hits, picks, tick, px, ripe, grid, plants };
+  return { input, hits, picks, tick, px, ripe, grid, plants, camera, canvas, stick, hooks, actions };
 }
+
+it.each([true, false])('a distant tree repeats after arrival only while held (held: %s)', async (keepHolding) => {
+  const { input, camera, hooks, px, tick } = sweepRow([]);
+  const at = { x: px(10), y: 320 };
+  const host = { x: 10, y: 3, z: 4 };
+  let walking = false;
+  const chop = vi.fn();
+  const trees = createRealmTrees3d({
+    scene: new Group(), camera: () => camera, grid: () => null, fishing: () => false,
+    api: { getRealmTrees: async () => [{ ...host, key: '10,3,4', kind: 'oak', stage: 'grown' }] },
+    tool: () => input.tool, busy: () => false, walking: () => walking, reducedMotion: () => true, chop,
+  } as unknown as RealmTrees3dHooks);
+  await trees.sync();
+  hooks.releaseTree = trees.release;
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    expect(trees.press(at, input.pick(at))).toBe(true);
+    input.startTree(at);
+    input.stopSteer(true);
+    walking = true;
+    if (!keepHolding) input.release(at, false);
+    clock.mockReturnValue(CHOP_REPEAT_MS);
+    tick(CHOP_REPEAT_MS);
+    trees.update();
+    expect(chop).toHaveBeenCalledTimes(1);
+    walking = false;
+    chop(host, false); // walker arrival callback
+    clock.mockReturnValue(2 * CHOP_REPEAT_MS);
+    trees.update();
+    expect(chop).toHaveBeenCalledTimes(keepHolding ? 3 : 2);
+    if (keepHolding) expect(chop).toHaveBeenLastCalledWith(host, true);
+    input.release(at, false);
+    clock.mockReturnValue(3 * CHOP_REPEAT_MS);
+    trees.update();
+    expect(chop).toHaveBeenCalledTimes(keepHolding ? 3 : 2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('a block in hand leaves natural ground intact while a fist can still dig it', () => {
+  const { input, tick, hits, px } = sweepRow([5]);
+  const at = { x: px(5), y: 320 };
+  input.select('stone');
+  input.press(at);
+  tick(BREAK_AFTER_MS + REPEAT_MS);
+  expect(input.punchHeld).toBe(false);
+  expect(hits).toEqual([]);
+  input.release(at, false);
+  input.select(null);
+  input.press(at);
+  tick(REPEAT_MS + 1);
+  expect(hits).toContain('5');
+});
+
+it.each([null, 'stone'])('leaving a precious block for empty space cancels its hold (%s)', (tool) => {
+  const { input, tick, grid, hits, px, canvas } = sweepRow([]);
+  setCell(grid, 5, 3, 4, kindIndex(grid, 'hearthstar'));
+  input.select(tool);
+  const at = { x: px(5), y: 320 };
+  pointerEvent(canvas, 'pointerdown', 0);
+  input.press(at);
+  if (tool) {
+    pointerEvent(canvas, 'pointermove', BREAK_AFTER_MS + 1);
+    input.move(at);
+  }
+  tick(PRECIOUS_HOLD_MS - 20);
+  expect(input.punchHeld).toBe(true);
+  const empty = { ...at, y: 250 };
+  expect(input.pick(empty)).toBeNull();
+  input.move(empty);
+  tick(PRECIOUS_HOLD_MS);
+  input.move(at);
+  tick(PRECIOUS_HOLD_MS);
+  expect(hits).toEqual([]);
+});
+
+function pointerEvent(canvas: EventTarget, type: string, ms: number, pointerType = 'touch') {
+  const event = Object.assign(new Event(type), { pointerType, pointerId: 1 });
+  canvas.dispatchEvent(Object.defineProperty(event, 'timeStamp', { value: ms }));
+}
+
+it.each(['tap', 'cancel', 'slide', 'hold', 'mouse', 'pen'])('1479: calm controls respect the original pointer limits for %s', (gesture) => {
+  const setCalm = (on: boolean) => loadCalmControls({ get: () => on ? '1' : null, set: () => true, remove() {} });
+  const before = calmControls();
+  try {
+    setCalm(true);
+    const r = sweepRow([]);
+    const at = { x: r.px(5), y: 320 };
+    const pointerType = gesture === 'mouse' || gesture === 'pen' ? gesture : 'touch';
+    r.input.select('stone');
+    pointerEvent(r.canvas, 'pointerdown', 0, pointerType);
+    setCalm(false); // The router can defer press until after pointerdown.
+    r.input.press(at);
+    if (pointerType !== 'touch' || gesture === 'hold') {
+      pointerEvent(r.canvas, 'pointermove', pointerType === 'touch' ? CALM_TAP.ms : BREAK_AFTER_MS, pointerType);
+      r.input.move(at);
+      expect(r.hits).toEqual(['5']);
+      r.input.release(at, false);
+      expect(r.actions).toEqual([]);
+      return;
+    }
+    r.tick(CALM_TAP.ms - 1);
+    const end = { x: gesture === 'slide' ? r.px(6) : at.x + CALM_TAP.px - 1, y: at.y };
+    r.input.move(end);
+    expect(r.hits).toEqual(gesture === 'slide' ? ['act 5'] : []);
+    r.input.release(end, gesture === 'tap', gesture === 'cancel');
+    r.tick(REPEAT_MS + CALM_TAP.ms);
+    expect(r.actions).toEqual(gesture === 'cancel' ? [] : ['place']);
+    expect(getCell(r.grid, 5, 3, 4)).not.toBe(R_AIR);
+  } finally {
+    setCalm(before);
+  }
+});
+
+// A row owns the press once started, even if the player releases after the deadline.
+const blockPresses = [
+  // controls, pointer, hold ms, early move at 0–7 / 8–11 / 12+ px
+  [false, 'mouse', 300, ['tap', 'row', 'row']],
+  [false, 'touch', 300, ['tap', 'row', 'row']],
+  [true,  'mouse', 300, ['tap', 'row', 'row']],
+  [true,  'touch', 450, ['tap', 'tap', 'row']],
+] as const;
+it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
+  [0, 7, 8, 11, 12, 24].flatMap(px => {
+    const early = moves[px < 8 ? 0 : px < 12 ? 1 : 2];
+    return [
+      { move: hold - 1, up: hold - 1, outcome: early },
+      { move: hold - 1, up: hold + 1, outcome: early === 'row' ? 'row' : 'break' },
+      { move: hold + 1, up: hold + 1, outcome: 'break' },
+      { move: null, up: hold, outcome: 'break' },
+      { move: null, up: hold - 1, outcome: 'tap' },
+      ...(px === 0 ? [{ move: null, up: hold + REPEAT_MS + 1, outcome: 'repeat' }] : []),
+      ...(px === 0 ? [null, 90].map(move => ({ move, up: 100, outcome: 'tap', stall: 700 })) : []),
+      ...(early === 'row' ? [hold - 1, hold + 1].map(up => ({ move: up, up, outcome: 'camera' })) : []),
+    ].map(test => ({ calm, pointer, hold, px, stall: 0, ...test }));
+  })
+))('1489 calm=$calm $pointer $px px, move=$move up=$up → $outcome', ({ calm, pointer, hold, px, move, up, outcome, stall }) => {
+  const before = calmControls();
+  const setCalm = (on: boolean) => loadCalmControls({ get: () => on ? '1' : null, set: () => true, remove() {} });
+  try {
+    setCalm(calm);
+    vi.useFakeTimers();
+    const r = sweepRow([], outcome === 'repeat');
+    const start = { x: r.px(outcome === 'camera' ? 14 : 5), y: 320 };
+    const end = { ...start, x: start.x + px };
+    r.input.select('stone');
+    pointerEvent(r.canvas, 'pointerdown', 0, pointer);
+    if (stall && move !== null) r.tick(stall); // The router can defer press during a stall.
+    r.input.press(start);
+    if (stall) {
+      r.tick(stall);
+      // The timeout can be delivered late, just ahead of a queued short lift.
+      const now = vi.spyOn(performance, 'now').mockReturnValue(stall);
+      vi.advanceTimersByTime(hold);
+      now.mockRestore();
+      expect(r.hits).toEqual([]);
+    }
+    if (outcome === 'repeat') {
+      vi.advanceTimersByTime(hold - 1);
+      expect(r.hits).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(r.hits).toEqual(['5']);
+      r.tick(REPEAT_MS + 1);
+      expect(r.hits).toEqual(['5', '5']);
+    }
+    if (move !== null) {
+      pointerEvent(r.canvas, 'pointermove', move, pointer);
+      r.input.move(end);
+      if (move < hold && outcome !== 'camera') {
+        expect(r.hits).toEqual(outcome === 'row' ? ['act 5'] : []);
+      }
+    }
+    pointerEvent(r.canvas, 'pointerup', up, pointer);
+    const limits = calm && pointer === 'touch' ? CALM_TAP : DEFAULT_TAP;
+    r.input.release(end, classifyPress(px, up, true, limits) === 'tap');
+    vi.advanceTimersByTime(700);
+    r.tick(REPEAT_MS + CALM_TAP.ms);
+    const place = outcome === 'tap' || outcome === 'row';
+    expect(r.hits).toEqual(outcome === 'repeat' ? ['5', '5'] : [place ? 'act 5' : outcome === 'camera' ? 'camera' : '5']);
+    expect(r.actions).toEqual(place ? ['place'] : []);
+  } finally {
+    vi.useRealTimers();
+    setCalm(before);
+  }
+});
+
+for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']) {
+  const name = `${pointerType} / ${tool ?? 'fist'}`;
+  function gesture(ground: number[] = []) {
+    const row = sweepRow(ground);
+    row.input.select(tool);
+    pointerEvent(row.canvas, 'pointerdown', 0, pointerType);
+    const at = (x: number) => ({ x: row.px(x), y: 320 });
+    row.input.press(at(5));
+    const hold = () => {
+      pointerEvent(row.canvas, 'pointermove', BREAK_AFTER_MS + 1, pointerType);
+      row.input.move(at(5));
+    };
+    return { ...row, at, hold };
+  }
+
+  it(`${name}: quick release, early slide and cancel have distinct effects`, () => {
+    const tap = gesture();
+    tap.input.release(tap.at(5), true);
+    expect(tap.actions).toEqual([tool ? 'place' : 'punch']);
+    const drag = gesture();
+    drag.input.move(drag.at(6));
+    drag.tick(REPEAT_MS + 1);
+    drag.input.move(drag.at(7));
+    drag.input.release(drag.at(7), false);
+    expect(drag.actions).toEqual(tool ? ['place', 'place'] : ['punch']);
+    const cancel = gesture();
+    cancel.input.release(cancel.at(5), true, true);
+    cancel.tick(BREAK_AFTER_MS + REPEAT_MS);
+    expect(cancel.actions).toEqual(tool ? [] : ['punch']);
+    expect(cancel.input.punchHeld).toBe(false);
+  });
+
+  it(`${name}: at the timeout even before a frame, neither slide nor release spends stock`, () => {
+    for (const ground of [[], [5]]) for (const slide of [false, true]) {
+      const r = gesture(ground);
+      pointerEvent(r.canvas, slide ? 'pointermove' : 'pointerup', BREAK_AFTER_MS, pointerType);
+      if (slide) {
+        r.input.move(r.at(6));
+        r.tick(REPEAT_MS + 1);
+        r.input.move(r.at(7));
+        r.tick(REPEAT_MS + 1);
+      }
+      r.input.release(r.at(5), true);
+      expect(r.actions).not.toContain('place');
+      if (slide && (!tool || !ground.length)) expect(r.hits).toContain('6');
+      if (tool && ground.length) expect(r.hits).toEqual([]);
+    }
+  });
+
+  it(`${name}: holding on ground, then sliding never builds`, () => {
+    const r = gesture([5]);
+    r.hold();
+    r.tick(BREAK_AFTER_MS + REPEAT_MS);
+    r.input.move(r.at(6));
+    r.tick(REPEAT_MS + 1);
+    r.input.move(r.at(7));
+    r.input.release(r.at(7), false);
+    expect(r.actions).not.toContain('place');
+    if (tool) expect(r.hits).toEqual([]);
+    else expect(r.hits).toContain('6');
+  });
+
+  it(`${name}: walk pauses a hold, resumes on the new target and cancels a preview`, () => {
+    for (const afterHold of [true, false]) {
+      const r = gesture();
+      if (afterHold) r.hold();
+      const before = r.hits.length;
+      r.stick.m = 1;
+      r.input.move(r.at(6));
+      r.tick(REPEAT_MS + 1);
+      expect(r.hits).toHaveLength(before);
+      r.stick.m = 0;
+      r.tick(REPEAT_MS + 1);
+      expect(r.hits.slice(before)).toEqual(tool && !afterHold ? [] : ['6']);
+      r.input.release(r.at(6), true);
+      expect(r.actions).not.toContain('place');
+    }
+  });
+
+  it(`${name}: release or cancel during a slide, hold or walk stops all later input`, () => {
+    for (const phase of ['slide', 'hold', 'walk']) for (const cancel of [true, false]) {
+      const r = gesture();
+      if (phase !== 'slide') r.hold();
+      if (phase === 'walk') r.stick.m = 1;
+      r.input.move(r.at(6));
+      const before = [...r.hits];
+      if (cancel) r.canvas.dispatchEvent(new Event('pointercancel'));
+      else r.input.release(r.at(6), false);
+      r.stick.m = 0;
+      r.tick(REPEAT_MS + 1);
+      r.input.move(r.at(7));
+      r.tick(REPEAT_MS + 1);
+      expect(r.hits).toEqual(before);
+      expect(r.input.punchHeld).toBe(false);
+    }
+  });
+
+  it(`${name}: walking interrupts an early slide, only the fist resumes`, () => {
+    const r = gesture();
+    r.input.move(r.at(6));
+    r.stick.m = 1;
+    r.tick(16);
+    r.input.move(r.at(7));
+    r.stick.m = 0;
+    r.tick(REPEAT_MS + 1);
+    r.input.move(r.at(6));
+    r.input.release(r.at(6), false);
+    expect(r.actions).toEqual([tool ? 'place' : 'punch']);
+    expect(r.hits.includes('7')).toBe(!tool);
+  });
+
+  it.each(['release', 'cancel', 'walk', 'miss', 'block'])(`${name}: block to tree to %s stops the old chop`, async (end) => {
+    const { input, tick, at, hold, camera, grid, hooks, stick, hits, actions } = gesture();
+    hold(); // Establish the block hold before the neighbouring crown enters picking range.
+    expect(input.punchHeld).toBe(true);
+    const chop = vi.fn();
+    const trees = createRealmTrees3d({
+      scene: new Group(), camera: () => camera, grid: () => null, fishing: () => false,
+      api: { getRealmTrees: async () => [{ key: '6,3,4', x: 6, y: 3, z: 4, kind: 'oak', stage: 'grown' }] },
+      tool: () => input.tool, busy: () => false, reducedMotion: () => true, chop,
+    } as unknown as RealmTrees3dHooks);
+    await trees.sync();
+    hooks.slideTree = trees.slide;
+    hooks.releaseTree = vi.fn(trees.release);
+    setCell(grid, 3, 4, 4, kindIndex(grid, 'planks'));
+    if (tool) expect(trees.press(at(6), input.pick(at(6)))).toBe(false);
+    input.move(at(6));
+    trees.update();
+    expect(chop).toHaveBeenCalledWith({ x: 6, y: 3, z: 4 }, true);
+    expect(input.punchHeld).toBe(false);
+    if (end === 'release' || end === 'cancel') input.release(at(6), false, end === 'cancel');
+    if (end === 'miss') {
+      input.move({ x: 1, y: 1 });
+      expect(hooks.releaseTree).toHaveBeenCalledOnce();
+    }
+    if (end === 'walk') {
+      stick.m = 1;
+      tick(16);
+      input.move(at(3));
+      stick.m = 0;
+    } else input.move(at(3));
+    tick(REPEAT_MS + 1);
+    expect(hooks.releaseTree).toHaveBeenCalled();
+    expect(hits.includes('3')).toBe(end !== 'release' && end !== 'cancel');
+    expect(input.tool).toBe(tool);
+    expect(actions).not.toContain('place');
+    input.release(at(3), false);
+    expect(input.punchHeld).toBe(false);
+  });
+}
+
+it.each(['direct', 'tree', 'tree then block', 'tree then walk'])('a %s return protects pressed and swept crop hosts', async route => {
+  const { input, hits, picks, tick, px, plants, grid, hooks, stick } = sweepRow([]);
+  const at = (x: number) => ({ x: px(x), y: 320 });
+  const beat = () => tick(REPEAT_MS + 1);
+  for (const x of [3, 5, 6]) setCell(grid, x, 4, 4, kindIndex(grid, 'planks'));
+  for (const x of [3, 5]) plants[`${x},4,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  hooks.slideTree = (_, hit) => hit?.x === 7;
+  input.press(at(5));
+  expect(picks).toEqual(['5']);
+  input.move(at(3));
+  beat();
+  expect(hits).toEqual(['3']);
+  if (route !== 'direct') {
+    input.move(at(7));
+    input.move(at(7));
+    expect(input.punchHeld).toBe(false);
+  }
+  if (route === 'tree then block') {
+    input.move(at(6));
+    beat();
+  }
+  if (route === 'tree then walk') stick.m = 1;
+  input.move(at(5));
+  stick.m = 0;
+  beat();
+  input.move(at(3));
+  beat();
+  if (route !== 'tree then block') input.move(at(6));
+  beat();
+  expect(hits).toEqual(['3', '6']);
+  input.release(at(route === 'tree then block' ? 3 : 6), false);
+  await Promise.resolve();
+  tick(PICK_REST_S * 1000 + 1);
+  input.press(at(5));
+  expect(hits).toEqual(['3', '6', 'act 5']);
+  input.release(at(5), false);
+});
+
+it('walking while holding over a harvested crop leaves its block intact and allows the next block', () => {
+  const { input, hits, picks, tick, px, ripe, stick } = sweepRow([]);
+  ripe(4);
+  const crop = { x: px(4), y: 320 };
+  const next = { x: px(5), y: 320 };
+  input.press(crop);
+  expect(picks).toEqual(['4']);
+  stick.m = 1;
+  input.move(crop);
+  tick(REPEAT_MS + 1);
+  stick.m = 0;
+  tick(REPEAT_MS + 1);
+  expect(hits).toEqual([]);
+  input.move(next);
+  tick(REPEAT_MS + 1);
+  expect(hits).toEqual(['5']);
+  input.release(next, false);
+});
 
 it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
   const { input, hits, picks, tick, px, ripe } = sweepRow([]);
@@ -522,22 +932,99 @@ it('FIRST HARVEST 23 DEC: the fist takes a grown crop beside the player before t
 /** TOUCH AIM: the wide land under a finger. */
 function finger() {
   const canvas = new EventTarget();
-  const down = (pointerType = 'touch') => canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType }));
+  const down = (pointerType = 'touch') => pointerEvent(canvas, 'pointerdown', 0, pointerType);
   const w = wide(canvas);
   w.input.select('stone');
   down();
   return { ...w, down, canvas };
 }
 
-it('TOUCH AIM: a finger shows the block first and places it when it lets go; a mouse places on the press', () => {
-  const { input, acts, px, down } = finger();
+it.each(['touch', 'mouse'])('HOLD TO BREAK (%s): a short press places on the block when let go', (pointer) => {
+  const { input, acts, px, down, tick } = finger();
+  down(pointer);
   input.press({ x: px(5), y: 320 });
+  tick(BREAK_AFTER_MS - 20);
   expect(acts).toHaveLength(0);
   input.release({ x: px(5), y: 320 }, true);
   expect(acts).toEqual([['place', { x: 5, y: 4, z: 4 }]]);
-  down('mouse');
+});
+
+it.each(['touch', 'mouse'])('HOLD TO BREAK (%s): resting on a block punches it at the beat and never places', (pointer) => {
+  const { input, acts, px, down, tick, canvas } = finger();
+  down(pointer);
   input.press({ x: px(5), y: 320 });
-  expect(acts).toHaveLength(2);
+  pointerEvent(canvas, 'pointermove', BREAK_AFTER_MS + 1, pointer);
+  input.move({ x: px(5), y: 320 });
+  tick(REPEAT_MS + 1);
+  input.release({ x: px(5), y: 320 }, false);
+  tick(REPEAT_MS + 1);
+  expect(acts).toEqual([['punch', { x: 5, y: 3, z: 4 }], ['punch', { x: 5, y: 3, z: 4 }]]);
+});
+
+it('HOLD TO BREAK: a precious block needs clearly longer, and sliding onto one never breaks it', () => {
+  const a = finger();
+  setCell(a.grid, 5, 3, 4, kindIndex(a.grid, 'hearthstar'));
+  a.input.press({ x: a.px(5), y: 320 });
+  pointerEvent(a.canvas, 'pointermove', BREAK_AFTER_MS + 1);
+  a.input.move({ x: a.px(5), y: 320 });
+  a.tick(PRECIOUS_HOLD_MS - 20);
+  expect(a.acts).toEqual([]);
+  a.tick(REPEAT_MS);
+  expect(a.acts.map((x) => x[0])).toEqual(['punch']);
+  const b = finger();
+  setCell(b.grid, 6, 3, 4, kindIndex(b.grid, 'hearthstar'));
+  b.input.select(null);
+  b.input.press({ x: b.px(5), y: 320 });
+  b.input.move({ x: b.px(6), y: 320 });
+  for (let i = 0; i < 8; i++) b.tick(PRECIOUS_HOLD_MS);
+  expect(b.acts.every((x) => x[1].x === 5)).toBe(true);
+});
+
+it('pending hold: stopping after a walk cannot break the original block', () => {
+  const stick = { x: 0, y: 0, m: 0 };
+  const { input, acts, px, tick } = wide(undefined, { stick });
+  input.select('stone');
+  const at = { x: px(5), y: 320 };
+  expect(input.press(at)).toBe(true);
+  stick.m = 1;
+  tick(16);
+  stick.m = 0;
+  tick(BREAK_AFTER_MS + REPEAT_MS);
+  input.release(at, false);
+  expect(acts).toEqual([]);
+});
+
+it('pending hold: releasing while walking spends no block', () => {
+  const stick = { x: 0, y: 0, m: 0 };
+  const { input, acts, px, tick } = wide(undefined, { stick });
+  input.select('stone');
+  const at = { x: px(5), y: 320 };
+  expect(input.press(at)).toBe(true);
+  stick.m = 1;
+  tick(16);
+  input.release(at, true);
+  tick(BREAK_AFTER_MS + REPEAT_MS);
+  expect(acts).toEqual([]);
+});
+
+it('HOLD ON AND WALK: after the stick rests the held punch takes what is under the finger, never the old far block', () => {
+  const stick = { x: 0, y: 0, m: 0 };
+  const { input, acts, px, tick, walker } = wide(undefined, { stick });
+  input.press({ x: px(5), y: 320 });
+  tick(REPEAT_MS + 1);
+  stick.m = 1;
+  tick(REPEAT_MS + 1);
+  const during = acts.length;
+  tick(REPEAT_MS + 1);
+  expect(acts).toHaveLength(during);
+  walker.feet = { x: 11, y: 4, z: 4 };
+  walker.body = { x: 11.5, y: 4, z: 4.5 };
+  stick.m = 0;
+  input.move({ x: px(12), y: 320 });
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  expect(acts.slice(during).length).toBeGreaterThan(0);
+  expect(acts.slice(during).every((x) => x[1].x !== 5)).toBe(true);
 });
 
 it('TOUCH AIM: a quick slide still draws the line from the pressed cell', () => {
@@ -551,17 +1038,6 @@ it('TOUCH AIM: a quick slide still draws the line from the pressed cell', () => 
   expect(acts).toHaveLength(2);
 });
 
-it('TOUCH AIM: a resting finger aims: nothing is placed on the way, letting go places where the ghost is', () => {
-  const { input, acts, px, tick } = finger();
-  input.press({ x: px(5), y: 320 });
-  tick(AIM_MS + 1);
-  input.release({ x: px(5), y: 320 }, false);
-  expect(acts.map((a) => a[1].x)).toEqual([5]); // never moved: its own cell
-  const from = { x: 100, y: 300 };
-  expect(aimPoint(from, from)).toEqual(from);
-  expect(aimPoint(from, { x: 200, y: 300 })).toEqual({ x: 200, y: 300 - AIM_LIFT_PX });
-});
-
 it('TOUCH AIM: a second finger or a cancelled press drops the shown block', () => {
   const a = finger();
   a.input.press({ x: a.px(5), y: 320 });
@@ -569,8 +1045,7 @@ it('TOUCH AIM: a second finger or a cancelled press drops the shown block', () =
   a.input.release({ x: a.px(5), y: 320 }, false);
   const b = finger();
   b.input.press({ x: b.px(5), y: 320 });
-  b.canvas.dispatchEvent(new Event('pointercancel'));
-  b.input.release({ x: b.px(5), y: 320 }, false);
+  b.input.release({ x: b.px(5), y: 320 }, false, true);
   expect([...a.acts, ...b.acts]).toEqual([]);
 });
 

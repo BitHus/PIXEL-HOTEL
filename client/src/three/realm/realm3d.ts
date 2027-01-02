@@ -1779,7 +1779,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
         h.block('walk', { id: voiceId(was) });
         if (quiet || !retry) break;
-        input.stopSteer();
+        input.stopSteer(kind === 'chop');
         if (stillCurrent && !stillCurrent()) break;
         walker.follow(res.path, () => {
           if (!stillCurrent || stillCurrent()) void act(kind, cell, face, false, false);
@@ -1860,6 +1860,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   const input = createRealmInput3d({
+    slideTree: (at, hit): boolean => trees.slide(at, hit),
+    releaseTree: (): void => trees.release(),
     foundPairs: () => foundPairs,
     stairStock: async (id) => ((await api.getInventory()).materials[id] ?? 0) > 0,
     plantAt: (ray) => plants.pickPlant(ray),
@@ -2025,7 +2027,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     fx: () => fx,
     tool: () => input.tool,
     fishing: () => h.lake?.pond.fishing ?? false,
-    chop: (host, quiet) => act('chop', host, null, quiet),
+    chop: (host, quiet) => act('chop', host, null, quiet, !quiet, quiet), // a held chop out of reach walks there too
+    walking: () => walker?.walking ?? false,
     busy: () => busy,
     toast,
     block: h.block,
@@ -2074,6 +2077,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     return out.sort((a, b) => a.d - b.d);
   }
+
+  const pressTree = (at: Screen, hit: Parameters<typeof trees.press>[1]): boolean => {
+    if (!trees.press(at, hit)) return false;
+    input.startTree(at);
+    return true;
+  };
 
   return {
     get active(): boolean {
@@ -2203,19 +2212,16 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (lanterns.press(at, hit) || finds.press(at) || wild.press(at)) return true;
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const bareHand = !onPlant && !input.tool;
-      if (bareHand && pressTreeOrNear(hit, () => trees.press(at, hit), () => lanterns.press(at, null, true), () => wild.pressRing(at))) return true;
+      if (bareHand && pressTreeOrNear(hit, () => pressTree(at, hit), () => lanterns.press(at, null, true), () => wild.pressRing(at))) return true;
       if (bareHand && hit && wild.pressRing(at, { block: hit, camera: cam.camera })) return true;
       const feet = walker?.feet ?? { x: 0, z: 0 };
       // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
       const onWater = hit !== null && !!grid && getCell(grid, hit.x, hit.y, hit.z) === R_WATER;
       if (bareHand && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
-      return (!bareHand && trees.press(at, hit)) || input.press(at);
+      return (!bareHand && pressTree(at, hit)) || input.press(at);
     },
-    move: (at: Screen) => input.move(at),
-    release: (at: Screen, tap: boolean) => {
-      trees.release();
-      input.release(at, tap);
-    },
+    move: input.move,
+    release: input.release,
     /** 'Move with: Both': a short tap by the stick thumb walks there. */
     tapWalk: (at: Screen) => input.tapWalk(at),
     turn: (d: 1 | -1) => cam.turn(d),
