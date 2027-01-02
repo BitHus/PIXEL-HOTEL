@@ -15,6 +15,7 @@ import {
   critterSightingKey,
   isSightingKey,
   landEntries,
+  landEntriesOf,
   landEntryFound,
   landFacts,
   landFoundFirst,
@@ -37,7 +38,8 @@ import { pointsEarned } from './skills.ts';
 import { WILD_FIND_DEFS } from './wildFindTypes.ts';
 
 const none: LandFacts = { landmarks: {}, lanterns: [], seen: {}, sightings: {} };
-const COUNTED = LANDMARKS.length + WILD_FIND_DEFS.length + FIND_KINDS.length;
+/** 2 Jan 2027: landmarks left the own land, so one that was never found is not counted (landEntriesOf). */
+const COUNTED = WILD_FIND_DEFS.length + FIND_KINDS.length;
 
 describe('the Land tab entries', () => {
   it('lists every landmark, the wild finds (no lantern glimmers: no counters), the find kinds, the critters and the weather, each key once', () => {
@@ -108,7 +110,7 @@ describe('an entry flips on its first fact', () => {
     expect(f.island).toBe(t.realm.gen === 2);
     expect(landFacts({ ...t, realm: { ...t.realm, gen: 1 } }).island).toBe(false);
     expect(f.lanterns).toEqual([2]);
-    expect(landGroupProgress(f, 'landmark')).toEqual({ found: 2, total: LANDMARKS.length });
+    expect(landGroupProgress(f, 'landmark')).toEqual({ found: 2, total: 2 });
     expect(landGroupProgress(f, 'weather').found).toBe(1);
     expect(landProgress(f).found).toBe(2);
   });
@@ -120,6 +122,15 @@ describe('an entry flips on its first fact', () => {
     expect(order.map((e) => e.group).filter((g, i, a) => a[i - 1] !== g)).toEqual([...LAND_GROUPS]);
     expect(order.find((e) => e.group === 'wild')!.key).toBe('wild:ice_crystal');
     expect(order.find((e) => e.group === 'weather')!.key).toBe('weather:snow');
+  });
+});
+
+describe('landmarks left the own land (owner 2 Jan 2027)', () => {
+  it('a landmark that was never found is not shown; every found one stays in the Book', () => {
+    const ids = (f: LandFacts): string[] => landEntriesOf(f).filter((e) => e.group === 'landmark').map((e) => e.id);
+    expect(ids(none)).toEqual([]);
+    expect(ids({ ...none, landmarks: { hollow_oak: 6, old_well: 5 } })).toEqual(['old_well', 'hollow_oak']);
+    expect(landEntriesOf(none)).toHaveLength(landEntries().length - LANDMARKS.length);
   });
 });
 

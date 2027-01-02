@@ -12,6 +12,7 @@ import {
   REALM_CHUNK,
   realmKey,
   realmLandmarks,
+  SHOWPIECES_ON_OWN_LAND,
   parseRealmKey,
   setRealmTrunks,
   withEntrances,
@@ -458,7 +459,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
       const g = h.grid();
       if (g !== giantGrid) {
         giantGrid = g;
-        giantKey = g ? giantTreeKey(g) : null;
+        giantKey = g && SHOWPIECES_ON_OWN_LAND.hollowOak ? giantTreeKey(g) : null;
       }
       const next = markGiant(await h.api.getRealmTrees(), giantKey);
       lastSync = performance.now();

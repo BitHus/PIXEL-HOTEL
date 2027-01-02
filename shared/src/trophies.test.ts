@@ -325,10 +325,11 @@ describe('TP1 trophies: state and claim', () => {
     expect(old.player.seen.trophy_fish).toBeUndefined();
   });
 
-  it('13. RETIRED Lanterns set (owner 18 Dec): hidden and never asked by the golden barrel; earned or complete stays', () => {
+  it('13. RETIRED sets (Lanterns, owner 18 Dec; Landmarks, owner 2 Jan): hidden and never asked by the golden barrel; earned or complete stays', () => {
     const lanterns = set('lanterns');
     expect(lanterns.retired).toBe(true);
-    expect(trophySets().filter((s) => s.retired === true).map((s) => s.id)).toEqual(['lanterns']);
+    expect(trophySets().filter((s) => s.retired === true).map((s) => s.id)).toEqual(['landmarks', 'lanterns']);
+    for (const id of ['landmarks', 'lanterns']) expect(trophyList(claimTrophy(fill(fresh(), set(id)), id, 3, ON)!, ON).find((r) => r.id === id)?.state, id).toBe('taken');
     // Not started / half done: hidden, never open, nothing to claim.
     const half = fill(fresh(), lanterns, 2);
     expect(trophyState(half, lanterns, ON)).toBe('later');

@@ -58,7 +58,7 @@ import {
   LAND_TAB_INFO,
   LAND_TAB_OLD_LAND,
   LAND_TAB_NAME,
-  landEntries,
+  landEntriesOf,
   landEntryFound,
   landFoundFirst,
   getTrophySet,
@@ -751,12 +751,14 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     // counts here. The tab is a found-first list (grey ??? until found or seen); the rules still compute the share (bookLand.ts).
     head.replaceChildren(el('div', 'catalog-name', LAND_TAB_NAME), el('div', 'panel-info', LAND_TAB_INFO));
     if (f.island === false) head.appendChild(el('div', 'panel-info', LAND_TAB_OLD_LAND));
-    const order = landFoundFirst(landEntries(), f);
+    const order = landFoundFirst(landEntriesOf(f), f);
     const rows: HTMLElement[] = [];
     for (const g of LAND_GROUPS) {
+      const cards = order.filter((e) => e.group === g).map((e) => landCard(e, f));
+      if (cards.length === 0) continue;
       const title = el('div', 'book-group');
       title.append(el('span', 'book-group-name', LAND_GROUP_NAMES[g]));
-      rows.push(title, ...order.filter((e) => e.group === g).map((e) => landCard(e, f)));
+      rows.push(title, ...cards);
     }
     grid.replaceChildren(...rows);
     mark(tab);

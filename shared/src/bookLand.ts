@@ -10,7 +10,7 @@
 // REWARDS: the usual 25 / 50 / 75 / 100 steps as data (shared/data/bookLand.json); shipped at 0 gems = milestones only (OWNER OPEN).
 
 import data from '../data/bookLand.json';
-import { BOOK_REWARD_STEPS, LAND_SIGHTINGS_MAX, LAND_WEATHER_SEEN_MIN } from './config.ts';
+import { BOOK_REWARD_STEPS, LAND_SIGHTINGS_MAX, LAND_WEATHER_SEEN_MIN, SHOWPIECES_ON_OWN_LAND } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { FIND_KINDS, findSeenKey } from './realm/dailyFinds.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
@@ -28,7 +28,7 @@ const COUNTED: readonly LandGroup[] = ['landmark', 'wild', 'find'];
 
 export const LAND_TAB_NAME = 'Land';
 /** Shown on an old (generator 1) land. */
-export const LAND_TAB_OLD_LAND = 'This old land has no landmarks, wild finds or daily finds.';
+export const LAND_TAB_OLD_LAND = 'This old land has no wild finds or daily finds.';
 export const LAND_TAB_INFO = 'What you found on your land. Sightings are kept on this device and do not count.';
 
 interface NamedRow {
@@ -76,7 +76,13 @@ const ENTRIES: readonly LandEntry[] = [
   ...LAND_WEATHER.map((w) => entry('weather', w.id, w.name, w.line)),
 ];
 
-/** Every entry of the Land tab, in group order then data order. */
+/** 2 Jan 2027: the landmarks no longer stand on the own land, so one that was never found is not asked any more; a found one stays in the Book. */
+const shownIn = (e: LandEntry, f: LandFacts): boolean => e.group !== 'landmark' || SHOWPIECES_ON_OWN_LAND.landmarks || landEntryFound(e, f).found;
+
+/** The entries this player's Land tab shows and counts. */
+export const landEntriesOf = (f: LandFacts): readonly LandEntry[] => ENTRIES.filter((e) => shownIn(e, f));
+
+/** Every entry the Land tab knows, in group order then data order (landEntriesOf = the ones a player sees). */
 export function landEntries(): readonly LandEntry[] {
   return ENTRIES;
 }
@@ -176,7 +182,7 @@ export interface LandProgress {
 }
 
 const tally = (f: LandFacts, pick: (e: LandEntry) => boolean): LandProgress => {
-  const list = ENTRIES.filter(pick);
+  const list = landEntriesOf(f).filter(pick);
   return { found: list.filter((e) => landEntryFound(e, f).found).length, total: list.length };
 };
 
