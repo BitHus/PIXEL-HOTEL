@@ -12,10 +12,10 @@ export const JEWELS_ALWAYS_COME_BACK = false;
  * blocks per FOUND agent seed = the splice harvest + the work seed replanted until it is gone. Re-measure after a supply change.
  */
 export const JEWEL_SUPPLY_KEEN_DAY: Readonly<Record<string, number>> = {
-  crystal: 6.79,
-  gold_nugget: 2.71,
-  diamond: 0.25,
-  coal: 401,
+  crystal: 19.5,
+  gold_nugget: 4.63,
+  diamond: 0.792,
+  coal: 302,
   resin: 5.07,
   amber: 1.06,
   rime_seed: 7.08,
