@@ -691,7 +691,7 @@ export function setupMine3d(h: Mine3dHooks) {
       if (tallySeen.floor === r.floor && tallySeen.cleared < tally.total && tally.cleared === tally.total) toast('Every vein on this floor cleared! Take the ladder for a bonus.');
       tallySeen = { floor: r.floor, cleared: tally.cleared };
     }
-    showPaidLoot(mobs.drops.spawn, r.events);
+    showPaidLoot(mobs.drops.spawn, mobs.paid.add, r.events);
     for (const e of r.events) {
       if (e.t === 'dig') {
         // O20: the pickaxe strike (fits the dig cooldown); the knock, sound and chips land on its impact.

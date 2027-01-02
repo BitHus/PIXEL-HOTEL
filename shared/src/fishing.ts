@@ -17,7 +17,7 @@
 // caught fish goes into the bag through the ledger (reason 'fish'), and its size into
 // Player.biggest if it is a record.
 
-import type { BaitPull } from './fishBait.ts';
+import { baitMult, type BaitPull } from './fishBait.ts';
 import { rollWaterFind, type WaterFind } from './fishFinds.ts';
 import { noteCaughtSize } from './fishMarket.ts';
 import { grantFishTrophies, trophyCatch } from './fishTrophy.ts';
@@ -204,8 +204,7 @@ export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: B
   const odds = 1 + (skill?.rankOddsPct ?? 0) / 100; // Trophy hunter: the rarer ranks come a little more often
   const mult: Partial<Record<Rank, number>> = { ...(rod?.rankMultiplier ?? {}) };
   if (odds !== 1) for (const r of RANKS) if (r !== 'common') mult[r] = (mult[r] ?? 1) * odds;
-  if (pull) for (const r of RANKS) mult[r] = (mult[r] ?? 1) * (pull.rankMultiplier[r] ?? 1);
-  const { type, rank } = rollCatch(rng, mult, pool);
+  const { type, rank } = rollCatch(rng, baitMult(mult, pull), pool);
   const cm = rollCm(type, rng, castLean(gear, skill, pull));
   const fit = rodBoost(gear); // F-A rod fittings (rodUpgrades.ts): bite window, box, drag; never the rank odds
   const boxSize = effective(FISH_BOX_BASE + (rod?.boxBonus ?? 0) + fit.boxBonus, 'boxSizePct', skill); // Wide box

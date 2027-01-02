@@ -6,6 +6,7 @@
 // push the box, release = let go), like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
 // W6 POND (the realm's pond by the tavern): place.pond is the same fishing (bobber dip, reel, fish bar) cast from a pond bank in the
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
+import { moneyText } from '../../ui/moneyWord.ts';
 import { firstHint } from '../core/hintOnce.ts';
 import './lakeBait3d.css';
 import './fishCalm3d.css';
@@ -1091,7 +1092,7 @@ export function setupLake3d(h: Lake3dHooks) {
         },
       } : {
         id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}),
-        ...(trophy ? { trophy } : {}), ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : fish && caught.cm !== null && !trophy ? { note: `The fishmonger pays ${fishPrice(caught.id, fishSizeOf(type, caught.cm))} gems.` } : {}), stars: moment.stars, holdMs: moment.holdMs + (trophy ? 3500 : 0),
+        ...(trophy ? { trophy } : {}), ...(extra ? { extra } : {}), ...(round ? { note: threeCastText(round) } : fish && caught.cm !== null && !trophy ? { note: `The fishmonger pays ${moneyText(fishPrice(caught.id, fishSizeOf(type, caught.cm)))}.` } : {}), stars: moment.stars, holdMs: moment.holdMs + (trophy ? 3500 : 0),
         delayMs: caught.cm !== null && !reducedMotion() ? CATCH_LEAP_MS[caught.rank] : 0,
         ...(recast ? { again: recast } : {}),
         ...(active && !inPond && fish && h.toTavern ? {

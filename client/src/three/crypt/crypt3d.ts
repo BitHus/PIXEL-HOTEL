@@ -623,7 +623,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const GEM_SFX_GAP_MS = 60;
   let gemSfxAt = -Infinity;
   function effects(r: DungeonRun): void {
-    showPaidLoot(mobs.drops.spawn, r.events);
+    showPaidLoot(mobs.drops.spawn, mobs.paid.add, r.events);
     for (const e of r.events) {
       switch (e.t) {
         case 'hit': {

@@ -11,6 +11,7 @@
 // - RF (10 Dec): the Crafting tab ends with a 'Rare finds' header: the 12 pieces made around one rare find each (shared/src/rareFinds.ts).
 // - Bench (SH7 + GP3-3, 7 Dec; only with the benchTry hook): free-form discovery grid, ui/workshopBench.ts.
 
+import { moneyText } from './moneyWord.ts';
 import { drawWhenShown } from './lazyDraw.ts';
 import { confirmSmelt } from './confirmSmelt.ts';
 import { rankName } from './rank.ts';
@@ -419,7 +420,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     if (most > 1) {
       const all = textButton(`Max (${most}) `, smelt(most), 'make-max');
       all.append(pixelIcon('gem-small'), el('span', '', String(most * r.fee)));
-      all.setAttribute('aria-label', `Smelt ${most} for ${most * r.fee} gems`);
+      all.setAttribute('aria-label', `Smelt ${most} for ${moneyText(most * r.fee)}`);
       btns.append(all);
     }
     row.append(iconSlot(img(materialIconUrl(r.ore))), el('i', 'smelt-arrow'), iconSlot(img(materialIconUrl(r.bar))), info, btns);

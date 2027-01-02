@@ -9,6 +9,7 @@
 import { knowsRecipe } from './recipeKnown.ts';
 import { BASE_CATCH_TYPES, FISH_TYPES, type CatchType, type FishFamily } from './fish.ts';
 import { FOOD_TYPES } from './cooking.ts';
+import { RANK_WEIGHTS } from './config/economy.ts';
 import { RANKS } from './ranks.ts';
 import baitData from '../data/fishBaits.json';
 import type { Rank } from './types.ts';
@@ -25,6 +26,17 @@ export interface BaitPull {
   sizeLean: number;
 }
 export const baitPull = (id: string | undefined): BaitPull | undefined => baitData.find((b) => b.id === id);
+
+/**
+ * The rank multipliers of a cast with a shop bait: the rod's (and skills') times the bait's. However good the rod is, a rare fish never
+ * bites more often than a common one (balance report 1 Jan): past that the bait brings ultra rare, legendary and longer fish.
+ */
+export function baitMult(mult: Partial<Record<Rank, number>>, pull: BaitPull | undefined): Partial<Record<Rank, number>> {
+  if (!pull) return mult;
+  const out = Object.fromEntries(RANKS.map((r) => [r, (mult[r] ?? 1) * (pull.rankMultiplier[r] ?? 1)])) as Record<Rank, number>;
+  out.common = Math.max(out.common, (RANK_WEIGHTS.rare * out.rare) / RANK_WEIGHTS.common);
+  return out;
+}
 
 /** The catches a bait cast can roll: fish of the family at or above the floor; 'any' = every fish of the base table, no junk. */
 export function baitPool(family: BaitAim): CatchType[] {
