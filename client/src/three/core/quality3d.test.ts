@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type DeviceHints,
-  lowerTier,
+  bestRound,
   median,
   nextQualityPref,
   parseQualityPref,
@@ -12,6 +12,7 @@ import {
   REMEMBER_MS,
   rememberedText,
   rememberedTier,
+  screenHeld,
   shadowRedrawNow,
   settingsFor,
   startTier,
@@ -44,20 +45,25 @@ describe('quality tier from device hints', () => {
 });
 
 describe('startup probe', () => {
-  const frames = (ms: number) => Array.from({ length: 60 }, (_, i) => ms + (i % 3) - 1);
+  const frames = (ms: number) => [Array.from({ length: 60 }, (_, i) => ms + (i % 3) - 1)];
   it('keeps the tier on a smooth device and never steps up', () => {
-    expect(tierAfterProbe('high', frames(16))).toBe('high');
-    expect(tierAfterProbe('low', frames(5))).toBe('low');
+    expect(tierAfterProbe('high', bestRound(frames(16)))).toBe('high');
+    expect(tierAfterProbe('low', bestRound(frames(5)))).toBe('low');
   });
   it('High goes to Medium when slow; Low only when very slow (a phone held at 30 fps stays Medium)', () => {
-    expect(tierAfterProbe('high', frames(PROBE_STEP_MS + 5))).toBe('medium');
-    expect(tierAfterProbe('medium', frames(PROBE_STEP_MS + 5))).toBe('medium');
-    expect(tierAfterProbe('medium', frames(PROBE_DROP_MS + 5))).toBe('low');
-    expect(tierAfterProbe('high', frames(PROBE_DROP_MS + 5))).toBe('low');
+    expect(tierAfterProbe('high', bestRound(frames(PROBE_STEP_MS + 5)))).toBe('medium');
+    expect(tierAfterProbe('medium', bestRound(frames(PROBE_STEP_MS + 5)))).toBe('medium');
+    expect(tierAfterProbe('medium', bestRound(frames(PROBE_DROP_MS + 5)))).toBe('low');
+    expect(tierAfterProbe('high', bestRound(frames(PROBE_DROP_MS + 5)))).toBe('low');
   });
-  it('ignores too short a probe and single spikes', () => {
-    expect(tierAfterProbe('high', [100, 100])).toBe('high');
-    expect(tierAfterProbe('high', [...frames(16), 300, 300, 300])).toBe('high');
+  it('one busy stretch or a few spikes are no slow device: the smoothest stretch counts', () => {
+    expect(bestRound([...frames(60), ...frames(16), ...frames(50)])).toBe(16);
+    expect(bestRound([[16, 16, 300, 16, 300, 16, 16]])).toBe(16);
+  });
+  it('a battery saver holds every beat of the screen; a slow phone with a free screen has quick ones', () => {
+    expect(screenHeld(Array(12).fill(33.3))).toBe(true);
+    expect(screenHeld(Array(12).fill(16.7))).toBe(false);
+    expect(screenHeld([16.7, 50, 16.7, 33.3, 66, 16.7, 16.7, 33.3, 50, 50, 33.3, 33.3])).toBe(false);
   });
   it('remembers what it found for a week, and measures again after an old or broken value', () => {
     const text = rememberedText('low', 1000);
@@ -65,8 +71,6 @@ describe('startup probe', () => {
     expect(rememberedTier(text, 1001 + REMEMBER_MS)).toBeNull();
     expect(rememberedTier(text, 999)).toBeNull();
     for (const bad of [null, '', '{', 'null', '7', '{"tier":"ultra","at":1000}', '{"tier":"low"}']) expect(rememberedTier(bad, 1000), String(bad)).toBeNull();
-    expect(lowerTier('high', 'medium')).toBe('medium');
-    expect(lowerTier('low', 'medium')).toBe('low');
   });
   it('median', () => {
     expect(median([])).toBe(0);
@@ -82,10 +86,11 @@ describe('pref', () => {
     expect(nextQualityPref('auto')).toBe('high');
     expect(nextQualityPref('low')).toBe('auto');
   });
-  it('a fixed pref wins over the hints', () => {
-    expect(startTier('low', pc)).toBe('low');
-    expect(startTier('auto', s24, true)).toBe('medium');
-    expect(startTier('auto', s24, false)).toBe('high');
+  it('Auto starts High unless this device was measured slow; a fixed pref wins', () => {
+    expect(startTier('auto', null)).toBe('high');
+    expect(startTier('auto', 'medium')).toBe('medium');
+    expect(startTier('low', 'high')).toBe('low');
+    expect(startTier('high', 'low')).toBe('high');
   });
   it('row label', () => {
     expect(qualityRowLabel('auto', 'medium')).toBe('Quality: Auto (Medium)');

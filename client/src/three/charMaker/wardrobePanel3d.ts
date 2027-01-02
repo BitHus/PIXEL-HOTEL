@@ -22,7 +22,7 @@ import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createLookPreview, type LookPreview } from './preview3d.ts';
 import { pieceView } from './thumbCrops.ts';
-import { disposeThumbs, thumbOf } from './thumbs3d.ts';
+import { disposeThumbs, thumbOf, ThumbQueue } from './thumbs3d.ts';
 import { applyOutfit, captureOutfit, lookInSet, OUTFIT_SLOTS, outfitPieceCount, setLines, spareGroups, spareTotal, togglePiece, wardrobeGroups, wearOwnedSet, wornMineGear, type Outfit } from './wardrobeModel3d.ts';
 
 const RANK_WORD: Readonly<Record<Rank, string>> = { common: 'common', rare: 'rare', ultra_rare: 'ultra rare', legendary: 'legendary' };
@@ -106,22 +106,13 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   };
 
   // The doll pictures are made one per frame, so opening the panel never stalls; the small renderer goes once all are done.
-  let jobs: { img: HTMLImageElement; make: () => string }[] = [];
-  let jobFrame = 0;
-  const work = (): void => {
-    jobFrame = 0;
-    const job = jobs.shift();
-    if (!job) return disposeThumbs();
-    if (job.img.isConnected) job.img.src = job.make();
-    jobFrame = requestAnimationFrame(work);
-  };
+  const jobs = new ThumbQueue(disposeThumbs);
   const dollPic = (l: AvatarLook): HTMLImageElement => {
     const img = el('img', 'wd3d-doll');
     img.alt = '';
     img.draggable = false;
     const wide = wornClothing(l).some((id) => pieceView(getClothing(id)?.slot ?? '', id).crop === 'wide');
-    jobs.push({ img, make: () => thumbOf(l, wide ? 'wide' : 'full', undefined, THUMB_PX) });
-    if (!jobFrame) jobFrame = requestAnimationFrame(work);
+    jobs.add(img, () => thumbOf(l, wide ? 'wide' : 'full', undefined, THUMB_PX));
     return img;
   };
 
@@ -274,7 +265,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   };
 
   const draw = (): void => {
-    jobs = [];
+    jobs.clear();
     drawOutfits();
     drawMine();
     drawPieces();
@@ -308,7 +299,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     closed() {
       preview?.dispose();
       preview = null;
-      jobs = [];
+      jobs.clear();
     },
   };
 }

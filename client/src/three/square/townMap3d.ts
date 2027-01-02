@@ -176,18 +176,30 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   // ---- Text widths: measured in the page with the label's own type (at the zoom's font), so a placed word is never wider than its box. ----
   const widths = new Map<string, number>();
   const ruler = el('span', 'map-plaque tw-label tw-ruler');
+  const fontOf = (big: boolean): number => (big ? (look?.bigFont ?? 13) : (look?.font ?? 12));
+  const widthKey = (text: string, big: boolean): string => `${fontOf(big)}${big ? 'B' : 's'}${text}`;
+  /** Words the layout asked for that have no width yet. */
+  const asked = new Map<string, { text: string; big: boolean }>();
   const measure = (text: string, big: boolean): number => {
-    const font = big ? (look?.bigFont ?? 13) : (look?.font ?? 12);
-    const key = `${font}${big ? 'B' : 's'}${text}`;
+    const key = widthKey(text, big);
     const known = widths.get(key);
     if (known !== undefined) return known;
-    ruler.classList.toggle('big', big);
-    ruler.textContent = text;
+    asked.set(key, { text, big });
+    return Math.ceil(text.length * fontOf(big) * 0.75) + 8; // not laid out yet: a wide guess, not cached
+  };
+  /** Measures all the asked words in one go (word by word made the browser lay the page out again for each). True = there are new widths. */
+  const measureAsked = (): boolean => {
+    if (asked.size === 0 || !ruler.isConnected) return false;
+    const words = [...asked].map(([key, { text, big }]) => ({ key, e: el('span', `${ruler.className}${big ? ' big' : ''}`, text) }));
+    asked.clear();
+    ruler.after(...words.map((x) => x.e));
     // offsetWidth, not getBoundingClientRect: the panel's opening scale animation shrank the measured box (a word 3 px wider than its place).
-    const w = ruler.isConnected ? ruler.offsetWidth : 0;
-    if (w <= 0) return Math.ceil(text.length * font * 0.75) + 8; // not laid out yet: a wide guess, not cached
-    widths.set(key, w + 1);
-    return w + 1;
+    const found = words.map((x) => x.e.offsetWidth);
+    words.forEach((x, i) => {
+      x.e.remove();
+      if (found[i]! > 0) widths.set(x.key, found[i]! + 1);
+    });
+    return found.some((w) => w > 0);
   };
   /** TOWN MAP ZOOM: the words and pins follow the zoom by a clamped font / size (CSS variables on the stage: crisp, no scaled bitmap). */
   function applyLook(): TownZoomLook {
@@ -220,7 +232,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
     const me = townHere(h.me());
     const lk = applyLook();
-    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk, eventStall, chestWaiting);
+    asked.clear();
+    const place = (): ReturnType<typeof townBoardLayout> => townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk, eventStall, chestWaiting);
+    let lay = place();
+    if (measureAsked()) lay = place();
     lastLay = lay;
     here.style.left = `${(me.x / 100) * w}px`;
     here.style.top = `${(me.y / 100) * hgt}px`;

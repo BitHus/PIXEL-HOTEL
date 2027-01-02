@@ -4,13 +4,15 @@
 import { PALETTE, RANK_COLORS, SLOT_FIELD, STARTER_WARDROBE, type AvatarLook } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { optionsFor, tabsFor, withPiece, type TabDef } from './lookOptions.ts';
-import { thumbOf, type Crop } from './thumbs3d.ts';
+import { madeThumb, thumbOf, ThumbQueue, type Crop } from './thumbs3d.ts';
 import { pieceView, thumbLook } from './thumbCrops.ts';
 
 export interface Pickers3d {
   readonly tabs: HTMLElement;
   readonly body: HTMLElement;
   setLook(look: AvatarLook, unlocked?: readonly string[]): void;
+  /** The screen closes: no more pictures (before disposeThumbs). */
+  stop(): void;
 }
 
 const CROP: Record<TabDef['id'], Crop> = { body: 'head', top: 'body', bottoms: 'legs', shoes: 'legs', hat: 'head', outer: 'body', back: 'full', hand: 'full', face: 'head' };
@@ -23,24 +25,38 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
   let unlocked: readonly string[] = STARTER_WARDROBE;
   let tab: TabDef['id'] = 'body';
 
+  // 2 JAN: the pictures come one a frame (all at once held a phone still). Until a tile's own is made it keeps the last one it showed: no blank blink.
+  const queue = new ThumbQueue();
+  const shown = new Map<string, string>();
+  const picture = (key: string, l: AvatarLook, crop: Crop, yaw?: number): HTMLImageElement => {
+    const img = el('img', 'cm3d-tile-pic');
+    img.alt = '';
+    img.draggable = false;
+    const made = madeThumb(l, crop, yaw);
+    const now = made ?? shown.get(key);
+    if (now) img.src = now;
+    if (made) shown.set(key, made);
+    else queue.add(img, () => {
+      const url = thumbOf(l, crop, yaw);
+      shown.set(key, url);
+      return url;
+    });
+    return img;
+  };
+
   const set = (next: AvatarLook): void => {
     look = next;
     draw();
     onChange(next);
   };
 
-  const tile = (label: string, selected: boolean, pic: string | null, onPick: () => void, color = ''): HTMLButtonElement => {
+  const tile = (label: string, selected: boolean, pic: HTMLImageElement | null, onPick: () => void, color = ''): HTMLButtonElement => {
     const b = el('button', `cm3d-tile${selected ? ' selected' : ''}`);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(selected));
     b.setAttribute('aria-label', label);
-    if (pic) {
-      const img = el('img', 'cm3d-tile-pic');
-      img.src = pic;
-      img.alt = '';
-      img.draggable = false;
-      b.appendChild(img);
-    } else b.appendChild(el('span', 'cm3d-tile-none', '–'));
+    if (pic) b.appendChild(pic);
+    else b.appendChild(el('span', 'cm3d-tile-none', '–'));
     const name = el('span', 'cm3d-tile-name', label);
     b.appendChild(name);
     // A rarer piece: a small bar in its rank colour (rank colours are too dark for text on the night panel).
@@ -69,6 +85,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
 
   const draw = (): void => {
     drawTabs();
+    queue.clear();
     body.replaceChildren();
     const l = look;
     const t = tabsFor(unlocked).find((x) => x.id === tab);
@@ -82,7 +99,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       if (t.optional) grid.appendChild(tile('None', now === '', null, () => set(withPiece(l, slot, ''))));
       for (const o of optionsFor(slot, unlocked)) {
         const rankColor = o.rank === 'common' ? '' : (PALETTE[RANK_COLORS[o.rank]] ?? '');
-        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' || slot === 'back' || slot === 'hand' ? pieceView(slot, o.id).crop : CROP[t.id], slot === 'back' ? pieceView(slot, o.id).yaw : undefined), () => set(withPiece(l, slot, o.id)), rankColor));
+        grid.appendChild(tile(o.name, now === o.id, picture(o.id, thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' || slot === 'back' || slot === 'hand' ? pieceView(slot, o.id).crop : CROP[t.id], slot === 'back' ? pieceView(slot, o.id).yaw : undefined), () => set(withPiece(l, slot, o.id)), rankColor));
       }
       body.appendChild(grid);
     }
@@ -90,7 +107,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       // Skin: picture tiles of the face in each tone (pick by looking), no swatch row.
       const { field, list, label } = t.color;
       const grid = el('div', 'cm3d-tiles');
-      list.forEach((i, n) => grid.appendChild(tile(`${label} ${n + 1}`, l[field] === i, thumbOf({ ...l, [field]: i }, 'head'), () => set({ ...l, [field]: i }))));
+      list.forEach((i, n) => grid.appendChild(tile(`${label} ${n + 1}`, l[field] === i, picture(`${field}${i}`, { ...l, [field]: i }, 'head'), () => set({ ...l, [field]: i }))));
       // FIRST HOUR 18 DEC (360 x 780: the line under the tiles sat half under the Open button's edge): it leads the Body page now.
       body.append(el('div', 'cm3d-hint', 'Drag the figure to turn it.'), grid);
     } else if (t.color) {
@@ -115,6 +132,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
   return {
     tabs,
     body,
+    stop: () => queue.clear(),
     setLook(next, u = unlocked) {
       look = { ...next };
       unlocked = u;

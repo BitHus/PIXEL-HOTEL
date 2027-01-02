@@ -12,7 +12,7 @@ export async function unseenSwap<T>(renderer: THREE.WebGLRenderer, scene: THREE.
   setWorldCovered('swap', true);
   try {
     const r = await swap();
-    activeQuality()?.applyFound(); // another number of lamps makes every shader anew: now, unseen
+    await activeQuality()?.applyFound(); // another number of lamps makes every shader anew: now, unseen
     // One frame of the new place first: it sets the camera, the lights and what is in sight.
     await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     await withTimeout(renderer.compileAsync(scene, camera()).then(() => undefined), PLACE_READY_MAX_MS, undefined);

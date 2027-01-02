@@ -1,5 +1,5 @@
 // PHONE QUALITY TIER (ROADMAP 2.9, CP7; docs/PERF-2DEC.md): High / Medium / Low graphics settings for the 3D renderer, picked
-// automatically from device hints (pixel ratio, screen size, touch, memory and core hints) and a short startup frame-time probe,
+// automatically (every device starts on High; only measured slow frames lower it, behind a cover: core/qualityStage3d.ts)
 // or chosen in Settings (Quality: Auto / High / Medium / Low, a DEVICE pref, never in the save). Pure decisions here; core/stage.ts
 // applies them. High = the approved look exactly as before (pixel ratio up to 2, 2048 PCF sun shadow, every light).
 
@@ -58,7 +58,7 @@ export interface DeviceHints {
   cores: number | null;
 }
 
-/** The tier from hints alone: a PC is High; a phone or tablet is Medium (a full-DPR 3x phone screen is ~4x the pixels of 1.5x); a weak device is Low. */
+/** The weight a device can likely carry, from hints alone (the title's choice, title/titlePlan.ts; the game's own quality is measured instead): a PC is High; a phone or tablet is Medium (a full-DPR 3x phone screen is ~4x the pixels of 1.5x); a weak device is Low. */
 export function tierFromHints(h: DeviceHints): QualityTier {
   const weakMemory = h.memoryGB !== null && h.memoryGB <= 2;
   const weakCpu = h.cores !== null && h.cores <= 2;
@@ -75,12 +75,19 @@ export function tierFromHints(h: DeviceHints): QualityTier {
 }
 
 /** Probe thresholds: the median frame of the probe above STEP_MS (under ~40 fps) takes High to Medium, above DROP_MS (under ~22 fps) any tier to Low.
- *  Medium stays Medium in between: a phone that is held at 30 fps (battery saver) looks just like one that is a little too slow. */
+ *  In between a phone held at 30 fps (battery saver) looks just like a slow one: Medium only when the screen itself beats faster (screenHeld). */
 export const PROBE_STEP_MS = 25;
 export const PROBE_DROP_MS = 45;
 /** Frames the probe skips (shader compiles, the intro) and then measures. */
 export const PROBE_SKIP = 40;
-export const PROBE_FRAMES = 90;
+export const PROBE_FRAMES = 40;
+/** The probe measures this many stretches of PROBE_FRAMES and believes the smoothest: one busy moment (a download, a full tavern) is no slow device. */
+export const PROBE_ROUNDS = 3;
+/** Beats of the screen counted while nothing is drawn. */
+export const BEAT_FRAMES = 12;
+/** The screen (a battery saver) shows no more than about 30 pictures a second, whatever is drawn: a lighter picture would win nothing. A free
+ *  screen has quick beats even while the processor is busy, so the quick quarter decides. */
+export const screenHeld = (beatMs: readonly number[]): boolean => ([...beatMs].sort((a, b) => a - b)[Math.floor(beatMs.length / 4)] ?? 0) > PROBE_STEP_MS;
 
 export function median(xs: readonly number[]): number {
   if (xs.length === 0) return 0;
@@ -88,17 +95,18 @@ export function median(xs: readonly number[]): number {
   return s[Math.floor(s.length / 2)]!;
 }
 
-/** The tier after the startup probe (frame deltas in ms). Never steps UP: the probe only rescues a struggling device. */
-export function tierAfterProbe(tier: QualityTier, frameMs: readonly number[]): QualityTier {
-  if (frameMs.length < 10) return tier;
-  const m = median(frameMs);
+/** The median frame of the smoothest stretch. */
+export const bestRound = (rounds: readonly (readonly number[])[]): number => Math.min(...rounds.map(median));
+
+/** The tier after the startup probe (m = its median frame, ms). Never steps UP: the probe only rescues a struggling device. */
+export function tierAfterProbe(tier: QualityTier, m: number): QualityTier {
   if (m > PROBE_DROP_MS) return 'low';
   if (m > PROBE_STEP_MS) return tier === 'high' ? 'medium' : tier;
   return tier;
 }
 
-/** Longer gaps between two drawn frames are no frame time: the world behind a full panel is drawn every 250 ms (core/framePace.ts REST_DRAW_MS). */
-export const PROBE_GAP_MS = 200;
+/** Longer gaps between two drawn frames are no frame time but a stop (another tab, a load). The slowest phones do take 200 to 300 ms. */
+export const PROBE_GAP_MS = 600;
 /** The probe starts this long after the places are in (ms). */
 export const PROBE_START_MS = 2000;
 
@@ -115,9 +123,6 @@ export function rememberedTier(raw: string | null, now: number): QualityTier | n
     return null;
   }
 }
-/** The lighter of two tiers. */
-export const lowerTier = (a: QualityTier, b: QualityTier): QualityTier => QUALITY_TIERS[Math.max(QUALITY_TIERS.indexOf(a), QUALITY_TIERS.indexOf(b))]!;
-
 /** A pref string from storage or the URL; anything else = null. */
 export function parseQualityPref(v: string | null | undefined): QualityPref | null {
   return v === 'auto' || v === 'high' || v === 'medium' || v === 'low' ? v : null;
@@ -129,18 +134,15 @@ export function nextQualityPref(p: QualityPref): QualityPref {
 }
 
 /**
- * FLAGS (2 Dec, default OFF until Medium / Low are judged on screen by the owner): with QUALITY_AUTO_ENABLED off, Auto = High on every
- * device (settingsFor above) and no probe (28 Dec, side by side in the tavern: Medium is softer and loses the thin floor lines; the game looks exactly as before; Medium / Low only when the player picks them in Settings). With
+ * FLAGS. QUALITY_AUTO_ENABLED (on since 2 Jan 2027): Auto starts on High everywhere (the approved look) and goes down only on a device whose own frames
+ * are measured slow; off = Auto is High for good. Medium is softer and loses the thin floor lines, so a smooth device never gets it by itself. With
  * SHADOW_ON_CHANGE_ENABLED off the casters are not compared (core/shadowDirty3d.ts unused): High redraws the shadow every frame, Medium every 2nd.
  */
-export const QUALITY_AUTO_ENABLED = false;
+export const QUALITY_AUTO_ENABLED = true;
 export const SHADOW_ON_CHANGE_ENABLED = false;
 
-/** The tier in use: a fixed pref wins; Auto = the hints (the probe may lower it later), or High while the auto flag is off. */
-export function startTier(pref: QualityPref, h: DeviceHints, auto = QUALITY_AUTO_ENABLED): QualityTier {
-  if (pref !== 'auto') return pref;
-  return auto ? tierFromHints(h) : 'high';
-}
+/** The tier to start in: the player's own choice; Auto = what was measured on this device before, else High. */
+export const startTier = (pref: QualityPref, found: QualityTier | null): QualityTier => (pref === 'auto' ? (found ?? 'high') : pref);
 
 /** The settings row text: 'Quality: Auto (Medium)' or 'Quality: Low'. */
 export function qualityRowLabel(pref: QualityPref, tier: QualityTier): string {

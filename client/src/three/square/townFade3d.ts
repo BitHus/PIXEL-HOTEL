@@ -46,17 +46,34 @@ export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: numbe
 // corners and gaps between posts before making even one house transparent.
 const ray = new THREE.Ray();
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), hit = new THREE.Vector3();
-function hitsHouse(house: FadeBlock, at: { x: number; z: number }, g: { x: number; z: number }, offset = 0): boolean {
+const AIM_MID = [0] as const;
+/** While see-through, the hold margin at the wall's own edge counts too. */
+const AIM_HOLD = [0, FADE_HOLD_GROW, -FADE_HOLD_GROW] as const;
+/**
+ * Does a wall or roof of this house cross a sightline (chest and head, at each sideways offset)? One round over the triangles for all the lines:
+ * they run side by side, so a triangle that does not reach over a line sideways is out after six multiplications.
+ */
+export function hitsHouse(house: Pick<FadeBlock, 'range' | 'mesh'>, at: { x: number; z: number }, g: { x: number; z: number }, hold: boolean): boolean {
   const range = house.range;
   if (!range) return true;
-  const pos = house.mesh.geometry.getAttribute('position');
+  const p = house.mesh.geometry.getAttribute('position').array;
+  const offsets = hold ? AIM_HOLD : AIM_MID;
+  const reach = (hold ? FADE_HOLD_GROW : 0) + 1e-4;
+  const side = at.x * g.z - at.z * g.x;
+  const [low, high] = [side - reach, side + reach];
   ray.direction.set(g.x, Math.tan(ISO_PITCH), g.z).normalize();
-  for (const y of [OCCLUDE_AVATAR_Y, FADE_HEAD_Y]) {
-    ray.origin.set(at.x + offset * g.z, y, at.z - offset * g.x);
-    for (let i = range.start; i < range.start + range.count; i += 3) {
-      a.fromBufferAttribute(pos, i);
-      b.fromBufferAttribute(pos, i + 1);
-      c.fromBufferAttribute(pos, i + 2);
+  for (let i = range.start * 3, end = (range.start + range.count) * 3; i < end; i += 9) {
+    const sa = p[i]! * g.z - p[i + 2]! * g.x;
+    const sb = p[i + 3]! * g.z - p[i + 5]! * g.x;
+    const sc = p[i + 6]! * g.z - p[i + 8]! * g.x;
+    if ((sa < low && sb < low && sc < low) || (sa > high && sb > high && sc > high)) continue;
+    a.fromArray(p, i);
+    b.fromArray(p, i + 3);
+    c.fromArray(p, i + 6);
+    for (const offset of offsets) {
+      ray.origin.set(at.x + offset * g.z, OCCLUDE_AVATAR_Y, at.z - offset * g.x);
+      if (ray.intersectTriangle(a, b, c, false, hit)) return true;
+      ray.origin.y = FADE_HEAD_Y;
       if (ray.intersectTriangle(a, b, c, false, hit)) return true;
     }
   }
@@ -103,9 +120,7 @@ export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: nu
   for (const b of blocks) {
     if (scan) {
       // Keep the hold margin at the actual wall edge as well as on the box.
-      b.hiding = avatar !== null && blockHides(b.hiding, b.boxes, avatar, g) &&
-        (hitsHouse(b, avatar, g) || (b.hiding &&
-          (hitsHouse(b, avatar, g, FADE_HOLD_GROW) || hitsHouse(b, avatar, g, -FADE_HOLD_GROW))));
+      b.hiding = avatar !== null && blockHides(b.hiding, b.boxes, avatar, g) && hitsHouse(b, avatar, g, b.hiding);
     }
     const goal = b.hiding ? FADE_OPACITY : 1;
     if (b.v !== goal) {

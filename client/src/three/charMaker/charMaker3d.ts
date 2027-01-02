@@ -141,6 +141,7 @@ export function runCharMaker3d(parent: HTMLElement, closed?: AbortSignal): Promi
     const leave = (): void => {
       if (left) return;
       left = true;
+      pickers.stop();
       disposeThumbs();
       // INTRO POLISH: a warm fade into the tavern instead of a hard cut (the game builds under it; reduced motion = gone at once).
       root.classList.add('leaving');

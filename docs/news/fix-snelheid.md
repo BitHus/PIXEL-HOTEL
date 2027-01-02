@@ -1,0 +1,2 @@
+- 2 Jan (local). Smoother on slow phones: the character maker no longer freezes when you open a clothes page, and the town map zooms and houses fade with less work.
+- 2 Jan (local). Quality Auto now measures: a phone that really is too slow gets a lighter picture (Medium, then Low) at the next covered change of place or the next start. Smooth devices keep High. Choose it yourself in Settings > Quality.
