@@ -13,7 +13,7 @@ import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   BUG_CATCH_PX, DIG_REACH_PX, toolProblem, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type BugId, type GameAPI, type Rank, type MineBlockId, type Player, type RunResult, type RunUpdate,
-  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
+  PICKAXE_COOLDOWN_MS, COPPER_STREAK_MAX, copperPace, silverPoints, type SilverSign, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
   MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, hitNodes, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
@@ -153,6 +153,17 @@ export interface Mine3dHooks {
 
 /** MINE 10 Dec: at most one "Something glints" toast per this many ms (the sparkle still shows for every rare node). */
 const SIGHTING_TOAST_MS = 6000;
+/** ORE NATURES, silver: the sparks' pace per cell (ms), the longest run in all (ms), how often they run again (s), how long the vein glitters (s) and its twinkles a second per node. */
+const SILVER_STEP_MS = 55;
+const SILVER_RUN_MS = 900;
+const SILVER_AGAIN_S = 3;
+const SILVER_SIGN_S = 12;
+const SILVER_GLITTER_RATE = 2.5;
+/** A cell and the eight round it, inside the map. */
+const roundCell = (cell: number, cols: number, rows: number): number[] => {
+  const [c, r] = [cell % cols, Math.floor(cell / cols)];
+  return [-1, 0, 1].flatMap((dr) => [-1, 0, 1].flatMap((dc) => (c + dc >= 0 && c + dc < cols && r + dr >= 0 && r + dr < rows ? [(r + dr) * cols + c + dc] : [])));
+};
 /** Ore nodes checked for twinkles per frame (the nearest lit ones). */
 const TWINKLE_NODES = 40;
 /** Grit specks per second over a cracking cave-in tile. */
@@ -475,6 +486,7 @@ export function setupMine3d(h: Mine3dHooks) {
     audio3d.depth(r.floor);
     hazardSeen.clear();
     announced.clear();
+    sign = null;
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
     if (deeper) hud.descend(r.floor, shaft);
     // BIG-MINE-1 THE LANTERN HOLLOW: a warm word at its door, and a hint on the last depth that something waits below.
@@ -696,7 +708,7 @@ export function setupMine3d(h: Mine3dHooks) {
     for (const e of r.events) {
       if (e.t === 'dig') {
         // O20: the pickaxe strike (fits the dig cooldown); the knock, sound and chips land on its impact.
-        const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS * copperPace(e.streak), { tool: 'pickaxe', reduced: prefersReducedMotion() });
         const kind = r.dig?.kinds[e.cell] || 'stone';
         const cave = !!r.dig?.cave;
         const progress = blockProgress(r, e.cell);
@@ -723,6 +735,8 @@ export function setupMine3d(h: Mine3dHooks) {
           // DIG + FIGHT FEEL: more chips as the rock gives; a new crack stage throws a burst and nudges a little harder.
           spawnChips(e.cell, kind, chipCount(progress, stageUp));
           if (e.timed) rhythmSpark(e.cell);
+          if (e.streak) copperRing(e.cell, e.streak);
+          if (kind === 'cobalt' && cave) cobaltHiss(e.cell, progress);
           nudgeToCell(e.cell, stageUp ? 'bump' : 'dig'); // AF10: a whisper toward the rock
         });
       } else if (e.t === 'dig_broken') {
@@ -732,7 +746,7 @@ export function setupMine3d(h: Mine3dHooks) {
           continue;
         }
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
-        const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS * copperPace(e.streak), { tool: 'pickaxe', reduced: prefersReducedMotion() });
         brokeMs = hitMs;
         brokeAt = clockS + hitMs / 1000;
         haptic('hit'); // the tap is answered at once; the burst waits for the pickaxe
@@ -749,6 +763,7 @@ export function setupMine3d(h: Mine3dHooks) {
         const pouch = r.events.find((x) => x.t === 'pouch_drop' && (x.cell === e.cell || (x.chest === true && e.find === 'vault')));
         if (pouch?.t === 'pouch_drop') pouches.hold(pouch.id, clockS + hitMs / 1000, pouch.chest ? -1 : Math.max(0.3, map.nodeTop(e.cell)));
         const floorN = r.map.n;
+        const points = e.kind === 'silver' ? silverPoints(r, e.cell, fog.seen) : null;
         void waitImpact(hitMs).then(() => {
           map.unlinger(e.cell);
           if (!active || run?.map.n !== floorN) return;
@@ -758,6 +773,8 @@ export function setupMine3d(h: Mine3dHooks) {
           else h.sfx?.('break');
           audio3d.pick(pickTier);
           if (e.timed) rhythmSpark(e.cell);
+          if (e.streak) copperRing(e.cell, e.streak);
+          if (points) followSilver(r, e.cell, points);
           if (e.find) findOpened(e.cell, e.find, e.kind);
           // AF10: a break nudges toward the block (ore a little more; was a random shake for ore only) and buzzes.
           nudgeToCell(e.cell, e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay' ? 'kill' : 'break');
@@ -784,6 +801,11 @@ export function setupMine3d(h: Mine3dHooks) {
         shake = Math.max(shake, 0.08);
         haptic('hurt');
         toast('Gas! Step away!');
+        if (e.ore) {
+          // ORE NATURES: a held Dig button lets go here, or it would dig on with you standing in the gas.
+          press = null;
+          actionDig = false;
+        }
       } else if (e.t === 'gas_burst') {
         audio3d.act('gasBurst');
         if (e.damage > 0) {
@@ -1031,6 +1053,53 @@ export function setupMine3d(h: Mine3dHooks) {
     teach('rhythm', 'On the beat: that tap hit the rock twice!');
   }
 
+  /** ORE NATURES, copper: every swing of a streak rings higher and throws more warm sparks. */
+  function copperRing(cell: number, streak: number): void {
+    if (!run) return;
+    const share = streak / COPPER_STREAK_MAX;
+    audio3d.mine('copper', share);
+    fx.sparkle((cell % run.map.cols) + 0.5, Math.max(0.35, map.nodeTop(cell) * 0.9), Math.floor(cell / run.map.cols) + 0.5, hex('orange'), 4 + streak * 3, 0.4 + share * 0.4);
+    if (streak >= 2) teach('copper', 'Copper likes a rhythm: keep hitting copper and you swing faster.');
+  }
+
+  /** ORE NATURES, cobalt: the rock spits gas at every hit, more the closer it is to breaking. */
+  function cobaltHiss(cell: number, progress: number): void {
+    if (!run) return;
+    audio3d.mine('cobalt', progress);
+    fx.sparkle((cell % run.map.cols) + 0.5, map.nodeTop(cell), Math.floor(cell / run.map.cols) + 0.5, hex('lime'), 4 + Math.round(progress * 8), 0.45 + progress * 0.4);
+    teach('cobalt', 'Cobalt hisses with gas. Step back when it breaks!');
+  }
+
+  /** ORE NATURES, silver: the vein it points at, the way there, and until when it glitters (frame clock, s). */
+  let sign: { cells: number[]; way: number[]; until: number; again: number } | null = null;
+  /** One run of sparks along the way, cell by cell. */
+  function runSparks(r: DungeonRun, way: readonly number[]): void {
+    const { cols } = r.map;
+    const floorN = r.map.n;
+    const color = hex('white');
+    const beat = prefersReducedMotion() ? 0 : Math.min(SILVER_STEP_MS, SILVER_RUN_MS / way.length);
+    way.forEach((cell, i) => window.setTimeout(() => {
+      if (!active || run?.map.n !== floorN) return;
+      const x = (cell % cols) + 0.5;
+      const z = Math.floor(cell / cols) + 0.5;
+      const y = Math.max(0.3, map.nodeTop(cell));
+      fx.twinkle(x, y, z, color, 0.2);
+      fx.twinkle(x + 0.25, y + 0.12, z - 0.2, color, 0.12);
+    }, i * beat));
+  }
+
+  /** Silver sparks run off along the floor to the vein, which shows itself out of the dark and glitters for a while. */
+  function followSilver(r: DungeonRun, from: number, to: SilverSign): void {
+    const { cols } = r.map;
+    for (const cell of [...to.path, ...to.vein]) for (const c of roundCell(cell, cols, r.map.rows)) fog.seen.add(c);
+    sign = { cells: to.vein, way: [...to.path, to.vein[0]!], until: clockS + SILVER_SIGN_S, again: clockS + SILVER_AGAIN_S };
+    audio3d.mine('silver');
+    const color = hex('white');
+    fx.sparkle((from % cols) + 0.5, 0.6, Math.floor(from / cols) + 0.5, color, 12, 0.9);
+    runSparks(r, sign.way);
+    teach('silver', 'Silver shows the way: follow the sparks to the next vein.');
+  }
+
   /** M4: a mushroom is picked by hand: a short reach, a puff of spores, no pickaxe. */
   function pickCap(r: DungeonRun, cell: number): void {
     const cols = r.map.cols;
@@ -1087,6 +1156,16 @@ export function setupMine3d(h: Mine3dHooks) {
       const a = Math.random() * Math.PI * 2;
       const rr = 0.18 + Math.random() * 0.18;
       fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, map.nodeTop(cell) * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
+    }
+    // ORE NATURES: the vein the silver pointed at glitters for a while, and the sparks run there again.
+    if (sign && (clockS >= sign.until || sign.cells.every((c) => !d.kinds[c]))) sign = null;
+    if (sign && clockS >= sign.again) {
+      sign.again = clockS + SILVER_AGAIN_S;
+      runSparks(r, sign.way);
+    }
+    for (const cell of sign?.cells ?? []) {
+      if (!d.kinds[cell] || Math.random() > SILVER_GLITTER_RATE * dt) continue;
+      fx.twinkle((cell % cols) + 0.3 + Math.random() * 0.4, map.nodeTop(cell) * (0.7 + Math.random() * 0.5), Math.floor(cell / cols) + 0.3 + Math.random() * 0.4, hex('white'), 0.18);
     }
     // M3: the first ore that shows in a wall says what it is, once per device (near enough to walk to).
     // Not on arrival (owner 24 Dec): only once you have dug here.

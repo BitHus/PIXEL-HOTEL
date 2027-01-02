@@ -9,7 +9,7 @@
 // digHoldReady), or walks when the route is open. Exit choice: deeper while there is a deeper depth, else leave and start the next
 // visit (seed + visit). A cell it cannot break (hard without the steel pickaxe) is skipped.
 
-import { DUNGEON_TICK_MS } from '../config.ts';
+import { DUNGEON_TICK_MS, GAS_TELL_MS } from '../config.ts';
 import { withSteadyGems } from './steadyGems.ts';
 import { seededRng } from '../rng.ts';
 import { getMaterialType, isMaterialId } from '../materials.ts';
@@ -59,6 +59,8 @@ export interface MineSimOptions {
   varied?: boolean;
   /** THE CALM MINE: true = the maps of a calm visit (ore against the wall); the insects are left alone. */
   calmMaps?: boolean;
+  /** ORE NATURES: false = every ore digs the same (the 'before' column); missing = the config switch. The bot stands out every cobalt hiss. */
+  natures?: boolean;
 }
 
 export interface MineSimResult {
@@ -98,9 +100,9 @@ const MINE_SIM_STALL_MS = 20_000;
 const PUZZLE_KINDS: ReadonlySet<MineBlockId | ''> = new Set<MineBlockId>(['lantern_dark', 'lantern_lit', 'hollow_chest']);
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean, hearts?: MineSimOptions['hearts'], sizes?: boolean, varied?: boolean, calmMaps?: boolean): DungeonRun {
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean, hearts?: MineSimOptions['hearts'], sizes?: boolean, varied?: boolean, calmMaps?: boolean, natures?: boolean): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0, worn };
-  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(calmMaps ? { calm: true } : {}), ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}), ...(hearts === 'off' ? { hearts: false } : {}), ...(sizes === false ? { sizes: false } : {}), ...(varied === false ? { varied: false } : {}) }) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(calmMaps ? { calm: true } : {}), ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}), ...(hearts === 'off' ? { hearts: false } : {}), ...(sizes === false ? { sizes: false } : {}), ...(varied === false ? { varied: false } : {}), ...(natures === false ? { natures: false } : {}) }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */
@@ -182,14 +184,15 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
   const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0, items: {}, pockets: 0 };
-  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts, o.sizes, o.varied, o.calmMaps));
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts, o.sizes, o.varied, o.calmMaps, o.natures));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
+  let gasUntil = -1;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts, o.sizes, o.varied, o.calmMaps));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts, o.sizes, o.varied, o.calmMaps, o.natures));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();
@@ -215,11 +218,16 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
       floor = run.floor;
       banned = new Set();
     }
-    const input = decide(run, detourMax, banned, o.rhythm === true, o.hearts);
+    const input = t < gasUntil ? null : decide(run, detourMax, banned, o.rhythm === true, o.hearts);
     const before = { x: run.player.x, y: run.player.y };
     run = step(run, input ? [input] : [], DUNGEON_TICK_MS, rng);
     // M3: no falling roof either (a wall vein's rich side lays its cave-in tiles while it is dug).
     if (run.dig?.hazards.some((h) => h.loose)) run = { ...run, dig: { ...run.dig, hazards: run.dig.hazards.filter((h) => !h.loose) } };
+    // ORE NATURES: cobalt's gas costs the bot the time to step back, never hp.
+    if (run.events.some((e) => e.t === 'gas_hiss' && e.ore)) {
+      run = { ...run, dig: { ...run.dig!, hazards: run.dig!.hazards.filter((h) => h.kind !== 'gas') } };
+      gasUntil = t + GAS_TELL_MS;
+    }
     t += DUNGEON_TICK_MS;
     if (run.player.x !== before.x || run.player.y !== before.y) lastProgress = t; // walking is progress too (long walks to the ladder)
     countValue(out, run.events);

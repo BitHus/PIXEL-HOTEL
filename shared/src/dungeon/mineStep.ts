@@ -36,6 +36,7 @@ import type { Loot } from './loot.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 import { geodeHitsDone, openFind } from './rockFinds.ts';
+import { cobaltOnBreak, copperPace, copperSwing } from './oreNature.ts';
 import { nodeHits, oreSizeAt } from './oreSize.ts';
 import { caveSaltAt, deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
@@ -190,7 +191,9 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   const p = r.player;
   const kind = d.kinds[cell] as MineBlockId;
   const b = getMineBlock(kind);
-  p.pickReadyAt = now + pickCooldownOf(p.skill);
+  const streak = copperSwing(r, kind, now); // ORE NATURES: copper keeps up with you
+  const beat = streak > 0 ? { streak } : {};
+  p.pickReadyAt = now + Math.round(pickCooldownOf(p.skill) * copperPace(streak));
   p.pendingDig = false;
   // D4 M1: a timed fresh tap counts PICK_RHYTHM_MULT times unless a too-early tap broke the rhythm; both marks end with this swing.
   // Owner 14 Dec: the bonus is for plain rock and geodes only, so it never adds ore per hit.
@@ -248,7 +251,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     if (greatStoneAt(d, cell)) greatStoneStep(r, total / need);
     if (total < need) {
       d.hits[cell] = total;
-      r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
+      r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}), ...beat });
       return;
     }
   }
@@ -262,7 +265,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   r.map = { ...r.map, blocks };
   d.rare = d.rare.filter((i) => i !== cell);
   p.targetDig = null;
-  r.events.push({ t: 'dig_broken', cell, kind, ...(timed ? { timed: true as const } : {}), ...(find ? { find: find.kind } : {}) });
+  r.events.push({ t: 'dig_broken', cell, kind, ...(timed ? { timed: true as const } : {}), ...(find ? { find: find.kind } : {}), ...beat });
   if (d.cave) {
     d.broken = (d.broken ?? 0) + 1; // the ladder hint counts the nodes broken on this depth
     if (cell === d.ladder) r.events.push({ t: 'ladder_found', cell });
@@ -281,6 +284,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   const inSeam = d.seam?.includes(cell) === true; // asked before the heart: taken first, it ends the seam
   const veinHeart = veinHeartOnBreak(r, cell, kind); // the heart of a big vein: extra ore, and what still stands of the vein crumbles
   if (veinHeart) hooks.addLoot([veinHeart], at);
+  cobaltOnBreak(r, cell, kind, now); // ORE NATURES: cobalt hisses
   pouchOnBreak(r, cell, kind, at); // SURPRISE LADDER V3 (its own rng: the drops below roll as before)
   // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) pays its sure contents (items only).
   if (kind === 'hollow_chest') {

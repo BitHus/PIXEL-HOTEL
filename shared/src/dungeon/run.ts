@@ -476,6 +476,8 @@ export interface RunPlayer {
   /** D4 M1 pick rhythm (pickRhythm.ts): the queued swing came from a timed fresh tap; a too-early fresh tap broke the rhythm (both cleared by the next swing). */
   pendingTimed?: boolean;
   rhythmBroken?: boolean;
+  /** ORE NATURES (oreNature.ts): the copper streak and the run time (ms) it lasts until (missing = none). */
+  copper?: { n: number; until: number };
   /** The pickaxe: hits per swing (basic 1, steel 2) and whether it breaks mithril. */
   hitsPerSwing: number;
   minesMithril: boolean;
@@ -582,15 +584,16 @@ export type RunEvent =
   | { t: 'too_hard'; rockId: number }
   | { t: 'rock_broken'; rockId: number }
   /** timed (D4 M1): the swing came from a timed tap and counted PICK_RHYTHM_MULT times (spark + higher pitch). */
-  | { t: 'dig'; cell: number; hits: number; timed?: true }
+  | { t: 'dig'; cell: number; hits: number; timed?: true; streak?: number }
+  /** streak (ORE NATURES, oreNature.ts): the copper streak this swing landed at (1 and up). */
   /** find (D4 M2): what the broken node hid (geode opened, fossil, crate, gas pocket). */
-  | { t: 'dig_broken'; cell: number; kind: MineBlockId; timed?: true; find?: RockFind['kind'] }
+  | { t: 'dig_broken'; cell: number; kind: MineBlockId; timed?: true; find?: RockFind['kind']; streak?: number }
   /** D12 M3: a deep-band stone broke into a building block (item = the block id; the loot itself comes as the usual drop). */
   | { t: 'deep_block'; cell: number; item: string }
   /** D12 M4: the cracked wall at `cell` broke: the vault `cells` behind it are floor now and its blocks lie there. */
   | { t: 'vault_open'; cell: number; cells: number[] }
-  /** D4 M2: a broken gas pocket hisses (bursts at run time `at`), then bursts (damage 0 = the player had stepped away). */
-  | { t: 'gas_hiss'; cell: number; at: number }
+  /** D4 M2: a broken gas pocket hisses (bursts at run time `at`), then bursts (damage 0 = the player had stepped away). `ore` = out of cobalt. */
+  | { t: 'gas_hiss'; cell: number; at: number; ore?: true }
   /** `saved` (M-E): hurt the worn Padded mine coat took off this burst (only when it took some). */
   | { t: 'gas_burst'; cell: number; damage: number; saved?: number }
   | { t: 'dig_too_hard'; cell: number }
@@ -702,6 +705,8 @@ export interface DungeonRun {
   critters?: true;
   /** THE CALM MINE (mineBugs.ts): a mine visit without foes: insects to catch instead. Missing = the old foes. */
   calm?: true;
+  /** ORE NATURES (oreNature.ts): true = a mine visit where every ore digs the same (the 'before' column of the balance probe). */
+  plainOre?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (cryptLife.ts): set only on a crypt run started with CRYPT_LIFE_ENABLED: personality, breakables, landmark choice. */
@@ -999,7 +1004,7 @@ export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] 
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; sizes?: boolean; varied?: boolean; pouches?: { first: boolean } }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; sizes?: boolean; varied?: boolean; natures?: boolean; pouches?: { first: boolean } }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
@@ -1013,7 +1018,7 @@ export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRu
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
   // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
   const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
-  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.calm ? { calm: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(varied ? { varied: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.calm ? { calm: true as const } : {}), ...(o.natures === false ? { plainOre: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(varied ? { varied: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */
