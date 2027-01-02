@@ -4,6 +4,7 @@
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
 import {
+  pierRect,
   BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, isFrontDoorTarget, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SEED_STALL_TARGET, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, stallFront, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
 import { type HearthAt, nearHearth } from '../room/hearthSide.ts';
@@ -180,6 +181,14 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         const d = doorZoneRect(ctx.room);
         const x = (d.x + d.w / 2) / BUILD_CELL;
         const z = (d.y + d.h / 2) / BUILD_CELL;
+        return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false };
+      }
+      if (t.where === 'water_edge') {
+        // FRAWG'S TOUR 2 JAN: the pond's pier in the park, where you fish.
+        if (ctx.room.kind !== 'lakeside') return null;
+        const p = pierRect();
+        const x = (p.x + p.w / 2) / BUILD_CELL;
+        const z = (p.y + p.h / 2) / BUILD_CELL;
         return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false };
       }
       if (t.where === 'cellar_stairs') {

@@ -60,3 +60,7 @@ export const GUIDE_FIRST_SEED_KEY = 'pixel-hotel.guide-first-seed';
 export const GUIDE_STUCK_MS = 10_000;
 /** U15 THE GUIDE FROG (owner 18 Dec: a frog, not the tavern cat): after this long without guide progress a little frog hops to the thing to tap (client game/guideFrog3d.ts). */
 export const GUIDE_FROG_MS = 20_000;
+/** FRAWG'S TOUR (2 Jan, shared/src/frogTour.ts): device storage key of its state (client; not in the save, like the guide state). */
+export const FROG_TOUR_KEY = 'pixel-hotel.frog-tour';
+/** After this many lines in the water without a fish Frawg says it is fine to go on. */
+export const FROG_TOUR_FISH_TRIES = 2;

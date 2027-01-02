@@ -1,0 +1,1 @@
+- 2 Jan (local). Frawg now takes you along: after the first steps he shows you your bag, your own room, a wild block world, the pond, the crypt, the mine and the cellar. Every step has Skip and Later; tap him by the hearth, or Menu, Try next, to go on. Older saves can start the tour there too.

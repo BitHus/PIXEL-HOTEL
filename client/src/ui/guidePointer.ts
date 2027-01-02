@@ -36,9 +36,9 @@ export interface EdgeBox {
 const EDGE_HALF = 14;
 
 /** OW-1: the edge arrow's spot inside the layer (w x h) for a target p off screen, and its turn (deg; 0 = pointing down) toward p. */
-export function edgeSpot(p: Point, w: number, h: number, avoid: readonly EdgeBox[] = []): { x: number; y: number; rot: number } {
+export function edgeSpot(p: Point, w: number, h: number, avoid: readonly EdgeBox[] = [], clampTop = EDGE_CLAMP_TOP): { x: number; y: number; rot: number } {
   let x = Math.min(Math.max(p.x, EDGE_SIDE), Math.max(EDGE_SIDE, w - EDGE_SIDE));
-  const top = Math.min(EDGE_CLAMP_TOP, h / 2);
+  const top = Math.min(clampTop, h / 2);
   const y = Math.min(Math.max(p.y, top), Math.max(top, h - EDGE_CLAMP_BOTTOM));
   // T14-4 (tester 14 Dec): the arrow sat on the right button column (over Catalog, later Build): a spot inside a HUD box steps beside it,
   // toward the middle of the screen, and still points the way.
@@ -67,7 +67,7 @@ export interface GuidePointer {
 }
 
 /** avoid (T14-4): HUD boxes in the layer's px that the edge arrow steps beside (the 3D right button column); absent = none (2D). */
-export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avoid?: () => readonly EdgeBox[], onEdgeTap?: () => void): GuidePointer {
+export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avoid?: () => readonly EdgeBox[], onEdgeTap?: () => void, clampTop?: () => number): GuidePointer {
   const root = el('div', 'guide-pointer');
   root.setAttribute('aria-hidden', 'true');
   // T15D-1: the EDGE arrow is tappable (onEdgeTap): a 44 px hit box over it, live only while the arrow sits at the edge; a tap there never
@@ -134,7 +134,7 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avo
     let rot = 0;
     if (off) {
       // The arrow normally points DOWN (0 deg); it turns to point from the clamped spot toward the real target.
-      ({ x: px, y: py, rot } = edgeSpot(p, w, h, avoid?.() ?? []));
+      ({ x: px, y: py, rot } = edgeSpot(p, w, h, avoid?.() ?? [], clampTop?.()));
     }
     if (off !== edge) {
       root.classList.toggle('edge', off);

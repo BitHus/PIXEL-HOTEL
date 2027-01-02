@@ -3,7 +3,7 @@
 // A sender only proves the event exists; a step whose ACTION is impossible in 3D stays `available: false` in shared/data/guideV2.json.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2Percent, guideV2Shown, tickGuideV2, type GuideV2State } from '@pixel-hotel/shared';
+import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2Percent, guideV2Shown, tickGuideV2, TOUR_PLACES, TOUR_STEPS, type GuideV2State } from '@pixel-hotel/shared';
 
 const CLIENT_SENDERS = [
   'block_placed', 'block_punched', 'brew_collected', 'brew_started', 'cellar_visited', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'drop_picked', 'fish_caught', 'gems_spent', 'hearth_lit', 'line_in', 'line_out',
@@ -30,6 +30,13 @@ describe('tutorial reachability in the 3D client', () => {
   });
   it('every shown step has a sender', () => {
     for (const s of GUIDE_V2_STEPS.filter(guideV2Shown)) expect(CLIENT_SENDERS, s.id).toContain(s.event);
+  });
+  it("every step of Frawg's tour (2 Jan) has a sender: a guide event, a place (frogTour3d.ts) or the bag", () => {
+    for (const { id, event } of TOUR_STEPS) {
+      const [kind, rest] = event.split(':');
+      if (kind === 'at' || kind === 'left') expect(TOUR_PLACES, id).toContain(rest);
+      else if (event !== 'bag_opened') expect([...CLIENT_SENDERS], id).toContain(rest ?? event);
+    }
   });
   it('a new game walks through every shown step to 100 with only those events', () => {
     let s: GuideV2State = GUIDE_V2_NEW;

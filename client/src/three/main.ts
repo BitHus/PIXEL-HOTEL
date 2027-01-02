@@ -112,6 +112,7 @@ import { groundY } from './blocks/blockLayout.ts';
 import { U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { doorPoint, PARK_SHAPE, standable } from '@pixel-hotel/shared';
+import { worldsLinks } from './game/worldsLinks.ts';
 import { buildParkWorld } from './woods/woodsScene.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
@@ -646,6 +647,15 @@ async function start(): Promise<void> {
     walkToLandDoor: () => void (places.realmDoorSpot() && places.walkToDoor(REALM_DOOR_ID)),
     // W8 "YOUR LAND": off the land a land step points at Worlds; on the own land the land_walk step ticks and the deed card shows once.
     inRealm: () => realm.active,
+    doll: me.c.root,
+    landFree: (x, y, z) => { const g = realm.active ? realm.e2e.grid : null; return g ? standable(g, Math.floor(x), Math.round(y), Math.floor(z)) : null; },
+    goTour: (place) => {
+      if (place === 'world') return worldsLinks()?.goWild() ?? false;
+      if (place === 'cellar') places.goCellar();
+      else if (place === 'square') places.goSquare();
+      else if (place !== 'any') places.goPlace(({ tavern: 'shop', garden: 'realm', room: 'hotel', park: 'lakeside', crypt: 'dungeon', mine: 'mine' } as const)[place]);
+      return true;
+    },
     turnipBag: () => ({
       count: inventory.inventory.materials.turnip_seed ?? 0,
       held: inventory.held === 'turnip_seed',

@@ -241,6 +241,20 @@ export function setupWorldsPanel(h: WorldsPanelHooks): void {
     hereName: () => hereName,
     look: () => void look(),
     open: () => void panels.show('worlds'),
+    goWild: () => {
+      if (!on) return false;
+      h.go(async () => {
+        const v = await api.getWorlds();
+        const has = v.wild ?? v.kept[0];
+        if (has) return has.id;
+        const offer = v.offers[0];
+        const res = offer ? await api.seekWorld(offer.id) : null;
+        if (res?.kind === 'found') return res.world.id;
+        toast(refusedText(res ? res.problem : 'no_offer'));
+        return null;
+      });
+      return true;
+    },
     nameNew: (id) => void askName(id, null, true).then(look),
   });
 }

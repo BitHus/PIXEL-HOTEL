@@ -18,6 +18,7 @@ import { TRAVEL_PICK_EVENT, TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { BEACH_SEEN_KEY, OWN_ROOM_SEEN_KEY } from './ownRoomSeen.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
+import { FROG_TOUR_EVENT } from './frogTour3d.ts';
 import './tryNext3d.css';
 
 // Match each goal to the picture on its menu tile or the station in the catalog.
@@ -104,7 +105,14 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     panels.close();
     window.dispatchEvent(new CustomEvent('guide-replay'));
   });
-  shell.strip.append(replay);
+  // FRAWG'S TOUR (2 Jan, frogTour3d.ts): he goes on where you stopped, or shows you everything (also an older save); never by himself.
+  const tour = el('button', 'btn small tn-replay', 'Tour with Frawg');
+  tour.type = 'button';
+  tour.addEventListener('click', () => {
+    panels.close();
+    window.dispatchEvent(new CustomEvent(FROG_TOUR_EVENT));
+  });
+  shell.strip.append(tour, replay);
 
   /** Opened by the end of the first steps: the panel says so itself (no toast beside it). */
   let guideEnd = false;
@@ -193,6 +201,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   }
 
   function open(): void {
+    tour.hidden = h.ui.classList.contains('g2-on'); // the first steps come first
     void refresh().then(() => panels.show('trynext'));
   }
   return { open, refresh };

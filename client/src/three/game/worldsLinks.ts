@@ -8,6 +8,8 @@ export interface WorldsLinks {
   /** The player entered or left a land: read hereName again. */
   look(): void;
   open(): void;
+  /** Frawg's tour: to the wild world you have, else to a new one (never in place of another). False = the worlds are off. */
+  goWild(): boolean;
   /** The lock was just placed: ask for the name of this world. */
   nameNew(id: number): void;
 }

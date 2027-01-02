@@ -35,6 +35,8 @@ const touchNow = (): boolean => typeof matchMedia === 'function' && matchMedia('
 export interface GuideCard3dHooks {
   skipOne(): void;
   skipAll(): void;
+  /** 2 JAN 'Later': the guide goes quiet and keeps its place. */
+  later?(): void;
   /** A step row was tapped in the free phase (null = back to the current one). */
   pick(id: string | null): void;
   /** TESTER 4 DEC DAY 2 #3: the card auto-unfolds only in the tavern room (not the farm or the hotel). Missing = always. */
@@ -57,6 +59,12 @@ export interface GuideTalk {
   only?: boolean;
   onNext(): void;
   onSkip(): void;
+  /** FRAWG'S TOUR (2 Jan, frogTour3d.ts): the third button, Later. Next is hidden when its word is ''. */
+  onLater?(): void;
+  /** What a tap on the card does (absent = it reads on). */
+  onTap?(): void;
+  /** Only the line, no buttons. */
+  folded?: boolean;
 }
 
 /** Away from the tavern rooms: the land (realm), the square, the lake view or a run (body classes set by those modes). */
@@ -116,7 +124,14 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const tryBtn = el('button', 'btn small g2-trynext', 'Try next');
   tryBtn.type = 'button';
   const row = el('div', 'g2-row');
-  row.append(hintBtn, tryBtn, skipBtn);
+  const laterBtn = el('button', 'btn small g2-skip g2-later', 'Later');
+  laterBtn.type = 'button';
+  laterBtn.title = 'Put the guide aside. Tap Frawg by the hearth, or Menu, Try next, to go on.';
+  laterBtn.addEventListener('click', () => {
+    open = false;
+    h.later?.();
+  });
+  row.append(hintBtn, tryBtn, laterBtn, skipBtn);
   more.append(row, hintLine, list);
   // STORY 23 DEC: while the frog tells something his card is only that: his name, one line, Next (and a quiet Skip).
   const who = el('span', 'g2-who');
@@ -128,7 +143,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   talkSkip.type = 'button';
   const talkNext = el('button', 'btn small primary g2-next', 'Next');
   talkNext.type = 'button';
-  talkRow.append(talkSkip, talkNext);
+  const talkLater = el('button', 'btn small g2-talkskip g2-talklater', 'Later');
+  talkLater.type = 'button';
+  talkRow.append(talkLater, talkSkip, talkNext);
   card.append(btn, gesture, short, main, talkRow, more, status);
   ui.appendChild(card);
 
@@ -189,8 +206,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let talk: GuideTalk | null = null;
   talkNext.addEventListener('click', () => talk?.onNext());
   talkSkip.addEventListener('click', () => talk?.onSkip());
+  talkLater.addEventListener('click', () => talk?.onLater?.());
   const toggle = (): void => {
-    if (talk) return talk.onNext(); // a tap anywhere on his card reads on
+    if (talk) return (talk.onTap ?? talk.onNext)(); // a tap anywhere on his card reads on
     open = !open;
     autoOpened = false;
     if (open) face.hello();
@@ -336,10 +354,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     card.classList.remove('open', 'forced', 'pinned', 'g2-cheer', 'g2-turn', 'g2-quiet');
     card.classList.add('g2-talk');
     who.hidden = false;
-    talkRow.hidden = t.only === true && task !== null;
+    talkRow.hidden = t.folded === true || (t.only === true && task !== null);
     who.textContent = t.who;
     text.textContent = t.line;
     talkNext.textContent = t.next;
+    talkNext.hidden = t.next === '';
+    talkLater.hidden = !t.onLater;
     talkSkip.hidden = !t.more;
     todo.hidden = task === null;
     todo.textContent = task ?? '';
@@ -411,11 +431,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // C3: after the forced steps the guide is only the pinned round button (+ the dot); a tap unfolds the card.
     card.classList.toggle('pinned', phase !== 'forced' && !open);
     btn.title = `Guide: ${line}. Step ${d.step} of ${d.of}${dot.hidden ? '' : ', a step is ready'}`;
-    skipBtn.hidden = phase !== 'forced';
+    skipBtn.hidden = cur?.skippable !== true;
+    laterBtn.hidden = phase === 'forced' || !h.later;
     // CR8 (cold reader 8 Dec: Try next offered the copper pickaxe and Book pages during the brew step): Try next waits until the tavern
     // steps (pour, brew, cook) are behind the player; until then the guide's one step is the only suggestion.
     tryBtn.hidden = !['pour', 'brew', 'cook'].every((id) => state.done.includes(id) || state.skipped.includes(id));
-    skipBtn.title = 'Skip walking only. To skip the guide, go to Settings > Controls > First-hour guide.';
+    skipBtn.title = phase === 'forced' ? 'Skip walking only. To skip the guide, go to Settings > Controls > First-hour guide.' : 'Skip this step.';
     skipBtn.setAttribute('aria-label', skipBtn.title);
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
     const hintText = (square ? square.hint : goTavern ? BACK_TO_TAVERN_HINT : override !== null ? overrideHint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';

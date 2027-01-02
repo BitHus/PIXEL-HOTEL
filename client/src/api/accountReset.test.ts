@@ -130,7 +130,7 @@ describe('first-hour key list', () => {
     src('../three/crypt/crypt3d.ts'), src('../three/mine/mine3d.ts'),
     src('../three/realm/realmArrivalPlan.ts'), src('../three/realm/realmArrival3d.ts'), src('../three/realm/landTodayCard3d.ts'),
   ].join('\n');
-  it.each([...FIRST_HOUR_KEYS.filter((k) => !k.startsWith('pixel-hotel.guide-v2') && !k.startsWith('pixel-hotel.first-ten') && !k.includes('guide-first-seed') && !k.includes('land-deed') && !k.includes('start-trial')), ...RAW_FIRST_HOUR_KEYS])('%s is used in the 3D code', (k) => {
+  it.each([...FIRST_HOUR_KEYS.filter((k) => !k.startsWith('pixel-hotel.guide-v2') && !k.startsWith('pixel-hotel.first-ten') && !k.includes('guide-first-seed') && !k.includes('land-deed') && !k.includes('start-trial') && !k.includes('frog-tour')), ...RAW_FIRST_HOUR_KEYS])('%s is used in the 3D code', (k) => {
     expect(all).toContain(`'${k}'`);
   });
 });
