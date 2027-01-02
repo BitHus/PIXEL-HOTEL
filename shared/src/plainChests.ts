@@ -30,6 +30,9 @@ export const PLAIN_CHESTS = {
 
 export type PlainChestId = keyof typeof PLAIN_CHESTS;
 
+/** Only these pickups can be lost when abandoning a crypt run. */
+export const isCryptFloorChest = (source: unknown): boolean => source === 'crypt_wooden' || source === 'crypt_golden';
+
 export const plainChest = (id: string): PlainChest | undefined => (Object.hasOwn(PLAIN_CHESTS, id) ? PLAIN_CHESTS[id as PlainChestId] : undefined);
 
 /** Run money and gems are one thing once they are home. */

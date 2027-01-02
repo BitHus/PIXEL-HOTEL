@@ -8,7 +8,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { seededRng } from './rng.ts';
 import { readSave, toSaveText } from './save.ts';
 import { firstSurprisePending, payOpening } from './surpriseGrant.ts';
-import { startMine } from './dungeon/bank.ts';
+import { finishRun, startMine, startRun } from './dungeon/bank.ts';
 import { giveBasicTools } from './toolNeed.ts';
 
 const fresh = (): GameState => createNewPlayer(undefined, 0);
@@ -84,6 +84,67 @@ describe('closed finds', () => {
       ['find:run_chest:bronze:extra', 'Bronze crypt chest (extra full)', 1],
       ['find:run_chest:bronze', 'Bronze crypt chest', 1],
     ]);
+  });
+});
+
+describe('damaged chest ids and crypt holds', () => {
+  const chest = (id: number) => ({ id, source: 'crypt_wooden' as const, tier: 'bronze' as const, roll: 0, loot: [{ item: 'gems', qty: 3 }] });
+
+  it('keeps every repaired chest held until the run ends, without taking an unrelated chest', () => {
+    const { state, run } = startRun(fresh(), 7, 1);
+    const home = { ...chest(12345), source: 'fish_chest' as const };
+    const closedFinds = [home, chest(-3), chest(12345), chest(12345), chest(-4)];
+    const back = reload({ ...state, player: { ...state.player, closedFinds }, run: { ...run, heldFinds: [-3, 12345, 12345, 12349] } });
+    const ids = back.player.closedFinds!.slice(1, 4).map((f) => f.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(back.run!.heldFinds).toEqual(ids);
+    expect(openFinds(back, ids, 6).opened).toEqual([]);
+    expect(reload(back)).toEqual(back);
+    const done = finishRun({ ...back, run: null }, { ...back.run!, status: 'left', abandoned: true }, 7);
+    expect(done?.player.closedFinds).toEqual([home, chest(12349)]);
+  });
+
+  it('clears malformed and stale holds even when no bag list survived', () => {
+    const { state, run } = startRun(fresh(), 7, 1);
+    for (const heldFinds of [{ bad: true }, [state.nextUid]]) {
+      const back = reload({ ...state, run: { ...run, heldFinds: heldFinds as never } });
+      expect(back.run!.heldFinds).toEqual([]);
+      const next = bagFind(back, { source: 'fish_chest', tier: 'silver' }, seededRng(1), 2);
+      expect(openFinds(next.state, [next.find.id], 3).opened).toHaveLength(1);
+    }
+  });
+
+  it.each([Number.MAX_SAFE_INTEGER + 1, 2 ** 48 - 1])('keeps ids distinct with counter %s, another pickup and another load', (huge) => {
+    const s = fresh();
+    const closedFinds = [chest(Number.MAX_SAFE_INTEGER), chest(huge), chest(huge), chest(-1)];
+    const fixed = reload({ ...s, nextUid: huge, player: { ...s.player, closedFinds } });
+    const next = bagFind(fixed, { source: 'mine_pouch', tier: 'silver' }, seededRng(2), 6).state;
+    const list = next.player.closedFinds!;
+    const ids = list.map((f) => f.id);
+    expect(new Set(ids).size).toBe(5);
+    expect(ids.every((id) => Number.isSafeInteger(id) && id >= 0 && id < next.nextUid)).toBe(true);
+    expect(Number.isSafeInteger(next.nextUid)).toBe(true);
+    expect(reload(next)).toEqual(next);
+    const opened = openFinds(next, [ids[1]!], 7);
+    expect(opened.opened).toHaveLength(1);
+    expect(opened.state.player.closedFinds).toEqual(list.filter((_, i) => i !== 1));
+  });
+
+  it('does not renumber repaired chests again near the counter limit', () => {
+    const s = fresh();
+    const closedFinds = [chest(-1), chest(-1), chest(-1), chest(-1)];
+    const fixed = reload({ ...s, nextUid: 2 ** 48 - 5, player: { ...s.player, closedFinds } });
+    expect(reload(fixed)).toEqual(fixed);
+  });
+
+  it('can abandon even with duplicate or malformed holds before any reload', () => {
+    const { state, run } = startRun(fresh(), 7, 1);
+    const held = chest(state.nextUid);
+    const s = { ...state, player: { ...state.player, closedFinds: [held] }, nextUid: held.id + 1 };
+    for (const heldFinds of [[held.id, held.id, null, 99999], { bad: true }]) {
+      const done = finishRun(s, { ...run, status: 'left', abandoned: true, heldFinds: heldFinds as never }, 7);
+      expect(done?.player.closedFinds).toEqual(Array.isArray(heldFinds) ? [] : [held]);
+    }
   });
 });
 

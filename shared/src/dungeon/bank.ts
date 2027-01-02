@@ -11,6 +11,7 @@ import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
 import { hasFindsToOpen } from '../closedFinds.ts';
+import { isCryptFloorChest } from '../plainChests.ts';
 import { applyChange } from '../ledger.ts';
 import { grantEarnedHats } from '../hats.ts';
 import type { FoodId, MaterialId } from '../types.ts';
@@ -131,7 +132,13 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
     broughtBack[id] = (broughtBack[id] ?? 0) + 1;
   }
   // A given up run leaves the chests it picked up behind; any other end keeps them (they are in the bag at home already).
-  const left = run.abandoned ? (run.heldFinds ?? []).filter((id) => state.player.closedFinds?.some((f) => f.id === id)) : [];
+  const left: number[] = [];
+  if (run.abandoned && run.place === 'crypt' && Array.isArray(run.heldFinds)) {
+    const held = new Set(run.heldFinds);
+    for (const f of state.player.closedFinds ?? []) {
+      if (isCryptFloorChest(f.source) && held.delete(f.id)) left.push(f.id);
+    }
+  }
   const banked0 =
     applyChange(
       state,
