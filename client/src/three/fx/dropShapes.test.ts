@@ -26,7 +26,7 @@ describe('drop shapes (what a ground drop looks like)', () => {
     expect(r).toBeGreaterThan(b);
   });
   it('2 JAN: the rough jewel, wood, cloth and bone are their own models: one shared mesh, light, on the ground, every face outwards', () => {
-    expect([...LOOT_MODEL_IDS].sort()).toEqual(['bone', 'cloth', 'crypt_shard', 'crystal', 'gem', 'royal_bone', 'wood']);
+    expect(LOOT_MODEL_IDS).toEqual(expect.arrayContaining(['bone', 'cloth', 'crypt_shard', 'crystal', 'gem', 'royal_bone', 'wood', 'coal', 'diamond', 'slime_gel', 'bat_wing', 'rusty_buckle', 'golden_acorn', 'red_dye', 'carnival_token']));
     const geos = new Set<THREE.BufferGeometry>();
     for (const id of LOOT_MODEL_IDS) {
       const m = lootModel(id)!;
@@ -50,7 +50,7 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(volume, id).toBeGreaterThan(0.0005);
     }
     expect(geos.size).toBe(LOOT_MODEL_IDS.length);
-    for (const id of ['diamond', 'raw_kroket']) expect(lootModel(id), id).toBeNull();
+    for (const id of ['raw_kroket', 'pet_fox', 'no_such_item']) expect(lootModel(id), id).toBeNull();
   });
   it('every model is a group named chunk with at most 4 small meshes, above the ground', () => {
     for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'bone', 'royal_bone', 'crystal', 'crypt_shard', 'stripe_pike', 'pebble_perch', 'no_such_item']) {
@@ -64,6 +64,11 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(b.min.y, id).toBeGreaterThanOrEqual(-0.01);
       expect(b.max.y, id).toBeLessThan(0.45);
       expect(b.max.x - b.min.x, id).toBeLessThan(0.5);
+    }
+    for (const id of LOOT_MODEL_IDS) {
+      const b = new THREE.Box3().setFromObject(dropChunk(id, '#c0a060'));
+      expect(b.max.y, id).toBeLessThan(0.45);
+      expect(Math.max(b.max.x - b.min.x, b.max.z - b.min.z), id).toBeLessThan(0.5);
     }
   });
   it('2 JAN: a plain block falls as a whole cube, a shaped one in its own shape, in two parts', () => {

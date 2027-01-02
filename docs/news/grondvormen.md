@@ -1,0 +1,1 @@
+- Things on the ground now have their own shape: crypt drops, mine finds, forage, dye pots and tickets (no more coloured pebbles).
