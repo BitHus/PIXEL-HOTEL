@@ -1,3 +1,4 @@
+- Things on the ground now have their own shape: crypt drops, mine finds, forage, dye pots and tickets (no more coloured pebbles).
 - 2 Jan (local). Insects move like themselves: legs step with the distance they walk (no more racing legs), the cave spider runs instead of bouncing, the cricket makes one real leap, moths and butterflies flutter and sit down, dragonflies hang still and dart, fireflies light up as they rise.
 - 2 Jan (local). New shovel pictures: a real pointed spade with a wooden handle, and copper now looks like copper, not gold.
 - Hold to break: with a block in your hand, hold on a block and it breaks like with your fist (a short tap still places). Keep holding and slide to the next block or tree, or walk on with the keys or stick: the hold goes on there. A precious block only breaks if you started your long press on it.
