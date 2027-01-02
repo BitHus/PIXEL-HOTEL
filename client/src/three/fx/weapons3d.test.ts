@@ -6,7 +6,7 @@ import type { HeldId } from '../people/look3d.ts';
 import { dropChunk } from './dropShapes.ts';
 
 const things: readonly (readonly [string, HeldId])[] = [
-  ...HAND_WEAPONS.filter((w) => w.kind !== 'sword').map((w): [string, HeldId] => [w.id, `fight_${w.id}`]),
+  ...HAND_WEAPONS.filter((w) => w.kind !== 'sword' && w.id !== 'oak_cudgel').map((w): [string, HeldId] => [w.id, `fight_${w.id}`]),
   ['copper_pickaxe', 'pickaxe_copper'], ['iron_axe', 'axe_iron'], ['copper_shovel', 'shovel_copper'], ['steel_shovel', 'shovel_steel'],
 ];
 const meshes = (root: THREE.Object3D): THREE.Mesh[] => {

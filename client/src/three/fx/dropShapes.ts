@@ -260,7 +260,7 @@ function accent(item: string, fallback: string): string {
 const groundHeld = new Map<string, HeldId>([
   ['starter_sword', 'fight_sword'], ['copper_sword', 'fight_sword_copper'],
   ['iron_sword', 'fight_sword_iron'], ['mithril_sword', 'fight_sword_mithril'],
-  ...HAND_WEAPONS.map((w): [string, HeldId] => [w.id, `fight_${w.id}`]),
+  ...HAND_WEAPONS.filter((w) => w.id !== 'oak_cudgel').map((w): [string, HeldId] => [w.id, `fight_${w.id}`]),
   ['starter_pickaxe', 'pickaxe'], ['copper_pickaxe', 'pickaxe_copper'], ['iron_pickaxe', 'pickaxe_iron'], ['steel_pickaxe', 'pickaxe_steel'],
   ['starter_axe', 'axe'], ['copper_axe', 'axe_copper'], ['iron_axe', 'axe_iron'], ['steel_axe', 'axe_steel'],
   ['copper_shovel', 'shovel_copper'], ['iron_shovel', 'shovel'], ['steel_shovel', 'shovel_steel'],

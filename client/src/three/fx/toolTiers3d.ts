@@ -179,7 +179,7 @@ export function shovelParts(tier: ShovelTier): ToolPart[] {
   const tread = (s: number): ToolPart => truly(put(block(78 * sx * K, 28 * K, 52 * K, 7 * K), k.l, [s * 72 * sx * K, y(318), -2 * K]));
   return [
     ...haft(Y(360), false, 0.92),
-    truly(put(leaf([side(-1, 2, 12, -18, 1.06), fold], 'lr', { crease: 0.3 }), k.m)),
+    truly(put(leaf([side(-1, 2, 12, -18, 1), fold], 'lr', { crease: 0.3 }), k.m)),
     truly(put(leaf([fold, side(1, 2, 12, -18, 0.94)], 'lr', { crease: 0.3 }), k.m)),
     truly(put(leaf([side(-1, 0, 20, -12, 1), side(-1, 2, 12, -18, 0.92)], 'r', { trace: rimLine(1) }), k.l)),
     truly(put(leaf([side(1, 2, 12, -18, 0.92), side(1, 0, 20, -12, 1)], 'l', { trace: rimLine(0) }), k.l)),

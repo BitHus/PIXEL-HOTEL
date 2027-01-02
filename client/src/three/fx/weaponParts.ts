@@ -28,11 +28,10 @@ const DARK = C.night;
 const BONE = C.cream;
 /** Moonlight: an edge that is a lamp itself. */
 const MOON = C.cyan;
-const COPPER = C.clay;
 const ASH = C.sand;
-const OAK = C.sand;
 const EBONY = C.walnut;
 const truly = (q: ToolPart): ToolPart => ({ ...q, world: q.c });
+const as = (world: string, q: ToolPart): ToolPart => ({ ...q, world });
 const p = (c: string, geo: ToolPart['geo'], at?: V3, r?: V3, glow?: number): ToolPart => truly(put(geo, c, at, r, glow));
 
 /** The leather or cord binding round the fist. */
@@ -121,12 +120,12 @@ const BUILD: Readonly<Record<WeaponId, () => ToolPart[]>> = {
     ...axeHead(1, [0.08, 0.66, 1.0], [0.3, 0.36, 0.98], [0.57, -0.2, 0.97], [0.68, -0.4, 0.94], 0.06, STEEL, C.white),
     p(IRON, block(0.3, 0.34, 0.28, 0.05), [-0.06, 0.83, 0]), binding(BLUE, 0.11, ...LONG),
   ],
-  // A pale oak club swelling to its head, two copper bands, iron nails standing out of the sides, a dark grip.
+  // A club that is thickest near its top, three copper bands. The owner kept this one (2 Jan): as it was, with its baked picture.
   oak_cudgel: () => [
-    p(OAK, col([[-1.24, 0.15, 0.15, 0.75], [-1.12, 0.09, 0.09, 0.9], [-0.2, 0.1, 0.1, 0.9], [0.44, 0.27, 0.27, 0.95], [0.72, 0.34, 0.34, 1.05], [0.98, 0.31, 0.31, 1.15], [1.14, 0.21, 0.21, 1.25], [1.22, 0.07, 0.07, 1.3]], ngon(8), { sides: [1.04, 0.9, 1, 0.94], crease: 0.5 })),
-    collar(COPPER, 0.44, 0.31, 0.12), collar(COPPER, 0.96, 0.355, 0.12),
-    ...([[0.66, 0], [0.72, 2], [0.66, 4], [1.07, 1], [1.07, 3], [1.07, 5]] as const).map(([y, i]) => thorn(STEEL, y, 0.26, 0.2, 0.055, -Math.PI / 2, (i * Math.PI) / 3)),
-    binding(EBONY, 0.115, -0.98, -0.2),
+    as('#6e4a32', p(C.ink, col([[-1.24, 0.11, 0.11, 0.75], [-0.4, 0.12, 0.12, 0.95], [0.2, 0.22, 0.22, 1], [0.72, 0.36, 0.36, 1.05], [1.06, 0.34, 0.34, 1.1], [1.2, 0.2, 0.2, 1.25]], ngon(8), { sides: [1.04, 0.9, 1, 0.94], crease: 0.5 }))),
+    ...[collar(C.clay, 0.34, 0.31, 0.15), collar(C.clay, 0.92, 0.41, 0.17), pommel(C.clay, -1.2, 0.17),
+      ...[0, 1, 2, 3, 4, 5].map((i) => p(C.clay, col([[0.33, 0.09, 0.09, 0.9], [0.46, 0.045, 0.045, 1.2]], ngon(4)).rotateZ(-Math.PI / 2).rotateY((i * Math.PI) / 3 + 0.26), [0, 0.64, 0]))].map((q) => as('#c56f45', q)),
+    as('#4b3a30', binding(C.ink, 0.16, -0.98, -0.1)),
   ],
   // The Ottoman flanged mace: six long pointed ribs round a core, a small finial, a steel shaft and a purple grip.
   flanged_mace: () => [

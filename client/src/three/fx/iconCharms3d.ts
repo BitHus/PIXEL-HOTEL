@@ -15,6 +15,7 @@ import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
 import { axeParts, bucketParts, netParts, hammerParts, pickParts, rodIconParts, shovelParts } from './toolTiers3d.ts';
+import { weaponParts } from './weaponParts.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
@@ -82,6 +83,7 @@ const SHAPES: Record<string, Shape> = {
   rod: { pose: 'face', parts: () => rodIconParts('copper') },
   // Bouwlijst 67: the tiers, each its own outline (the generic charms above stay for buttons and tabs).
   ...Object.fromEntries((['starter', 'copper', 'mithril', 'merrow', 'star'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
+  weapon_oak_cudgel: { pose: 'face', parts: () => weaponParts('oak_cudgel') },
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
   net: { pose: 'face', parts: () => netParts(true) },
