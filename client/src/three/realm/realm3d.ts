@@ -1772,7 +1772,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
         h.block('walk', { id: voiceId(was) });
         if (quiet || !retry) break;
-        input.stopSteer();
+        input.stopSteer(kind === 'chop');
         if (stillCurrent && !stillCurrent()) break;
         walker.follow(res.path, () => {
           if (!stillCurrent || stillCurrent()) void act(kind, cell, face, false, false);

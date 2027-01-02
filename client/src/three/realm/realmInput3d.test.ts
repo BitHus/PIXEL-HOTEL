@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Vector3 } from 'three';
-import { createRealmTrees3d, type RealmTrees3dHooks } from './realmTrees3d.ts';
+import { CHOP_REPEAT_MS, createRealmTrees3d, type RealmTrees3dHooks } from './realmTrees3d.ts';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { BREAK_AFTER_MS, createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
@@ -442,6 +442,45 @@ function sweepRow(ground: number[]) {
   const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
   return { input, hits, picks, tick, px, ripe, grid, plants, camera, canvas, stick, hooks, actions, elapse };
 }
+
+it.each([true, false])('a distant tree repeats after arrival only while held (held: %s)', async (keepHolding) => {
+  const { input, camera, hooks, px, tick } = sweepRow([]);
+  const at = { x: px(10), y: 320 };
+  const host = { x: 10, y: 3, z: 4 };
+  let walking = false;
+  const chop = vi.fn();
+  const trees = createRealmTrees3d({
+    scene: new Group(), camera: () => camera, grid: () => null, fishing: () => false,
+    api: { getRealmTrees: async () => [{ ...host, key: '10,3,4', kind: 'oak', stage: 'grown' }] },
+    tool: () => input.tool, busy: () => false, walking: () => walking, reducedMotion: () => true, chop,
+  } as unknown as RealmTrees3dHooks);
+  await trees.sync();
+  hooks.releaseTree = trees.release;
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    expect(trees.press(at, input.pick(at))).toBe(true);
+    input.startTree(at);
+    input.stopSteer(true);
+    walking = true;
+    if (!keepHolding) input.release(at, false);
+    clock.mockReturnValue(CHOP_REPEAT_MS);
+    tick(CHOP_REPEAT_MS);
+    trees.update();
+    expect(chop).toHaveBeenCalledTimes(1);
+    walking = false;
+    chop(host, false); // walker arrival callback
+    clock.mockReturnValue(2 * CHOP_REPEAT_MS);
+    trees.update();
+    expect(chop).toHaveBeenCalledTimes(keepHolding ? 3 : 2);
+    if (keepHolding) expect(chop).toHaveBeenLastCalledWith(host, true);
+    input.release(at, false);
+    clock.mockReturnValue(3 * CHOP_REPEAT_MS);
+    trees.update();
+    expect(chop).toHaveBeenCalledTimes(keepHolding ? 3 : 2);
+  } finally {
+    clock.mockRestore();
+  }
+});
 
 it('a block in hand leaves natural ground intact while a fist can still dig it', () => {
   const { input, tick, hits, px } = sweepRow([5]);

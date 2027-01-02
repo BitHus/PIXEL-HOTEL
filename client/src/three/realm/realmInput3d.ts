@@ -1181,9 +1181,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       tag.hide();
       on = false;
     },
-    stopSteer(): void {
+    stopSteer(keepTree = false): void {
       seedRow.length = 0;
-      endHold();
+      // The tree waits for its own approach walk. Release still cancels repeats en route.
+      if (!keepTree || held?.kind !== 'tree') endHold();
     },
     /** A press: a block in reach acts at once and owns the press; else it may be a tap-walk on release. Always claimed. */
     press(at: Screen): boolean {
