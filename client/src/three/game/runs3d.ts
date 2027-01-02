@@ -1,7 +1,7 @@
 // THE RUNS (3D, split out of main.ts, NOTES MAIN SPLIT): the dig mine, the crypt and the block realm, each with its own scene and camera,
 // their Worlds cards and the resume of a saved run. Each comes in and is set up when it is first needed (core/lazyPart.ts, NOTES FIRST LOAD 3);
 // until then `mine`, `crypt` and `realm` answer "not active". One backTo for both runs (the place the run's Leave goes back to). No rules here.
-import { isSeedId, isBlockId, DOOR_SOUND_FADE_MS, type CropId, type GameAPI, type RunView } from '@pixel-hotel/shared';
+import { type ClosedFind, isSeedId, isBlockId, DOOR_SOUND_FADE_MS, type CropId, type GameAPI, type RunView } from '@pixel-hotel/shared';
 import { createDoorPush } from '../core/doorPush3d.ts';
 import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
@@ -18,7 +18,6 @@ import { roomSound } from '../audio/audioMap3d.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { NO_STICK, type MoveMode, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
-import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import type { Crypt3d } from '../crypt/crypt3d.ts';
 import { reducedMotion, U } from '../kit.ts';
 import type * as THREE from 'three';
@@ -77,8 +76,8 @@ export interface Runs3dHooks {
   sweep(): boolean;
   /** ONE WORLD trial: the realm's door back to the tavern. */
   oneWorld: boolean;
-  /** SURPRISE LADDER V3: shows an opened pouch or chest of a run (fx/surpriseOpen3d.ts). */
-  surprise(r: OpenRequest): void;
+  /** SAVE 95: a run put pouches or chests closed in the bag (inventory3d.ts found). */
+  found(finds: readonly ClosedFind[]): void;
   /** W6 POND: the lakeside module (rooms3d); the realm fishes its pond with it. */
   lake?: Lake3d;
 }
@@ -156,7 +155,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     block: (kind, id, progress) => audio3d.block(kind === 'hit' ? 'cracked' : 'broken', { id, progress }),
     thumbs,
     ping,
-    surprise: h.surprise,
+    found: h.found,
     entered: () => {
       audio3d.setPlace('mine'); // no arrival ribbon in the mine or crypt (owner 24 Dec)
     },
@@ -189,7 +188,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     arrive,
     thumbs,
     ping,
-    surprise: h.surprise,
+    found: h.found,
     entered: () => {
       audio3d.setPlace('crypt');
     },

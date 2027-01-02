@@ -11,7 +11,7 @@ import { moneyText } from '../../ui/moneyWord.ts';
 import { el, typing } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
-import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { type IconName, pixelIcon, pixelIconUrl } from '../../ui/pixelIcons.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
@@ -93,7 +93,7 @@ export interface InventoryDrawer {
 }
 
 export const bagIcon = (e: InvEntry): string =>
-  e.kind === 'tool' ? e.icon! : e.kind === 'potion' ? potionIconUrl() : e.kind === 'clothes' ? clothingIconUrl(e.id) : e.kind === 'material' ? materialIconUrl(e.id as MaterialId) : furnitureIconUrl(e.id);
+  e.kind === 'find' ? pixelIconUrl(`surprise_${/pouch/.test(e.id) ? 'pouch' : 'chest'}_${e.id.split(':')[2]}` as IconName) : e.kind === 'tool' ? e.icon! : e.kind === 'potion' ? potionIconUrl() : e.kind === 'clothes' ? clothingIconUrl(e.id) : e.kind === 'material' ? materialIconUrl(e.id as MaterialId) : furnitureIconUrl(e.id);
 
 // SH2 badge art: tiny pixel drawings (Endesga colours), crisp at 12 px; original shapes.
 const BADGE_SVG = {
@@ -303,7 +303,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
     const family = eligibleBaitFamily(e);
     const action = h.action(e);
-    const sub = action ? 'Double-tap: ' + action
+    const sub = e.kind === 'find' ? `x${e.count} - closed` : action ? 'Double-tap: ' + action
       : family ? 'x' + e.count + (bagBait()?.dish === e.id ? ' - on hook' : ' - tap Use bait')
       : e.kind === 'furniture' && e.count && h.usable(e.id) ? 'x' + e.count + ' - tap Place' + where
       : e.kind === 'tool' ? h.toolNote?.(e) ?? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, ${fishWorth(e.id, h.fishBag?.()) ?? `worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)}`} each` : ''}${where}`;
@@ -327,6 +327,12 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     }
     if (e.hotbar !== null) acts.append(button('Off hotbar', 'Take it off the hotbar (back into the bag)', () => h.toBag(e)));
     else if (hotbarable(e) && e.bagSlot) acts.append(button('Hotbar', 'Put it on the hotbar', () => h.use(e, false)));
+    if (e.kind === 'find') {
+      // No heart, no hotbar, no drop: it only opens.
+      acts.append(button('Look inside', 'See the chances and open it', () => h.card(e.id), 'primary'));
+      info.replaceChildren(icon, words, acts);
+      return;
+    }
     const fav = isFavourite(meta, e.id);
     const heart = button(fav ? '♥ Kept' : '♡ Keep', fav ? 'Favourite: it is never dropped or traded by mistake (tap to undo)' : 'Mark as favourite: it is never dropped or traded by mistake', () => {
       meta = toggleFavourite(meta, e.id);
@@ -424,6 +430,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         if (picked) c.classList.add('picked');
         drawInfo();
         if (fishing && eligibleBaitFamily(e)) return;
+        if (e.kind === 'find') return h.card(e.id); // SAVE 95: a tap shows the chances and the Open button
         if (equip) h.equip(e);
         else if (hotbarable(e)) h.use(e, twice);
         else void h.quick(e).then(drawSlots);

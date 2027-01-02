@@ -50,6 +50,7 @@ import {
   RARE_DROP_CHANCE,
   DROP_CAP_PER_ROOM,
   DROP_POP_MS,
+  GEMS_GAIN_ID,
 } from '../config.ts';
 import { nextFloorPouches, openPouch, pouchInReach, sweepPouches, tickPouches } from './minePouch.ts';
 import { dropsLoot, inMagnet, magnetStep, nextDropId, scatterArc, spawnDrops, stepDrops, type Drop, type DropItem } from '../drops.ts';
@@ -398,11 +399,12 @@ function useInput(r: DungeonRun, rng: Rng, pouchId?: number): void {
   r.events.push({ t: 'exit' });
 }
 
-/** A chest the player reached (walked onto, or ACTION 'Use'): it opens with its loot, or a mimic wakes. */
+/** A chest the player reached (walked onto, or ACTION 'Use'): it goes closed into the bag, or a mimic wakes. */
 function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): void {
+  if (r.bagShut) return;
   if (c.mimic) {
     r.chests = r.chests.filter((x) => x.id !== c.id);
-    if (r.caches) cacheOpened(r, []); // a sprung mimic counts, it pays nothing
+    if (r.caches) cacheOpened(r); // a sprung mimic counts, it pays nothing
     // It opens like a chest, then waits MIMIC_WAKE_MS before its first wind-up (fair to dodge).
     // (+ one tick: it already counts down in this tick.)
     const e = { ...makeEnemy(MIMIC_ID_BASE + c.id, 'skeleton', r.floor, c.x, c.y, true), cooldownMs: MIMIC_WAKE_MS + TICK };
@@ -412,24 +414,32 @@ function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): vo
   }
   c.opened = true;
   r.events.push({ t: 'chest', chestId: c.id });
-  // Counted caches: what the chest pays (items) is noted; the same calls in the same order as before (no extra rng).
-  const paid: Loot[] = [];
-  const add = (loot: readonly (Loot & { rank?: Rank })[]): void => {
-    paid.push(...loot);
-    addLoot(r, loot, c);
-  };
-  add(rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
-  // RT2 TODAY'S CRYPT: a 'gilded chests' twist rolls the same table again, ITEMS ONLY (never more gold; the gems below stay as they are).
-  for (let i = extraChestRolls(r); i > 0; i--) add(itemsOnlyRoll(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
-  // Step 9b: sometimes a glowcap spore for the farm.
-  if (chestHasSpore(r.seed, c.id) || moodRuleOf(r)?.sporeChests) add([{ item: 'glowcap_spore', qty: 1 }]); // BIG-CRYPT-1 'Glowing'
-  if (r.caches) cacheOpened(r, paid);
-  dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
+  takeChest(r, c.id, c.kind === 'golden', c, rng);
 }
 
-/** Counted caches (caches.ts): one more opened on this floor, its items kept on death. */
-function cacheOpened(r: DungeonRun, paid: readonly Loot[]): void {
-  r.caches = openCache(r.caches!, paid);
+/**
+ * SAVE 95 (owner 1 Jan 2027): a chest is not opened where it stands, it goes closed into the bag at home. What is in it is rolled now, the same rolls in
+ * the same order as when it was opened on the spot (table, the gilded day's extra thing, the spore of its chest id, its gems), so the odds did not change.
+ * Nothing of it ever was in the run bag: a fall cannot take it.
+ */
+function takeChest(r: DungeonRun, chestId: number, golden: boolean, at: Point, rng: Rng): void {
+  const table = getLootTable(golden ? 'golden_chest' : 'wooden_chest');
+  const loot: Loot[] = rollLoot(table, rng).map(({ item, qty }) => ({ item, qty }));
+  // RT2 TODAY'S CRYPT: a 'gilded chests' twist rolls the same table again, ITEMS ONLY (never more gold; the gems below stay as they are).
+  const more = extraChestRolls(r);
+  for (let i = more; i > 0; i--) loot.push(...itemsOnlyRoll(table, rng).map(({ item, qty }) => ({ item, qty })));
+  // Step 9b: sometimes a glowcap spore for the farm. BIG-CRYPT-1 'Glowing': always.
+  const glowing = moodRuleOf(r)?.sporeChests === true;
+  if (chestHasSpore(r.seed, chestId) || glowing) loot.push({ item: 'glowcap_spore', qty: 1 });
+  if (r.caches) cacheOpened(r);
+  const gems = gemDrop('chest', golden ? 'rare' : 'common', rng);
+  if (gems > 0) loot.push({ item: GEMS_GAIN_ID, qty: gems });
+  r.events.push({ t: 'chest_found', chest: golden ? 'crypt_golden' : 'crypt_wooden', loot, x: at.x, y: at.y, ...(more > 0 ? { extra: true as const } : {}), ...(glowing ? { spore: true as const } : {}) });
+}
+
+/** Counted caches (caches.ts): one more found on this floor (what it holds is in the bag at home already). */
+function cacheOpened(r: DungeonRun): void {
+  r.caches = openCache(r.caches!);
   r.events.push({ t: 'cache', opened: r.caches.opened, total: r.caches.total });
 }
 
@@ -442,20 +452,9 @@ function payTally(r: DungeonRun): void {
   r.events.push({ t: 'tally_bonus', item: bonus.item, qty: bonus.qty });
 }
 
-/** D2 C3: the carved wooden chest's loot pops out of its breakable: the same rolls in the same order as opening that chest (table, the
- *  gilded twist's extra items, the spore of its chest id, its gems), on the ground at the breakable. */
+/** D2 C3: the wooden chest hidden in a breakable comes out closed: the same as taking one that stands on the floor. */
 function smashHooks(r: DungeonRun, rng: Rng): SmashHooks {
-  return {
-    stash: (chestId, at) => {
-      const table = getLootTable('wooden_chest');
-      const loot: (Loot & { rank?: Rank })[] = [...rollLoot(table, rng)];
-      for (let i = extraChestRolls(r); i > 0; i--) loot.push(...itemsOnlyRoll(table, rng));
-      if (chestHasSpore(r.seed, chestId) || moodRuleOf(r)?.sporeChests) loot.push({ item: 'glowcap_spore', qty: 1 });
-      dropLoot(r, loot, at);
-      if (r.caches) cacheOpened(r, loot); // counted caches: the carved stash is one
-      dropGems(r, 'chest', 'common', at, rng);
-    },
-  };
+  return { stash: (chestId, at) => takeChest(r, chestId, false, at, rng) };
 }
 
 /** RT2: ONE find from a table without its gold (the first item of up to 4 tries; else nothing). */

@@ -45,7 +45,7 @@ function addGift<T extends GiftState>(t: T, s: Surprise, seat?: TavernGift['seat
 export function noteHappyGuest<T extends GiftState>(t: T, seen: SeenMap, seat: { uid: number; index: number }, rng: Rng, master?: boolean): T {
   if (!surpriseOn('tavern_pouch', master)) return t;
   const streak = (t.happyStreak ?? 0) + 1;
-  const first = firstSurprisePending(seen, 'tavern') && !giftsOf(t).some((g) => g.source === 'tavern_pouch');
+  const first = firstSurprisePending({ seen }, 'tavern') && !giftsOf(t).some((g) => g.source === 'tavern_pouch');
   const pouch = first ? firstTavernPouch(streak, master) : tavernPouch(streak, rng, master);
   return pouch ? { ...addGift(t, pouch, seat), happyStreak: 0 } : { ...t, happyStreak: streak };
 }

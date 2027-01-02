@@ -4,7 +4,6 @@ import { ENEMY_CHASE_RANGE } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { FLOOR_MOODS, floorMoodOf, moodRule, moodRuleLine, moodRuleOf } from './floorMood.ts';
 import { blockCenter } from './grid.ts';
-import { bagLoot } from './runBag.ts';
 import type { DungeonRun } from './run.ts';
 import { step } from './step.ts';
 import { enemyAt, testRun } from './testRun.ts';
@@ -105,7 +104,7 @@ describe('BIG-CRYPT-1 mood rules: in the run', () => {
     const chest = { id: 1, kind: 'wooden' as const, mimic: false, opened: false, x: at.x, y: at.y };
     const opened = (on: boolean): number => {
       const r = step(moodRun('glowcap_hollow', 1, on, { at, chests: [chest] }), [], 100, seededRng(1));
-      return bagLoot(r.bag).filter((l) => l.item === 'glowcap_spore').reduce((a, l) => a + l.qty, 0);
+      return r.events.flatMap((e) => (e.t === 'chest_found' ? e.loot : [])).filter((l) => l.item === 'glowcap_spore').reduce((a, l) => a + l.qty, 0);
     };
     expect(opened(true)).toBe(opened(false) + 1);
   });

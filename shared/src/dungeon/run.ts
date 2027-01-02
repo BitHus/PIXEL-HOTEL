@@ -58,6 +58,8 @@ import type { FoeMove, FoeMoveKind } from './foeMoves.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import { watcherSeed, type BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
+import type { Loot } from './loot.ts';
+import type { PlainChestId } from '../plainChests.ts';
 import { startCacheFloor, type CacheState } from './caches.ts';
 import type { MineShaft, ShaftId } from './mineShafts.ts';
 import { runeFloorOf, type GatePick, type GateState } from './gateChoice.ts';
@@ -571,6 +573,8 @@ export type RunEvent =
   | { t: 'drop'; id: number; item: string; qty: number; rank: Rank; x: number; y: number }
   | { t: 'drop_full'; id: number }
   | { t: 'chest'; chestId: number }
+  /** SAVE 95: a plain chest was taken, closed, with what was rolled for it (closedFinds.ts bagRunFinds bags it in the same commit). */
+  | { t: 'chest_found'; chest: PlainChestId; loot: Loot[]; x: number; y: number; extra?: true; spore?: true }
   /** The locked chest: a try while guards stand (left), and the lock falling off when the last one fell. */
   | { t: 'chest_shut'; chestId: number; left: number }
   | { t: 'chest_unlocked'; chestId: number }
@@ -653,7 +657,7 @@ export type RunEvent =
   | { t: 'hollow_lantern'; cell: number; lit: number; total: number; pocket?: true }
   | { t: 'hollow_open' }
   | { t: 'hollow_locked'; cell: number }
-  | { t: 'hollow_chest'; items: number; pocket?: true }
+  | { t: 'hollow_chest'; pocket?: true }
   /** M5 ORE CART (oreCart.ts): going deeper from a cart depth sent the bag up safe (items = things moved, gems = gems moved). */
   | { t: 'cart_banked'; items: number; gems: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
@@ -709,6 +713,8 @@ export interface DungeonRun {
   plainOre?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
+  /** SAVE 95, for ONE step only (client dungeonApi.ts): the device could not write the last pickup, so closed pouches and chests stay where they lie. */
+  bagShut?: true;
   /** D2 CRYPT LIFE (cryptLife.ts): set only on a crypt run started with CRYPT_LIFE_ENABLED: personality, breakables, landmark choice. */
   life?: true;
   /** C1 FIGHT 2 (fight2.ts): set only on a crypt run started with FIGHT2_ENABLED: combo, finisher, real knockback, stagger, the wider stop. */
@@ -789,6 +795,9 @@ export interface DungeonRun {
   lastHitBy: string | null;
   /** The player gave the run up (Abandon): it ends like a defeat, but on floor 1 it pays no run chest (runChest.ts). */
   abandoned?: true;
+  /** SAVE 95: the closed finds (Player.closedFinds ids) picked up in this crypt run. They are the player's once it ends, also by a fall; until then
+   *  they stay shut, and an Abandon leaves them behind (bank.ts finishRun). Missing = none. */
+  heldFinds?: number[];
   status: RunStatus;
   /** Run time in ms (whole ticks). */
   timeMs: number;

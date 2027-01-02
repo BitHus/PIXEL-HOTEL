@@ -7,6 +7,7 @@ import { isBlockId } from './blockTypes.ts';
 import { cleanEquipped } from './equipped.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
+import { isCryptFloorChest } from './plainChests.ts';
 import { isTreeKindId } from './treeData.ts';
 import { REALM_CHUNK, REALM_GEN, REALM_H } from './config/realm.ts';
 import { OLD_RECIPES } from './recipeKnown.ts';
@@ -76,6 +77,16 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   // SAVE 74: a damaged recipe list gives every old recipe back (better one too many than one lost); an id this build does not know stays.
   if (layers && isObj(next.player)) next.player = { ...next.player, recipes: Array.isArray(next.player.recipes) ? next.player.recipes.filter((r) => typeof r === 'string') : [...OLD_RECIPES] };
   if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.renownSteps)) next.tavern = { ...next.tavern, renownSteps: [] };
+  // SAVE 95: the closed pouches and chests. One of a source this build does not know stays (it only cannot be opened here); a damaged luck number
+  // becomes its id, so it still opens. Only an entry that names nothing goes. Ids stay unique and under nextUid.
+  if (layers && isObj(next.player)) {
+    const run = isObj(next.run) ? next.run : undefined;
+    const fixed = repairFinds(next.player.closedFinds, next.nextUid, run?.place === 'crypt' ? run.heldFinds : undefined, next.items);
+    dropped += fixed.dropped;
+    if (fixed.finds !== next.player.closedFinds) next.player = { ...next.player, closedFinds: fixed.finds };
+    if (run && run.heldFinds !== undefined) next.run = { ...run, heldFinds: fixed.held };
+    if (fixed.nextUid !== next.nextUid) next.nextUid = fixed.nextUid;
+  }
   // SAVE 75: a missing or damaged list of station batches is an empty one.
   if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.works)) next.tavern = { ...next.tavern, works: [] };
   // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
@@ -100,8 +111,8 @@ export function repairPlacement(items: unknown[], rooms: unknown[], nextUid: unk
   const roomIds = new Set(rooms.filter(isObj).map((r) => r.id));
   const byUid = new Map<unknown, Obj>();
   for (const i of items) if (isObj(i) && !byUid.has(i.uid)) byUid.set(i.uid, i);
-  let top = typeof nextUid === 'number' && Number.isInteger(nextUid) ? nextUid : 1;
-  for (const i of items) if (isObj(i) && typeof i.uid === 'number' && Number.isInteger(i.uid)) top = Math.max(top, i.uid + 1);
+  let top = usableUid(nextUid) ? Math.max(1, nextUid) : 1;
+  for (const i of items) if (isObj(i) && usableUid(i.uid)) top = Math.max(top, i.uid + 1);
   const seen = new Set<unknown>();
   let changed = false;
   const toBag = (i: Obj): Obj => {
@@ -121,6 +132,48 @@ export function repairPlacement(items: unknown[], rooms: unknown[], nextUid: unk
     return item;
   });
   return { items: changed ? out : items, nextUid: top };
+}
+
+// Leave ample room for the ledger's nextUid++ even after a damaged save near MAX_SAFE_INTEGER.
+function usableUid(v: unknown): v is number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v < 2 ** 48;
+}
+
+function repairFinds(list: unknown, nextUid: unknown, heldFinds: unknown, items: unknown) {
+  const held: number[] = [];
+  if (list === undefined) return { finds: undefined, nextUid, held, dropped: 0 };
+  if (!Array.isArray(list)) return { finds: [], nextUid, held, dropped: 1 };
+  const good = list.filter((f): f is Obj => isObj(f) && typeof f.source === 'string' && typeof f.tier === 'string');
+  const oldHeld = new Set<unknown>(Array.isArray(heldFinds) ? heldFinds : []);
+  // Reserve existing ids first. Only the missing and duplicate ids need new numbers.
+  const reserved = new Set<number>();
+  let top = usableUid(nextUid) ? nextUid : 1;
+  for (const f of good) {
+    if (!usableUid(f.id)) continue;
+    reserved.add(f.id);
+    top = Math.max(top, f.id + 1);
+  }
+  // If allocation would reach the boundary, rebuild the counter without the extreme ids.
+  if (!usableUid(nextUid) || !usableUid(top + (good.length - reserved.size))) {
+    top = 1;
+    if (Array.isArray(items)) {
+      for (const i of items) if (isObj(i) && usableUid(i.uid) && i.uid < 2 ** 47) top = Math.max(top, i.uid + 1);
+    }
+    for (const id of reserved) {
+      if (id >= 2 ** 47) reserved.delete(id);
+      else top = Math.max(top, id + 1);
+    }
+  }
+  const finds = good.map((f) => {
+    const id = typeof f.id === 'number' && reserved.delete(f.id) ? f.id : top++;
+    // Match before renumbering. A dangling reference must never capture a newly assigned id.
+    // Only floor chests can belong to a live crypt run. An older pouch may share a damaged id.
+    if (oldHeld.has(f.id) && isCryptFloorChest(f.source)) held.push(id);
+    const roll = typeof f.roll === 'number' && Number.isSafeInteger(f.roll) && f.roll >= 0 ? f.roll : id;
+    return id === f.id && roll === f.roll ? f : { ...f, id, roll };
+  });
+  const same = finds.length === list.length && finds.every((f, i) => f === list[i]);
+  return { finds: same ? list : finds, nextUid: top, held, dropped: list.length - good.length };
 }
 
 function repairLayers(room: Obj, count: (n: number) => void): Obj {

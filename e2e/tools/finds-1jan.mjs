@@ -1,0 +1,105 @@
+// DEV: closed pouches and chests in the bag (SAVE 95). Picks a pouch up in a real mine visit, looks inside it there, then opens finds out of the bag at home.
+// Usage: PORT=5722 W=360 H=780 OUT=<dir> node e2e/tools/finds-1jan.mjs
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+const { PORT = '5722', OUT = 'test-results/finds', W = '360', H = '780' } = process.env;
+mkdirSync(OUT, { recursive: true });
+const phone = +W < 700;
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await (await browser.newContext({ viewport: { width: +W, height: +H }, hasTouch: phone, isMobile: phone })).newPage();
+page.on('pageerror', (e) => console.error('pageerror', e.message));
+page.on('console', (m) => m.type() === 'error' && console.error('console', m.text().slice(0, 300)));
+await page.routeWebSocket(/.*/, () => {});
+const shot = (n) => page.screenshot({ path: `${OUT}/${W}-${n}.png` });
+const press = (sel) => page.locator(sel).first()[phone ? 'tap' : 'click']({ timeout: 15000 });
+const state = () => page.evaluate(() => {
+  const p = window.__ph3d.api.state.player;
+  return { finds: (p.closedFinds ?? []).map((f) => `${f.id}:${f.source}:${f.tier}`), last: window.__ph3d.api.state.ledger.at(-1)?.note, gems: p.wallet.gems, toast: document.querySelector('.toast')?.textContent };
+});
+const boot = async () => {
+  await page.goto(`http://localhost:${PORT}/three.html?notitle&e2e&stage=0`);
+  const go = page.locator('button:has-text("Open my tavern")').first();
+  await page.waitForFunction(() => window.__ph3d?.surprise || [...document.querySelectorAll('button')].some((x) => /Open my tavern/.test(x.textContent)), null, { timeout: 120000 });
+  await page.waitForTimeout(1500);
+  if (await go.count()) await go.click();
+  await page.waitForFunction(() => window.__ph3d?.surprise, null, { timeout: 90000 }).catch(async (e) => { await shot('stuck'); throw e; });
+  await page.waitForTimeout(3000);
+};
+const small = () => page.evaluate(() => [...document.querySelectorAll('.find-card button')].map((b) => { const r = b.getBoundingClientRect(); return `${b.textContent} ${Math.round(r.width)}x${Math.round(r.height)} y=${Math.round(r.top)} in=${r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.top >= 0}`; }));
+await boot();
+await page.evaluate(async () => {
+  const { api, mine } = window.__ph3d;
+  const P = api.state.player;
+  api.state = { ...api.state, player: { ...P, level: 5, xp: Math.max(P.xp, 2000), gear: [...new Set([...P.gear, 'basic_pickaxe', 'pickaxe'])], equipped: { ...P.equipped, hand: 'pickaxe' } } };
+  await window.__ph3d.inventory.refresh(); // the level line comes now, not over the pouch's
+  await new Promise((ok) => setTimeout(ok, 5000));
+  const run = await api.mineStart(1);
+  const p = run.player;
+  run.enemies = [];
+  run.pouches = { ...run.pouches, made: 1, popped: 0, ground: [{ id: 1, tier: 'gold', x: p.x + 44, y: p.y + 20, bornMs: 0 }] };
+  api.state = { ...api.state, run };
+  await mine.enter(run, false);
+});
+await page.waitForTimeout(4000);
+await shot('1-lying');
+const spot = await page.evaluate(() => {
+  const { mine, me } = window.__ph3d;
+  const g = mine.run.pouches.ground[0];
+  const v = me.c.root.position.clone().set(g.x / 32, 0.25, g.y / 32).project(mine.camera);
+  return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+});
+await (phone ? page.touchscreen.tap(spot.x, spot.y) : page.mouse.click(spot.x, spot.y));
+await page.waitForFunction(() => window.__ph3d.api.state.player.closedFinds.length > 0, null, { timeout: 20000 });
+await page.waitForTimeout(500);
+await shot('2-picked');
+console.log('picked', JSON.stringify(await state()));
+const said = await page.waitForFunction(() => /in your bag/.test(document.querySelector('.toast:not([hidden])')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+console.log('toast', said, JSON.stringify(await state()));
+await shot('2b-toast');
+await press('.hotbar-bag');
+await page.waitForTimeout(400);
+await shot('3-runbag');
+await page.locator('.run-finds:visible').first().click({ timeout: 8000 });
+await page.waitForTimeout(400);
+const t0 = await page.evaluate(() => window.__ph3d.mine.run.timeMs);
+await shot('4-card-in-mine');
+console.log('card', await small());
+await page.waitForTimeout(800);
+console.log('mine stands still', (await page.evaluate(() => window.__ph3d.mine.run.timeMs)) === t0);
+await page.keyboard.press('Escape');
+console.log('escape closes', (await page.locator('.find-card').count()) === 0);
+// Home with a few more; a reload first: closed finds are in the save.
+await page.evaluate(async () => {
+  const { api } = window.__ph3d;
+  const add = [['mine_pouch', 'bronze'], ['mine_pouch', 'bronze'], ['mine_pouch', 'bronze'], ['run_chest', 'diamond'], ['fish_chest', 'silver']];
+  let uid = api.state.nextUid;
+  const more = add.map(([source, tier], i) => ({ id: uid++, source, tier, roll: 1000 + i * 77 }));
+  api.state = { ...api.state, run: null, nextUid: uid, player: { ...api.state.player, closedFinds: [...api.state.player.closedFinds, ...more] } };
+  api.save?.();
+});
+await boot();
+console.log('after reload', JSON.stringify(await state()));
+await shot('5-dot');
+await press('.hotbar-bag');
+await page.waitForTimeout(900);
+await shot('6-bag');
+await page.locator('[data-id^="find:mine_pouch:bronze"], [aria-label*="Bronze mine pouch"], [title*="Bronze mine pouch"]').first().click({ timeout: 10000 });
+await page.waitForTimeout(400);
+await shot('7-card');
+console.log('card', await small());
+await page.locator('.find-card .fc-main').click();
+await page.waitForTimeout(200);
+await shot('8-shake');
+await page.waitForTimeout(1100);
+await shot('9-opened');
+console.log('opened', await small(), JSON.stringify(await state()));
+await page.locator('.find-card .fc-main').click();
+await page.waitForTimeout(1300);
+await page.locator('.find-card .fc-main').click();
+await page.waitForTimeout(1300);
+await shot('10-next');
+console.log('next', await small(), JSON.stringify(await state()));
+await page.locator('.find-card .fc-main').click();
+await page.waitForTimeout(500);
+await shot('11-other');
+await browser.close();

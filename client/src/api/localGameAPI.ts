@@ -52,7 +52,7 @@ import { lakesideApi } from './lakesideApi.ts';
 import { packsApi } from './packsApi.ts';
 import { goldApi } from './goldApi.ts';
 import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
-import type { GrantedSurprise, SignatureView } from '@pixel-hotel/shared';
+import type { GrantedSurprise, OpenedFind, SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
 import type { DogPlace, DogProblem, DogView } from '@pixel-hotel/shared';
@@ -525,6 +525,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyRecipe(id: string): Promise<boolean> { return recipesApi.buyRecipe(this, id); }
   async seeRecipeNews(): Promise<void> { recipesApi.seeRecipeNews(this); }
   async getTavernCalendar(): ReturnType<GameAPI['getTavernCalendar']> { return tavernApi.getTavernCalendar(this); }
+  async openFinds(ids: number[]): Promise<OpenedFind[]> { return eventsApi.openFinds(this, ids); }
   async openMidwinterChest(): Promise<GrantedSurprise | null> { return eventsApi.openMidwinterChest(this); }
 
   async openTavernGift(id: number): Promise<GrantedSurprise | null> { return tavernApi.openTavernGift(this, id); }
@@ -649,7 +650,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   farmView(): FarmView { return blocksFarmApi.farmView(this); }
 
-  applyRun(next: DungeonRun): RunUpdate { return dungeonApi.applyRun(this, next); }
+  applyRun(next: DungeonRun): RunUpdate { return dungeonApi.applyRun(this, next)!; }
+  /** Until then closed finds stay on the floor: the last pickup could not be written (dungeonApi.ts stepRun). */
+  bagShutUntil = 0;
 
   /** Tests only: furniture of these types into the bag (ledger reason 'debug'). */
   debugGiveFurniture(typeIds: readonly string[]): void {

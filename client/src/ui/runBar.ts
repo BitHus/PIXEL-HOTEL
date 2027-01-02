@@ -14,6 +14,12 @@ import { confirmBuy } from './confirmBuy.ts';
 import { moneyWords } from './moneyWord.ts';
 import { walkShortcut } from './walkShortcut.ts';
 
+/** SAVE 95: one button in the run bag for the closed pouches and chests in the bag at home, set by the game (inventory3d.ts); null = none. */
+let extra: ((close: () => void) => HTMLElement | null) | null = null;
+export function setRunBagExtra(f: typeof extra): void {
+  extra = f;
+}
+
 export interface RunBar {
   readonly el: HTMLElement;
   refresh(run: DungeonRun, redraw?: boolean): void;
@@ -64,6 +70,12 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   const openBag = (open: boolean): void => {
     if (drawer.hidden !== open) return; // as it is (the mine and the crypt each have a bar in the same HUD)
     drawer.hidden = !open;
+    drawer.querySelector('.run-finds')?.remove();
+    const more = open ? extra?.(() => openBag(false)) : null;
+    if (more) {
+      more.classList.add('run-finds');
+      drawer.append(more);
+    }
     bagBtn.classList.toggle('open', open);
     bagBtn.setAttribute('aria-expanded', String(open));
     // P24-2 (24 Dec): on a phone the drawer reaches under the fight discs; they step aside while it is open (runHud.css).

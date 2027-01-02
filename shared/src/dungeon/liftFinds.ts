@@ -13,7 +13,7 @@ import { SURPRISE_TIERS, type SurpriseTier } from '../config/surprise.ts';
 import { seenCount } from '../seen.ts';
 import { bandOdds, firstSurprise, getSurpriseSource, surpriseOn } from '../surprise.ts';
 import { firstSurprisePending, surpriseTierSeenKey } from '../surpriseGrant.ts';
-import type { SeenMap } from '../types.ts';
+import type { ClosedFind, SeenMap } from '../types.ts';
 import { liftDepths } from './bank.ts';
 
 export type LiftFindSource = 'mine_pouch' | 'mine_chest';
@@ -41,18 +41,18 @@ export interface LiftStop {
 
 const FROM: Record<LiftFindSource, number> = { mine_pouch: 1, mine_chest: VAULT_FROM_DEPTH };
 
-/** The tiers of a source this stretch of depths can give that were never opened (lowest first). */
-function waiting(seen: SeenMap, source: LiftFindSource, from: number, to: number): SurpriseTier[] {
+/** The tiers of a source this stretch of depths can give that were never found (lowest first; a closed one in the bag counts as found). */
+function waiting(seen: SeenMap, closed: readonly ClosedFind[], source: LiftFindSource, from: number, to: number): SurpriseTier[] {
   const src = getSurpriseSource(source);
   const can = new Set<SurpriseTier>();
   for (let d = Math.max(from, FROM[source]); d <= to; d++) bandOdds(src, d).forEach((o, i) => o > 0 && can.add(SURPRISE_TIERS[i]!));
-  return SURPRISE_TIERS.filter((t) => can.has(t) && seenCount(seen, surpriseTierSeenKey(source, t)) === 0);
+  return SURPRISE_TIERS.filter((t) => can.has(t) && seenCount(seen, surpriseTierSeenKey(source, t)) === 0 && !closed.some((f) => f.source === source && f.tier === t));
 }
 
 /** The lift's stops in order: every open one with its signs, then at most ONE locked stop (the next one down, no signs). */
-export function liftStops(p: { mineDeepest?: number; seen: SeenMap }, master?: boolean): LiftStop[] {
+export function liftStops(p: { mineDeepest?: number; seen: SeenMap; closedFinds?: readonly ClosedFind[] }, master?: boolean): LiftStop[] {
   const open = liftDepths(p);
-  const first = surpriseOn('mine_pouch', master) && firstSurprisePending(p.seen, 'mine');
+  const first = surpriseOn('mine_pouch', master) && firstSurprisePending(p, 'mine');
   const out: LiftStop[] = [];
   MINE_LIFT_DEPTHS.forEach((depth, i) => {
     const to = (MINE_LIFT_DEPTHS[i + 1] ?? DIG_DEPTH_MAX + 1) - 1;
@@ -63,7 +63,7 @@ export function liftStops(p: { mineDeepest?: number; seen: SeenMap }, master?: b
     const signs: LiftSign[] = [];
     for (const source of ['mine_pouch', 'mine_chest'] as const) {
       if (!MINE_CAVES_ENABLED || !surpriseOn(source, master)) continue;
-      const tiers = waiting(p.seen, source, depth, to);
+      const tiers = waiting(p.seen, p.closedFinds ?? [], source, depth, to);
       if (tiers.length === 0) continue;
       const isFirst = source === 'mine_pouch' && first;
       signs.push({ source, carrier: getSurpriseSource(source).carrier as 'pouch' | 'chest', tier: isFirst ? firstSurprise('mine').tier : tiers[0]!, tiers, first: isFirst });

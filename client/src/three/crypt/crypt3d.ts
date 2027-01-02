@@ -13,7 +13,7 @@ import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, isRangedKind, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, runChestLine, type ClosedFind, type RunFind, SURPRISE_TIER_RANK, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, isRangedKind, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -52,7 +52,6 @@ import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS, SLASH_LOOKS } from './slashFx3d.ts';
 import { canSee, nearestOnScreen } from './cryptLayout.ts';
 import { directCryptHit, solidUnder } from './cryptTap.ts';
-import { buildCoin } from './cryptModels.ts';
 import { cryptPropsIn, loadCryptProps } from './cryptProps3d.ts';
 import { cryptWallsIn, loadCryptWalls } from './cryptWalls3d.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
@@ -63,7 +62,6 @@ import { bossLookOf } from './bossLook.ts';
 import { loadWatcher, WATCHER_THUD_S } from './watcherSkin.ts';
 import { bossBar, windPitch } from './cryptBeats.ts';
 import { TIER_WORD } from '../../ui/surpriseCardText.ts';
-import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
 import { CryptLife3d, SMASH_BURST, SMASH_TONES, smashOnRelease } from './cryptLife3d.ts';
 import { cryptSightPx } from './darkEyes.ts';
@@ -138,16 +136,10 @@ export interface Crypt3dHooks {
   entered?(): void;
   /** S27b-4: the way in under the dusk cover (absent = a plain cut). */
   arrive?: RunArrive;
-  /** SURPRISE LADDER V4: shows the run chest (the shared opening; its contents are paid already). */
-  surprise?(r: OpenRequest): void;
+  /** SAVE 95: the run chest lies closed in the bag at home (inventory3d.ts found). */
+  found?(finds: readonly ClosedFind[]): void;
   /** The run ended (banked or dead): the caller refreshes the bag and the room HUD. */
   done(result: RunResult): void | Promise<void>;
-}
-
-interface Coin {
-  mesh: THREE.Object3D;
-  v: THREE.Vector3;
-  age: number;
 }
 
 export function setupCrypt3d(h: Crypt3dHooks) {
@@ -384,7 +376,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** MOBS + WORLD 22 DEC: a blow that landed this frame, for the breakable scenery beside its target (unit direction). */
   let swung: { x: number; z: number } | null = null;
   let clockS = 0;
-  const coins: Coin[] = [];
   let press: { kind: 'walk' | 'enemy' | 'chest' | 'smash'; id: number | null; at: Screen } | null = null;
   let steerKey: string | null = null;
   /** CONTROLS BY PLACE: the screen point the stick steers toward (null = stick let go); the roll follows it. */
@@ -610,7 +601,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fight.refresh(u.run);
     h.barChanged?.();
     trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
-    if (u.result) void finish(u.result, u.surprises?.find((s) => s.source === 'run_chest') ?? null);
+    // SAVE 95: a floor chest went closed into the bag at home (yours, also when you fall); the run's own chest waits for the result card.
+    const taken = u.finds?.filter((s) => s.source !== 'run_chest') ?? [];
+    if (taken.length > 0) {
+      audio3d.pickup(SURPRISE_TIER_RANK[taken.at(-1)!.tier]);
+      haptic('break');
+      h.found?.(taken);
+    }
+    if (u.result) void finish(u.result, u.finds?.find((s) => s.source === 'run_chest') ?? null);
     else checkStatus();
   }
 
@@ -871,11 +869,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'chest': {
-          map.openChest(e.chestId);
-          audio3d.sfx('chestOpen');
+          // SAVE 95: it stays closed and hops into your bag (handle() tells which one it was).
           const c = map.chestAt(e.chestId);
+          map.takeChest(e.chestId, prefersReducedMotion());
           if (c) {
-            burst(c, 8);
             // CRYPT 10 DEC: a gold light pillar rises out of it (the gold chest: brighter and taller).
             const banded = r.chests.find((x) => x.id === e.chestId)?.kind === 'golden';
             fx.pillar(c, banded ? '#fee761' : '#feae34', banded ? 1.6 : 1);
@@ -983,8 +980,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             fx.kill(SMASH_TONES[e.kind], at, at.x - disp.x / U, at.z - disp.y / U, prefersReducedMotion(), SMASH_BURST[e.kind]); // D11: splinters + dust
             if (e.stash) {
               fx.pillar(at, '#feae34', 1);
-              burst(at, 6);
-              h.sfx?.('collect');
             }
           }
           break;
@@ -995,9 +990,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           if (landmark) fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 0.8);
           break;
         case 'cache':
-          // COUNTED CACHES: the count is on the floor line; the first one of a run says why it matters, the last one of a floor cheers.
+          // COUNTED CACHES: the count is on the floor line; the last one of a floor cheers.
           if (e.opened === e.total) say('Every cache on this floor found!');
-          else if (e.opened === 1 && r.floor === 1) say('A cache! What caches give stays yours, even if you fall.');
           break;
         // BIG-CRYPT-1: the gate's gift taken (a warm pillar on the stairs), the ward's keep on death.
         case 'gate_pick':
@@ -1111,17 +1105,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     return k === 'twin_ooze' || k === 'ooze_bit'; // the crypt's 'slime' is an Urnling: clay does not squeak
   }
 
-  /** The loot pop: coins jump out of an opened chest. */
-  function burst(at: THREE.Vector3, n: number): void {
-    for (let i = 0; i < n; i++) {
-      const mesh = buildCoin();
-      mesh.position.set(at.x, 0.5, at.z);
-      const a = (i / n) * Math.PI * 2;
-      coins.push({ mesh, v: new THREE.Vector3(Math.cos(a) * 1.1, 3 + (i % 3) * 0.6, Math.sin(a) * 1.1), age: 0 });
-      scene.add(mesh);
-    }
-  }
-
   function checkStatus(): void {
     const r = run;
     if (!r || halted || r.status !== 'exit_choice') return;
@@ -1135,7 +1118,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
     // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
-    const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer.seen, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
+    const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
     if (chest) notes.push(chest);
     void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, card: { bag: r.bag, safe: !!bagLines, goal: trip?.goal(cryptTripBag(r)) ?? null }, stop: { point: stopPoint(r, runesSealed(r), bossLookOf(r).name), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
@@ -1150,19 +1133,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     });
   }
 
-  /** SURPRISE LADDER V4: the run chest opens beside the avatar once you are back in the room. */
-  function openRunChest(s: RunSurprise): void {
-    const src = getSurpriseSource(s.source);
-    h.surprise?.({
-      mode: src.mode, tier: s.tier, carrier: src.carrier, theme: src.theme, loot: s.loot, odds: s.end ? runChestOdds(s.end) : null, first: s.first,
-      had: { seen: (id) => s.seenBefore.includes(id), owned: (id) => s.ownedBefore.includes(id) },
-      owned: new Set(s.ownedBefore),
-      ...(s.extraFloorRoll ? { extraFloorRoll: true } : {}),
-      at: null,
-    });
-  }
-
-  async function finish(result: RunResult, chest: RunSurprise | null): Promise<void> {
+  async function finish(result: RunResult, chest: RunFind | null): Promise<void> {
     halted = true;
     press = null;
     // A short beat on death before the screen (the flash and shake play).
@@ -1180,7 +1151,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const wearables = player ? newCryptWearables(entryPlayer, player) : [];
     const trophy = player && skullTrophyHint(result.banked, player.materials);
     if (trophy) notes.push(trophy);
-    if (chest) notes.push(`Run chest: ${TIER_WORD[chest.tier]}${chest.extraFloorRoll ? ', with extra for opening every cache' : ''}. It opens when you are back.`);
+    const left = abandoned ? run?.heldFinds?.length ?? 0 : 0;
+    if (left > 0) notes.push(left === 1 ? 'The chest you picked up stayed behind.' : `The ${left} chests you picked up stayed behind.`);
+    if (chest) notes.push(`Run chest: ${TIER_WORD[chest.tier]}${chest.extra ? ', with extra for opening every cache' : ''}. It is in your bag.`);
     // TESTER 19 DEC LIVE L5: an Abandon ends the run as a death (shared step die), so the HUD behind the card read 'hp 0 / 36' as if
     // you died; the run HUD goes before the card on an Abandon.
     if (abandoned) hud.show(false);
@@ -1223,8 +1196,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     window.clearTimeout(veilTimer);
     setPropFade(0, { x: 0, z: 0 }, null, { x: 0, z: 1 });
     hud.boss(null);
-    for (const c of coins) scene.remove(c.mesh);
-    coins.length = 0;
     me.c.hold(null);
     me.c.gesture(null);
     me.setApron(true);
@@ -1236,7 +1207,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.speed = roomSpeed;
     h.popups.clear();
     await h.done(result);
-    if (chest) openRunChest(chest);
+    if (chest) h.found?.([chest]);
   }
 
   function steer(at: Screen): void {
@@ -1591,23 +1562,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       torch.position.set(ax + 0.3, 2.7, az + 0.2);
       torch.distance = torchReach * (1 + FIGHT_TORCH_REACH * lean);
       torch.intensity = torchPower * (1 + FIGHT_TORCH * lean) + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
-      for (let i = coins.length - 1; i >= 0; i--) {
-        const c = coins[i]!;
-        c.age += dt;
-        c.v.y -= 10 * dt;
-        c.mesh.position.addScaledVector(c.v, dt);
-        c.mesh.rotation.y += dt * 9;
-        if (c.mesh.position.y < 0.05) {
-          c.mesh.position.y = 0.05;
-          c.v.multiplyScalar(0.3);
-        }
-        // Then the coins fly into the avatar (the gold is already in the run bag).
-        if (c.age > 0.55) c.mesh.position.lerp(new THREE.Vector3(ax, 1, az), Math.min(1, dt * 10));
-        if (c.age > 0.9) {
-          scene.remove(c.mesh);
-          coins.splice(i, 1);
-        }
-      }
       // RUN 3D-1 #5: a tight follow like the mine (the room slack let the avatar sit near the phone's edge).
       rig.update(dt, { x: ax, z: az }, CRYPT_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));
       // The fog: dark fades in behind the avatar (the camera's distance to the floor point).

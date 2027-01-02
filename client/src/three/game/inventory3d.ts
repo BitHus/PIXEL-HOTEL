@@ -12,19 +12,23 @@ import {
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
   BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, ownedWeapon, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
   SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
-  type Sized,
+  GEMS_GAIN_ID, type Sized, type ClosedFind, type SurpriseTier, findStacks, SURPRISE_TIER_RANK,
 } from '@pixel-hotel/shared';
+import { findIconUrl, openFindCard } from '../../ui/findCard.ts';
+import { setRunBagExtra } from '../../ui/runBar.ts';
+import { itemName } from '../../ui/itemLinks.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
-import { openItemCard, setItemCardLineage, setItemCardStock, setItemCardTool, type ToolCardAction } from '../../ui/itemCard.ts';
+import { anyItemIconUrl, openItemCard, setItemCardLineage, setItemCardStock, setItemCardTool, type ToolCardAction } from '../../ui/itemCard.ts';
 import { toolCard, toolReadyToast, toolSlotOf, toolUse, toolWorksAt, type ToolHome, type ToolSpot } from '../../ui/toolCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { starterTool, starterTools } from '../../ui/starterTools.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { DESKTOP_SLOTS, desktopRow } from './desktopBar.ts';
-import { iconButton, typing } from '../../ui/dom.ts';
+import { iconButton, textButton, typing } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast, ToastPart } from '../../ui/toast.ts';
@@ -81,6 +85,8 @@ export interface Inventory3dHooks {
   pickTool?(id: string | null): void;
   /** The bag's furniture as the GameAPI just returned it (every refresh): the build side keeps its own item list in step with it. */
   bagItems?(items: Inventory['furniture'], hotbar: Inventory['hotbar']): void | Promise<void>;
+  /** SAVE 95: a closed pouch or chest opens (the doll cheers, its sound). */
+  findOpened?(tier: SurpriseTier): void;
   /** L2c THE CARNIVAL PET (pet/companion3d.ts): which pet follows you, and let one out / put it away. */
   companion?: { out(): string | null; toggle(id: string): Promise<void> };
 }
@@ -400,6 +406,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   function showCard(id: string): void {
+    if (id.startsWith('find:')) return void lookInside(id);
     const pair = cardPair(id, foundMixes, inv.materials);
     if (!pair) return openItemCard(h.ui, id);
     const pinned = adjacent(inv, pair.a, pair.b);
@@ -418,6 +425,40 @@ export async function setupInventory3d(h: Inventory3dHooks) {
           } finally { reserving = null; }
         });
     } });
+  }
+  // SAVE 95 POUCHES AND CHESTS IN THE BAG (shared closedFinds.ts, ui/findCard.ts): closed until you open them, here or out of the run bag.
+  let finds: readonly ClosedFind[] = [];
+  let wardrobe: Readonly<Record<string, number>> = {};
+  async function lookInside(key: string): Promise<void> {
+    const held = new Set((await api.getRun())?.run.heldFinds); // the run stands still behind the card
+    toast.clear?.(); // its 'in your bag' line has an Open button too
+    openFindCard({
+      ui: h.ui,
+      stacks: () => findStacks(finds),
+      open: async (ids) => {
+        const opened = await api.openFinds(ids);
+        await refresh();
+        return opened;
+      },
+      held: () => held,
+      owned: () => new Set(Object.keys(wardrobe).filter((id) => (wardrobe[id] ?? 0) > 0)),
+      nameOf: (id) => (id === GEMS_GAIN_ID ? 'Gems' : itemName(id)),
+      iconOf: (id) => (id === GEMS_GAIN_ID ? pixelIconUrl('payGem') : anyItemIconUrl(id)),
+      reduced: prefersReducedMotion,
+      sound: (tier) => h.findOpened?.(tier),
+    }, key);
+  }
+  setRunBagExtra((close) => {
+    const stacks = findStacks(finds);
+    if (stacks.length === 0) return null;
+    return textButton(`Pouches and chests: ${finds.length}${run()?.place === 'crypt' ? '' : ' (safe)'}`, () => { close(); void lookInside(stacks[0]!.key); });
+  });
+  /** The dot on the Bag button: a find you have not had the bag open for (this device). */
+  const FINDS_SEEN_KEY = 'findsSeen';
+  function markFinds(seen: boolean): void {
+    const newest = Math.max(0, ...finds.map((f) => f.id));
+    if (seen && newest > 0) try { storage.set(FINDS_SEEN_KEY, String(newest)); } catch { /* the dot only shows again */ }
+    bagButton.classList.toggle('find-new', !seen && newest > Number(storage.get(FINDS_SEEN_KEY) ?? 0));
   }
   // TOOLS 21 DEC: a tool's card shows its tiers and what comes next, with the one or two things you can do with it now.
   setItemCardTool((id) => {
@@ -592,6 +633,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     changed: (open) => {
       if (!open) return;
       h.drawerOpened?.();
+      markFinds(true);
       h.ui.classList.add('bag-used');
       panels.close();
       // Collect can change dishes and mugs without a wallet change or a successful carry.
@@ -730,6 +772,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     await h.bagItems?.(inv.furniture, inv.hotbar);
     const p = await api.getPlayer();
     gearNow = p.gear;
+    finds = p.closedFinds ?? [];
+    wardrobe = p.wardrobe;
+    markFinds(drawer.isOpen);
     sizesNow = p.fishSizes;
     playerId = p.id;
     if (drawer.isOpen) placed = await api.getPlacedPlaces();
@@ -749,7 +794,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     });
     const weapons = ownedHandWeapons(p.gear).map(w => ({ id: w.id, name: w.name, icon: gearIconUrl(w.id), title: w.line }));
     weaponNow = wieldedWeapon(p)?.id ?? null;
-    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools, ...weapons], p.potions);
+    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools, ...weapons], p.potions, finds);
     row = inv.hotbar;
     if (mouse.matches) {
       const bag = stacks.filter(e => e.bagSlot && (e.kind === 'furniture' || e.tab === 'blocks' || e.tab === 'seeds'));
@@ -881,6 +926,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     refresh,
     get inventory(): Inventory {
       return inv;
+    },
+    /** SAVE 95: the mine, the crypt or the water just put closed finds in the bag: says so once, with Open on the toast. */
+    async found(got: readonly ClosedFind[]): Promise<void> {
+      await refresh();
+      const best = findStacks(got)[0];
+      if (!best) return;
+      const more = got.length > 1 ? ` and ${got.length - 1} more` : '';
+      toast([{ name: best.name, rank: SURPRISE_TIER_RANK[best.tier], icon: findIconUrl(best) }, `${more}: in your bag.`], { label: run()?.place === 'crypt' ? 'Look' : 'Open', topic: 'find', guarded: true, run: () => void lookInside(best.key) });
     },
     /** The block or seed in the hand (null = none). */
     /** A purchase uses the same slot moves and tool selection as a tap in the bag. */

@@ -60,12 +60,17 @@ describe('mine pouches (surprise ladder V3)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonAdvance(200))!;
     const later = (await api.dungeonAdvance(400))!;
-    const got = [...(u.surprises ?? []), ...(later.surprises ?? [])];
+    const got = [...(u.finds ?? []), ...(later.finds ?? [])];
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatchObject({ source: 'mine_pouch', tier: 'silver', depth: 1, first: false });
-    expect((await api.dungeonAdvance(200))!.surprises).toBeUndefined();
+    expect(got[0]).toMatchObject({ source: 'mine_pouch', tier: 'silver', depth: 1 });
+    expect((await api.dungeonAdvance(200))!.finds).toBeUndefined();
+    expect((await api.getPlayer()).closedFinds).toMatchObject([{ id: got[0]!.id, tier: 'silver' }]);
+    const before = (await api.getPlayer()).materials;
+    expect(before).toEqual(mineWith(0).player.materials); // closed: nothing paid yet
+    const [o] = await api.openFinds([got[0]!.id, got[0]!.id]);
+    expect(await api.openFinds([got[0]!.id])).toEqual([]); // once only
     const mats = (await api.getPlayer()).materials;
-    for (const l of got[0]!.loot.filter((x) => x.kind === 'floor')) expect(mats[l.item as keyof typeof mats]).toBeGreaterThanOrEqual(l.qty);
+    for (const l of o!.loot.filter((x) => x.kind === 'floor')) expect(mats[l.item as keyof typeof mats]).toBeGreaterThanOrEqual(l.qty);
     expect((await api.getPlayer()).wallet.gems).toBe(100);
     const again = LocalGameAPI.open(storage, clock, seededRng(9)).api;
     expect((await again.getRun())!.run.pouches!.ground).toHaveLength(0);
@@ -77,7 +82,7 @@ describe('mine pouches (surprise ladder V3)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'leave' }))!;
     expect(u.result?.status).toBe('left');
-    expect(u.surprises?.[0]).toMatchObject({ tier: 'silver', left: true });
+    expect(u.finds?.[0]).toMatchObject({ tier: 'silver', left: true });
   });
 });
 
@@ -109,10 +114,13 @@ describe('run chest (surprise ladder V4)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
     expect(u.result?.status).toBe('left');
-    expect(u.surprises).toHaveLength(1);
-    expect(u.surprises![0]).toMatchObject({ source: 'run_chest', tier: 'bronze', first: true, end: { how: 'left', floor: 1 } });
+    expect(u.finds).toHaveLength(1);
+    expect(u.finds![0]).toMatchObject({ source: 'run_chest', tier: 'bronze', first: true, end: { how: 'left', floor: 1 } });
     expect(await api.dungeonAdvance(200)).toBeNull();
-    const again = await LocalGameAPI.open(storage, clock, seededRng(9)).api.getPlayer();
+    const later = LocalGameAPI.open(storage, clock, seededRng(9)).api; // closed over a reload
+    expect(await later.openFinds([u.finds![0]!.id])).toHaveLength(1);
+    const again = await later.getPlayer();
+    expect(again.closedFinds).toEqual([]);
     expect(again.wardrobe.tallow_lantern).toBe(1);
     expect(again.materials.bone).toBe(2);
   });
@@ -122,7 +130,31 @@ describe('run chest (surprise ladder V4)', () => {
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'abandon' }))!;
     expect(u.result?.status).toBe('dead');
-    expect(u.surprises).toBeUndefined();
+    expect(u.finds).toBeUndefined();
+  });
+});
+
+describe('a floor chest (SAVE 95)', () => {
+  it('goes closed into the bag in the save of that step; a reload and a fall leave it there, and it opens once', async () => {
+    const at = blockCenter(3, 3);
+    const { api, storage } = open(stateWith(100, { run: handRun({ chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: at.x, y: at.y }] }) }));
+    await api.dungeonResume();
+    const u = (await api.dungeonAdvance(100))!;
+    expect(u.finds).toMatchObject([{ source: 'crypt_golden', tier: 'gold' }]);
+    expect([u.gains, u.run.bag.slots, u.run.bag.gold]).toEqual([[], [], 0]);
+    const closed = (await api.getPlayer()).closedFinds!;
+    const mid = LocalGameAPI.open(storage, clock, seededRng(9)).api; // the tab closed right here
+    expect((await mid.getPlayer()).closedFinds).toEqual(closed);
+    await mid.dungeonResume();
+    expect((await mid.dungeonAdvance(500))!.finds).toBeUndefined(); // it is gone from the floor
+    mid.state = { ...mid.state, run: { ...mid.state.run!, enemies: [enemyAt(1, at.x + 30, at.y, 'skeleton', 99)], player: { ...mid.state.run!.player, hp: 1 } } };
+    const end = (await mid.dungeonAdvance(3000))!; // an Abandon leaves it behind: findsAbandon.test.ts
+    expect(end.result).toMatchObject({ status: 'dead', lost: { slots: [], gold: 0 } });
+    const home = LocalGameAPI.open(storage, clock, seededRng(2)).api;
+    expect((await home.getPlayer()).closedFinds![0]).toEqual(closed[0]);
+    const [o] = await home.openFinds([closed[0]!.id]);
+    expect(o!.loot.reduce((a, l) => a + l.qty, 0)).toBe(closed[0]!.loot!.reduce((a, l) => a + l.qty, 0));
+    expect(await home.openFinds([closed[0]!.id])).toEqual([]);
   });
 });
 
@@ -136,7 +168,7 @@ describe('a run whose loot cannot be booked (review 618)', () => {
     const u = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
     expect(u.result).toBeNull();
     expect(u.gains).toEqual([]);
-    expect(u.surprises).toBeUndefined();
+    expect(u.finds).toBeUndefined();
     expect(u.run.status).toBe('exit_choice');
     expect(api.state).toEqual(before);
     api.state = { ...before, run: { ...before.run, bag: { ...bag, gold: 5 } } };
@@ -211,16 +243,18 @@ describe('the Blacksmith and crafting', () => {
 });
 
 describe('a run in the game', () => {
+  /** One blow from falling; what it drops is run loot (a real chest goes closed into the bag at home). */
+  const mimic = () => ({ ...enemyAt(1, blockCenter(3, 3).x + 20, blockCenter(3, 3).y, 'skeleton', 1), mimic: true });
+
   it('a full bag: what does not fit lies on the ground, never lost (owner 24 Dec)', async () => {
     const full = Array.from({ length: 12 }, () => ({ kind: 'furniture' as const, typeId: 'wall_torch' }));
     let tested = false;
     for (let seed = 1; seed < 30 && !tested; seed++) {
-      const chest = { id: 1, kind: 'golden' as const, mimic: false, opened: false, ...blockCenter(5, 3) };
-      const { api } = open(stateWith(0, { run: handRun({ chests: [chest], bag: { slots: full, gold: 0, gems: 0 } }) }), seed);
+      const { api } = open(stateWith(0, { run: handRun({ enemies: [mimic()], bag: { slots: full, gold: 0, gems: 0 } }) }), seed);
       await api.dungeonResume();
-      await api.dungeonInput({ t: 'click_point', x: chest.x, y: chest.y });
+      await api.dungeonInput({ t: 'click_enemy', id: 1 });
       const r = (await api.dungeonAdvance(2000))!.run;
-      expect(r.chests[0]!.opened).toBe(true);
+      expect(r.enemies).toEqual([]);
       expect(r.bag.slots).toEqual(full);
       expect(r.lost.slots).toEqual([]);
       if ((r.drops ?? []).length > 0) tested = true;
@@ -228,14 +262,13 @@ describe('a run in the game', () => {
     expect(tested).toBe(true);
   });
 
-  it('gains: a chest opening and a kill drop list what went into the run bag (step BG3)', async () => {
-    const chest = { id: 1, kind: 'golden' as const, mimic: false, opened: false, ...blockCenter(5, 3) };
-    const { api } = open(stateWith(0, { run: handRun({ chests: [chest] }) }), 3);
+  it('gains: the loot of a felled mimic and its kill drop list what went into the run bag (step BG3)', async () => {
+    const { api } = open(stateWith(0, { run: handRun({ enemies: [mimic()] }) }), 3);
     await api.dungeonResume();
-    const gains = (await api.dungeonInput({ t: 'click_point', x: chest.x, y: chest.y }))!.gains.slice();
+    const gains = (await api.dungeonInput({ t: 'click_enemy', id: 1 }))!.gains.slice();
     for (let k = 0; k < 20; k++) gains.push(...(await api.dungeonAdvance(100))!.gains);
     const run = (await api.getRun())!.run;
-    expect(run.chests[0]!.opened).toBe(true);
+    expect(run.enemies).toEqual([]);
     // Whatever the bag holds came as a gain, with the same counts (gold is not a gain).
     const inBag: Record<string, number> = {};
     for (const s of run.bag.slots) inBag[s.kind === 'material' ? s.id : s.typeId] = (inBag[s.kind === 'material' ? s.id : s.typeId] ?? 0) + (s.kind === 'material' ? s.qty : 1);
@@ -253,10 +286,9 @@ describe('a run in the game', () => {
 
   it('gains: what did not fit in a full bag is not a gain', async () => {
     const full = Array.from({ length: 12 }, () => ({ kind: 'furniture' as const, typeId: 'wall_torch' }));
-    const chest = { id: 1, kind: 'golden' as const, mimic: false, opened: false, ...blockCenter(5, 3) };
-    const { api } = open(stateWith(0, { run: handRun({ chests: [chest], bag: { slots: full, gold: 0, gems: 0 } }) }), 3);
+    const { api } = open(stateWith(0, { run: handRun({ enemies: [mimic()], bag: { slots: full, gold: 0, gems: 0 } }) }), 3);
     await api.dungeonResume();
-    const gains = (await api.dungeonInput({ t: 'click_point', x: chest.x, y: chest.y }))!.gains.slice();
+    const gains = (await api.dungeonInput({ t: 'click_enemy', id: 1 }))!.gains.slice();
     for (let k = 0; k < 20; k++) gains.push(...(await api.dungeonAdvance(100))!.gains);
     const run = (await api.getRun())!.run;
     expect(run.bag.slots).toEqual(full);
@@ -327,7 +359,8 @@ describe('a run in the game', () => {
     expect(u.gains).toEqual([]); // the finds were shown when they were found
     const check = async (a: LocalGameAPI) => {
       const inv = await a.getInventory();
-      expect(inv.materials.bone).toBe(7 + 2); // + the first run chest's 2 bones (surprise ladder V4)
+      expect(inv.materials.bone).toBe(7); // the run chest lies closed in the bag
+      expect((await a.getPlayer()).closedFinds).toMatchObject([{ source: 'run_chest', first: true }]);
       expect(inv.furniture.filter((i) => i.typeId === 'skull_lamp')).toHaveLength(1);
       expect((await a.getPlayer()).wallet.gems).toBe(83);
       expect(await a.getRun()).toBeNull();
@@ -348,10 +381,13 @@ describe('a run in the game', () => {
     const { api } = open({ ...s, run: { ...run, player: { ...run.player, hp: 1, xp: 6 } } });
     await api.dungeonResume();
     const u = (await api.dungeonAdvance(2000))!;
-    expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 + 2 * 2 });
+    expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 });
+    expect((await api.getInventory()).materials).toEqual(s.player.materials); // the chest is still closed
+    expect((await api.getPlayer()).xp).toBe(6);
+    const opened = await api.openFinds(u.finds!.map((x) => x.id));
     const inv = await api.getInventory();
     // Only the run chest comes home (surprise ladder V4: always one, also after a fall): the first holds 2 bones and 1 cloth.
-    expect(u.surprises!.flatMap((x) => x.loot.filter((l) => l.kind === 'floor'))).toEqual([{ item: 'bone', qty: 2, kind: 'floor' }, { item: 'cloth', qty: 1, kind: 'floor' }]);
+    expect(opened.flatMap((x) => x.loot.filter((l) => l.kind === 'floor'))).toEqual([{ item: 'bone', qty: 2, kind: 'floor' }, { item: 'cloth', qty: 1, kind: 'floor' }]);
     expect(inv.materials.crystal ?? 0).toBe(s.player.materials.crystal ?? 0);
     expect(totalMaterials(inv.materials)).toBe(totalMaterials(s.player.materials) + 3);
     expect(inv.furniture).toEqual([]);

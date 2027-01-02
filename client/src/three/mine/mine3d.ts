@@ -14,7 +14,7 @@ import {
   BUG_CATCH_PX, DIG_REACH_PX, toolProblem, bugOut, getBug, isBugId, nearBug, rustlingCells, greatStoneAt, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type BugId, type GameAPI, type Rank, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, COPPER_STREAK_MAX, copperPace, silverPoints, type SilverSign, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, hitNodes, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
+  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, hitNodes, nodeHits, oreSizeAt, pouchInReach, SURPRISE_TIER_RANK, type ClosedFind, type MineGearId, pickTripGoal, sweepTierOf, type SweepTier, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -66,7 +66,6 @@ import { CaveDress3d } from './caveDress3d.ts';
 import { OreCart3d } from './oreCart3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
 import { MinePouches3d } from './minePouches3d.ts';
-import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { createMineDepth3d, MINE_LIGHT_KEEP } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
 import { cryptTripBag, showPaidLoot } from '../crypt/cryptLoot.ts';
@@ -143,8 +142,8 @@ export interface Mine3dHooks {
   thumbs?(): boolean;
   /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
   ping?(at: Screen, far: boolean): void;
-  /** SURPRISE LADDER V3: shows an opened pouch (the shared opening; its contents are paid already). */
-  surprise?(r: OpenRequest): void;
+  /** SAVE 95: pouches or the vault's chest went closed into the bag at home (inventory3d.ts found). */
+  found?(finds: readonly ClosedFind[]): void;
   /** The visit started (the mine music). */
   entered?(): void;
   /** The visit ended (banked or carried out): the caller refreshes the bag and the room HUD. */
@@ -644,7 +643,10 @@ export function setupMine3d(h: Mine3dHooks) {
     h.popups.show(u.gains);
     effects(u.run);
     finishedCell = finishedDigCell(u.run.events) ?? finishedCell;
-    for (const s of u.surprises ?? []) showPouch(s, u.run);
+    if (u.finds) {
+      audio3d.pickup(SURPRISE_TIER_RANK[u.finds.at(-1)!.tier]);
+      h.found?.(u.finds);
+    }
     judgeDig(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
@@ -652,21 +654,6 @@ export function setupMine3d(h: Mine3dHooks) {
     trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
     if (u.result) void finish(u.result);
     else checkStatus();
-  }
-
-  /** SURPRISE LADDER V3: an opened pouch goes to the shared opening, on its spot or (its floor is gone) beside the avatar. */
-  function showPouch(s: RunSurprise, r: DungeonRun): void {
-    const src = getSurpriseSource(s.source);
-    const { seed, n } = r.map;
-    h.surprise?.({
-      mode: src.mode, tier: s.tier, carrier: src.carrier, theme: src.theme, loot: s.loot, odds: bandOdds(src, s.depth), first: s.first,
-      had: { seen: (id) => s.seenBefore.includes(id), owned: (id) => s.ownedBefore.includes(id) },
-      owned: new Set(s.ownedBefore),
-      ...(s.extraFloorRoll ? { extraFloorRoll: true } : {}), // the mine chest: its odds sheet counts the extra roll
-      at: s.left ? null : { x: s.x / U, y: 0, z: s.y / U },
-      ...(s.left ? { later: true } : {}), // left behind: one card once you are out, never over a run
-      here: () => active && run?.map.n === n && run.map.seed === seed,
-    });
   }
 
   // Only the shaft chooser needs the gear target.
@@ -855,7 +842,6 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (e.t === 'hollow_chest') {
         haptic('break');
         audio3d.mine('chestLoot');
-        toast(e.pocket ? `The miners' chest: ${e.items} things for your bag.` : `The miners' chest: ${e.items} things for your bag. Rest a while, then climb home.`);
       } else if (e.t === 'cart_banked') {
         // M5 ORE CART: the bag rode up safe from the depth above; a carry-out can no longer cost any of it.
         haptic('break');

@@ -8,7 +8,7 @@ const run: DungeonRun = { ...base, pouches: { hid: {}, popped: 1, made: 1, groun
 const cell = 2 * run.map.cols + 1;
 
 describe('pouches lying in the mine', () => {
-  it('waits for the strike, lies on its spot, is tapped near it, and is gone once opened', () => {
+  it('waits for the strike, lies on its spot, is tapped near it, and flies to the doll once picked up', () => {
     const scene = new THREE.Scene();
     const v = new MinePouches3d(scene);
     const seen = new Set([cell]);
@@ -21,7 +21,11 @@ describe('pouches lying in the mine', () => {
     expect(scene.children[0]!.position.toArray()).toEqual([1.5, 0, 2.5]);
     expect(v.at(run, screen, { x: 160, y: 250 }, 40)?.id).toBe(1);
     expect(v.at(run, screen, { x: 220, y: 250 }, 40)).toBeNull();
-    v.update({ ...run, pouches: { ...run.pouches!, ground: [] } }, 13, seen, false);
+    const empty = { ...run, pouches: { ...run.pouches!, ground: [] } };
+    v.update(empty, 13, seen, false);
+    expect(scene.children).toHaveLength(1);
+    expect(v.at(empty, screen, { x: 150, y: 250 }, 40)).toBeNull(); // in the bag already: the flight is only a picture
+    v.update(empty, 13.4, seen, false);
     expect(scene.children).toHaveLength(0);
   });
 });

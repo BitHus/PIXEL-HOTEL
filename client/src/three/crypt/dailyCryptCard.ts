@@ -1,7 +1,7 @@
 // THE CRYPT DOOR (owner 24 Dec: no second yes). One open run and no food to take = straight in, no card. Else only the choice: one button
 // per run (the crypt / today's crypt / the harder crypt, whose tier I to V is picked on a strip above its button) with one short line and its price, a tap on it goes in; "Pack food" waits under it
 // when you carry food. The start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter.
-import { DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, cryptPrizeLine, CRYPT_TIERS, cryptTierCleared, cryptTierOpen, getCryptTier, lunchBoxMaxOf, nextCryptPrize, type CryptPrize, type DungeonRun, type FoodId, type GameAPI, type SeenMap, topCryptTier } from '@pixel-hotel/shared';
+import { cryptKey, DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, cryptPrizeLine, CRYPT_TIERS, cryptTierCleared, cryptTierOpen, getCryptTier, lunchBoxMaxOf, nextCryptPrize, type CryptPrize, type DungeonRun, type FoodId, type GameAPI, type SeenMap, topCryptTier } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -112,6 +112,10 @@ function tierBlock(seen: SeenMap, price: string, go: (tier: number) => void): HT
  */
 export async function askCryptRun(api: GameAPI, ui: HTMLElement, say: (line: string) => void, before?: () => Promise<unknown>): Promise<{ run: DungeonRun | null } | null> {
   const p = await api.getPlayer();
+  if (cryptKey({ player: p, run: null }) === 'open_first') {
+    say(`Open the chests in your bag first. The crypt key costs ${DUNGEON_KEY_COST} ${moneyWords()}.`);
+    return null;
+  }
   const view = await api.getDailyCrypt();
   const free = p.wallet.gems < DUNGEON_KEY_COST;
 

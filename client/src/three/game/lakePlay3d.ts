@@ -13,7 +13,7 @@ import { createDoorWatch, matMiddle, OUT_RIGHT, tapsDoorway, type DoorHere } fro
 import { bagBait, baitReturned, lastBaitText, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
-  atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
+  atJetty, AXE_COOLDOWN_MS, type ClosedFind, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, fishBulk, fishPrice, fishWeightG, fishSizeOf, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
   pageFilledBy,
   type SeenMap,
@@ -54,7 +54,6 @@ import { createParkLife, type ParkLife3d } from '../outdoors/parkLife3d.ts';
 import { PARK_SEAT_Y, type ParkSeat } from '../outdoors/parkPlan.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { createFightMarks, createFishWater, createRings, createSplash } from './fishWater3d.ts';
-import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
 import { freeHeldCopies, showHeld, showThrough } from '../core/avatarXray3d.ts';
@@ -134,8 +133,8 @@ export interface Lake3dHooks {
   playing?(): boolean;
   /** Same destination as the tavern pin on the travel map. */
   toTavern?(): void;
-  /** SURPRISE LADDER V5: a chest landed from the line goes to the shared opening (fx/surpriseOpen3d.ts). */
-  surprise?(r: OpenRequest): void;
+  /** SAVE 95: a chest landed from the line went closed into the bag (inventory3d.ts found). */
+  found?(finds: readonly ClosedFind[]): void;
   /** TESTER 22 DEC #3: a line goes out: the card of the last chest makes room for the fishing bar. */
   castStarted?(): void;
   /** The pet walking with you (outdoors/parkAnimals.ts). */
@@ -915,20 +914,13 @@ export function setupLake3d(h: Lake3dHooks) {
   /** The reel now, between the rule's ticks. */
   const reelNow = (): ReelLook | null => track.at(steppedMs + acc);
 
-  /** SURPRISE LADDER V5: a landed chest opens beside the angler with the shared opening and card (the rules already paid it). */
-  const openChest = (g: NonNullable<FishUpdate['surprise']>): void => {
-    const src = getSurpriseSource(g.source);
+  /** SAVE 95: a landed chest goes closed into the bag; the doll cheers, the bag says so (inventory3d.ts found). */
+  const chestLanded = (f: ClosedFind): void => {
     me.c.gesture('cheer', 900);
     haptic('catch');
-    h.surprise?.({
-      mode: src.mode, tier: g.tier, carrier: src.carrier, theme: src.theme, loot: g.loot, odds: bandOdds(src), first: g.first,
-      had: { seen: (id) => g.seenBefore.includes(id), owned: (id) => g.ownedBefore.includes(id) },
-      owned: new Set(g.ownedBefore),
-      at: null,
-    });
-    if (!h.surprise) toast(`${chestReelText(g.tier).split('!')[0]} landed!`);
+    if (h.found) h.found([f]);
+    else h.afterChange();
     void readBook();
-    h.afterChange();
   };
 
   const apply = (s: FishSession, caught: FishUpdate['caught'], gains: FishUpdate['gains'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0, find?: FishUpdate['find']): void => {
@@ -1367,12 +1359,12 @@ export function setupLake3d(h: Lake3dHooks) {
     stepping.run(() => api.fishStep(inputs, dt), (u) => {
       if (my !== gen) return;
       if (!u) return endFishing();
-      // V5: a chest's loot flies out of the opening itself. F2: what came with a catch pops up when its card closes (the fish itself is on it).
-      if (!u.caught && u.gains.length > 0 && !u.surprise) h.popups.show(u.gains);
+      // F2: what came with a catch pops up when its card closes (the fish itself is on it).
+      if (!u.caught && u.gains.length > 0) h.popups.show(u.gains);
       const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
       if (ew) word.show(ew, bobber.position.clone());
       apply(u.session, u.caught, u.gains, u.baitBack, u.weighIn, u.chestLeft, u.find);
-      if (u.surprise) openChest(u.surprise);
+      if (u.chestFound) chestLanded(u.chestFound);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
   };

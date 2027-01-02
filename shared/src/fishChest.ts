@@ -1,8 +1,8 @@
 // SURPRISE LADDER V5: THE CHEST ON THE LINE (vault 03 Ontwerp/Verrassingsladder.md 'Vissen, de kist aan de lijn'). About one cast in 30
 // (surprises.json 'fish_chest') brings up a ladder chest INSTEAD of the catch: the session carries its tier from the cast on (the
 // player sees it before it opens: a square shadow, the chest under the bobber, its tier on the bar), it is hooked and reeled like a
-// catch with a heavier box and a HEAVY pull (FISH_CHEST), and landing it opens it at once (surpriseGrant.ts: items only through the
-// ledger, never gems). A chest that got away is not lost: the water remembers it for the next FISH_CHEST.memoryCasts casts. The very
+// catch with a heavier box and a HEAVY pull (FISH_CHEST), and landing it puts it closed in the bag (closedFinds.ts; items only through
+// the ledger, never gems). A chest that got away is not lost: the water remembers it for the next FISH_CHEST.memoryCasts casts. The very
 // first fishing chest is Bronze with fixed contents. Gems never buy it; nothing here is saved (the memory lives with the session, like
 // the catch streak). Pure: rng and time come in. The kill switch off = the same session and no random draw.
 
@@ -10,8 +10,9 @@ import { FISH_CHEST, type SurpriseTier } from './config/surprise.ts';
 import type { FishSession } from './fishing.ts';
 import type { GameState } from './gameState.ts';
 import { fishChest, surpriseOn } from './surprise.ts';
-import { firstSurprisePending, grantSurprise, type GrantedSurprise } from './surpriseGrant.ts';
-import type { Rng, SeenMap } from './types.ts';
+import { bagFind } from './closedFinds.ts';
+import { firstSurprisePending } from './surpriseGrant.ts';
+import type { ClosedFind, Player, Rng } from './types.ts';
 
 /** A chest that got away, waiting in its water (not saved). */
 export interface FishChestMemo {
@@ -33,12 +34,12 @@ export function withFishChest(s: FishSession, tier: SurpriseTier, first = false)
  * At the cast: a remembered chest of this water comes back (no random draw), else the source's chance per cast rolls one (its tier by
  * the odds; the player's first ever is Bronze). No chest = the session as it was.
  */
-export function castFishChest(s: FishSession, memo: FishChestMemo | null, place: string, seen: SeenMap, rng: Rng, master?: boolean): FishSession {
+export function castFishChest(s: FishSession, memo: FishChestMemo | null, place: string, player: Pick<Player, 'seen' | 'closedFinds'>, rng: Rng, master?: boolean): FishSession {
   if (!surpriseOn('fish_chest', master)) return s;
   if (memo && memo.left > 0 && memo.place === place) return withFishChest(s, memo.tier, memo.first === true);
   const c = fishChest(rng, master);
   if (!c) return s;
-  const first = firstSurprisePending(seen, 'fish');
+  const first = firstSurprisePending(player, 'fish');
   return withFishChest(s, first ? 'bronze' : c.tier, first);
 }
 
@@ -57,8 +58,8 @@ export function fishChestAfter(s: Pick<FishSession, 'chest' | 'chestFirst' | 'ou
   return mine.left > 1 ? { ...mine, left: mine.left - 1 } : null;
 }
 
-/** A landed chest opens at once: rolled and paid home (ledger 'pickup'). Null unless the line ended with a chest landed. */
-export function landFishChest(state: GameState, s: Pick<FishSession, 'chest' | 'chestFirst' | 'outcome'>, rng: Rng, at: number): { state: GameState; opened: GrantedSurprise } | null {
+/** A landed chest goes closed into the bag (ledger 'pickup'). Null unless the line ended with a chest landed. */
+export function landFishChest(state: GameState, s: Pick<FishSession, 'chest' | 'chestFirst' | 'outcome'>, rng: Rng, at: number): { state: GameState; find: ClosedFind } | null {
   if (s.outcome !== 'caught' || !s.chest) return null;
-  return grantSurprise(state, { source: 'fish_chest', tier: s.chest, ...(s.chestFirst ? { first: true } : {}) }, rng, at);
+  return bagFind(state, { source: 'fish_chest', tier: s.chest, ...(s.chestFirst ? { first: true } : {}) }, rng, at);
 }
