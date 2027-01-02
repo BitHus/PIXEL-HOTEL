@@ -54,35 +54,45 @@ export function saveContent(text: string): string {
   return text.replace(/^(\{"version":\d+,"savedAt":)\d+(?=,"state":\{)/, '$1null');
 }
 
-/** Fill the three original slots first. Keep the first two, reuse the third only if unreadable.
- * Only a running game may displace a readable rescue, and only the older of two. */
-export function keepCopy(storage: SaveStorage, text: string, purpose: 'main' | 'backup' | 'free' | 'running' = 'main'): boolean {
-  const keys = damagedKeys();
-  const all = recoveryKeys();
+// Imported files can have identical or decreasing timestamps. Track slot indices oldest first,
+// with ! for a copy that failed to start. Older installations have only savedAt.
+const RECOVERY_ORDER = 'pixel-hotel.save.recoveryOrder';
+
+export function keepCopy(storage: SaveStorage, text: string, purpose: 'main' | 'failed' | 'running' = 'main'): boolean {
+  const order = storage.get(RECOVERY_ORDER)?.split(',') ?? [];
+  const slots = recoveryKeys().map((key, index) => {
+    const id = String(index);
+    const failed = order.includes('!' + id);
+    const tag = failed ? '!' + id : id;
+    return { key, id, tag, failed, rank: order.indexOf(tag), old: storage.get(key) };
+  });
   const wanted = saveContent(text);
-  if (all.some(k => {
-    const old = storage.get(k);
-    return old !== null && saveContent(old) === wanted;
-  })) return true;
-  const reusable = (k: string): boolean => {
-    const old = storage.get(k);
-    return old === null || (old !== storage.get(saveKey()) && (textVersion(old) ?? 0) <= SAVE_VERSION && !readSave(old).ok);
-  };
-  const last = keys.at(-1)!;
-  let key = keys.find((k) => storage.get(k) === null)
-    ?? (purpose !== 'free' && reusable(last) ? last : undefined);
-  if (!key && (purpose === 'main' || purpose === 'running')) {
-    const rescue = all.slice(keys.length);
-    key = rescue.find(k => storage.get(k) === null) ?? rescue.find(reusable);
-    if (!key && purpose === 'running') {
-      const a = storage.get(rescue[0]!);
-      const b = storage.get(rescue[1]!);
-      if (a !== null && b !== null && [a, b].every(old => (textVersion(old) ?? 0) <= SAVE_VERSION && readSave(old).ok)) {
-        key = savedAtOf(a) <= savedAtOf(b) ? rescue[0] : rescue[1];
+  const same = slots.find(s => s.old !== null && saveContent(s.old) === wanted);
+  const occupied = slots.filter(s => s.old !== null).sort((a, b) =>
+    a.rank - b.rank || savedAtOf(a.old!) - savedAtOf(b.old!));
+  let target = same ?? slots.find(s => s.old === null);
+  if (!target) {
+    // Prefer a whole game. If none remains, protect the last one that still opens in part.
+    let working: (typeof slots)[number] | undefined;
+    for (const s of [...occupied].reverse()) {
+      if (s.failed) continue;
+      const r = readSave(s.old!);
+      if (!r.ok) continue;
+      if (!r.dropped) {
+        working = s;
+        break;
       }
+      working ??= s;
     }
+    target = occupied.find(s => s !== working);
   }
-  return key !== undefined && storage.set(key, text) && storage.get(key) === text;
+  if (!target) return false;
+  if (!same && (!storage.set(target.key, text) || storage.get(target.key) !== text)) return false;
+  const tags = occupied.filter(s => s !== target).map(s => s.tag);
+  const failed = purpose === 'failed' || (same?.failed && purpose !== 'running');
+  tags.push((failed ? '!' : '') + target.id);
+  storage.set(RECOVERY_ORDER, tags.join(','));
+  return true;
 }
 
 /** The version a save text says it is, or null. */
@@ -114,8 +124,7 @@ export function olderSaves(storage: SaveStorage): { key: string; text: string }[
 
 /**
  * Replaces the automatic backup with `text` (a save the game started from). A backup from a newer build stays. A backup this build
- * cannot read whole is copied away first. With every place taken it may only push out a copy that does not read either (never the only copy of
- * an earlier game); one that reads in part pushes out nothing. Without a place it stays.
+ * cannot read whole is copied into the recovery ring first.
  * False = the backup was not replaced.
  */
 export function writeBackup(storage: SaveStorage, text: string): boolean {
@@ -124,7 +133,7 @@ export function writeBackup(storage: SaveStorage, text: string): boolean {
   if (old !== null) {
     if ((textVersion(old) ?? 0) > SAVE_VERSION) return false;
     const r = readSave(old);
-    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old, r.ok ? 'free' : 'backup')) return false;
+    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old)) return false;
   }
   return storage.set(SAVE_BACKUP_KEY, text);
 }
@@ -223,7 +232,7 @@ export function canUseBackup(storage: SaveStorage): boolean {
 
 /** Undo provisional copies on a failed import. Free space before restoring larger values. */
 export function withImportCopies(storage: SaveStorage, attempt: () => boolean): boolean {
-  const copies = [...recoveryKeys(), SAVE_BACKUP_KEY].map((key) => ({ key, was: storage.get(key) }));
+  const copies = [...recoveryKeys(), RECOVERY_ORDER, SAVE_BACKUP_KEY].map((key) => ({ key, was: storage.get(key) }));
   if (attempt()) return true;
   for (const { key, was } of copies) if (was === null) storage.remove(key);
   for (const { key, was } of copies) if (was !== null && storage.get(key) !== was) storage.set(key, was);
@@ -236,7 +245,7 @@ export function replaceSave(storage: SaveStorage, text: string): boolean {
   const r = readSave(text);
   if (!withImportCopies(storage, () =>
     (current === null || keepCopy(storage, current)) &&
-    (!r.ok || !r.dropped || keepCopy(storage, text, 'free')) &&
+    (!r.ok || !r.dropped || keepCopy(storage, text)) &&
     storage.set(saveKey(), text))) return false;
   forgetCloudSync(storage); // not the game that was synced: the cloud save is only replaced after a question
   return true;

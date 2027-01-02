@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
-import { canUseBackup, damagedKeys, keepCopy, migratedNotice, replaceSave, savedText, SAVE_TROUBLE_NOTICE } from './safeLoad.ts';
+import { canUseBackup, damagedKeys, recoveryKeys, keepCopy, migratedNotice, replaceSave, savedText, SAVE_TROUBLE_NOTICE } from './safeLoad.ts';
 
 const clock = (): number => 5000;
 vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -88,10 +88,10 @@ describe('SAFE LOAD: opening', () => {
     expect(storage.get(damagedKeys()[0]!)).toBe(raw);
   });
 
-  it('keepCopy keeps the first copies; only the last slot is reused', () => {
+  it('keepCopy fills five slots without duplicates before rotating', () => {
     const storage = memoryStorage();
-    for (const t of ['a', 'b', 'b', 'c', 'd']) expect(keepCopy(storage, t)).toBe(true);
-    expect(damagedKeys().map((k) => storage.get(k))).toEqual(['a', 'b', 'd']);
+    for (const t of ['a', 'b', 'b', 'c', 'd', 'e', 'f']) expect(keepCopy(storage, t)).toBe(true);
+    expect(recoveryKeys().map(storage.get)).toEqual(['f', 'b', 'c', 'd', 'e']);
   });
 });
 

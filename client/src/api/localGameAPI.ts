@@ -38,7 +38,7 @@ import { recoverGroundRewards, bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABL
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, LATER_PLAY_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  cleanupOldSaves, damagedKeys, hasNewerSave, keepCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
+  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
@@ -192,9 +192,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     // The current key is the only save text that playing writes over: if it must be kept and cannot be copied, nothing is written.
     let locked = false;
     let failed = false;
-    const keep = (text: string): void => {
+    const keep = (text: string, failedStart = false): void => {
       // When both candidates failed, make room for both originals before the fallback starts saving.
-      if (!keepCopy(storage, text, current !== null ? 'main' : 'backup') && text === current) locked = true;
+      if (!keepCopy(storage, text, failedStart ? 'failed' : 'main') && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       api.writeLocked = locked;
@@ -215,7 +215,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
         console.warn('A save could not be started', e);
         failed = true;
         // Older versioned keys stay where they are and a newer backup is never written over: only the others need a copy.
-        if (c.text === current || (c.from === 'backup' && !newer)) keep(c.text);
+        if (c.text === current || (c.from === 'backup' && !newer)) keep(c.text, true);
         continue;
       }
       if (r.dropped > 0) keep(c.text);
@@ -262,8 +262,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     if (!this.save()) return;
     this.pendingBackup = null;
     if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage);
-    // All places for copies taken = the backup was left alone on purpose, and the game itself was saved: nothing to tell.
-    else if (!hasNewerSave(this.storage) && damagedKeys().some((k) => this.storage.get(k) === null)) this.reportSaveTrouble();
+    else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();
   }
 
   /** A write that fails is told to the player ONCE; a listener that comes later still hears it. */

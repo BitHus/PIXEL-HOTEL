@@ -82,7 +82,7 @@ export const savesApi = {
       h.pendingBackup = pending;
       return { ok: false, message: kept ? NOT_WRITTEN : NOT_KEPT };
     }
-    if (r.dropped > 0) keepCopy(h.storage, text, 'free');
+    if (r.dropped > 0) keepCopy(h.storage, text);
     h.runPaused = r.state.run !== null;
     return { ok: true };
   },

@@ -31,7 +31,7 @@ it.each(imports)('full=$full main=$main backup=$backup import=$source fails=$fai
   const raw = (kind: typeof conditions[number], at: number) =>
     kind === 'broken' ? `{broken${at}` : game(at, { partial: kind === 'partial', turnips: at });
   const st = memoryStorage({ [saveKey()]: raw(main, 10), [SAVE_BACKUP_KEY]: raw(backup, 20) });
-  const originals = damagedKeys().slice(0, full ? 3 : 1).map((key, i) => {
+  const originals = recoveryKeys().slice(0, full ? 5 : 1).map((key, i) => {
     const text = game(30 + i, { turnips: 30 + i });
     st.set(key, text);
     return [key, text] as const;
@@ -53,7 +53,12 @@ it.each(imports)('full=$full main=$main backup=$backup import=$source fails=$fai
     expect(reopened.state.player.materials.turnip).toBe(50);
     reopened.confirmStarted();
   }
-  for (const [key, text] of originals) expect(st.get(key)).toBe(text);
+  // At most the main, backup and running game can have entered the ring, oldest out first.
+  const retained = originals.map(([key, text]) => st.get(key) === text);
+  const first = retained.indexOf(true);
+  expect(first).toBeGreaterThanOrEqual(0);
+  expect(first).toBeLessThanOrEqual(full ? 3 : 0);
+  expect(retained.slice(first).every(Boolean)).toBe(true);
 });
 const synced = (at: number) => ({
   ...session, [CLOUD_LASTSYNC_KEY]: String(at), [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_PROOF_KEY]: JSON.stringify({ savedAt: at, proof: 'ann.old' }),
@@ -127,11 +132,44 @@ it('100 direct import round trips fit a fixed quota and still save and reopen', 
   expect(LocalGameAPI.open(storage, now).api.state.player.materials.turnip).toBe(77);
 }, 30000);
 
+it('20 different file imports keep the last five games in insertion order, even with a fixed clock', () => {
+  const files = Array.from({ length: 21 }, (_, i) => game(5000, { turnips: i + 1 }));
+  const st = memoryStorage({ [saveKey()]: files[0]! });
+  for (let i = 1; i <= 20; i++) {
+    expect(replaceSave(st, files[i]!), `import ${i}`).toBe(true);
+    expect(st.get(saveKey())).toBe(files[i]);
+    expect(recoveryKeys().map(st.get).filter(Boolean).sort()).toEqual(files.slice(Math.max(0, i - 5), i).sort());
+  }
+});
+
+it('a partially readable main save with five full slots can save and reopen', () => {
+  const raw = game(50, { partial: true });
+  const st = memoryStorage({ [saveKey()]: raw });
+  recoveryKeys().forEach((key, i) => st.set(key, game(i + 1, { turnips: i + 1 })));
+  const { api } = LocalGameAPI.open(st, now);
+  api.confirmStarted();
+  api.state.player.materials.turnip = 77;
+  expect(api.save()).toBe(true);
+  expect(recoveryKeys().map(st.get)).toContain(raw);
+  expect(LocalGameAPI.open(st, now).api.state.player.materials.turnip).toBe(77);
+});
+
+it('protects the last whole game through repeated partial and failed copies', () => {
+  const st = memoryStorage();
+  const whole = game(1);
+  expect(keepCopy(st, whole)).toBe(true);
+  for (let i = 1; i <= 12; i++) {
+    expect(keepCopy(st, game(i, { turnips: i, partial: true }))).toBe(true);
+    expect(keepCopy(st, game(i, { turnips: i }), 'failed')).toBe(true);
+    expect(recoveryKeys().map(st.get)).toContain(whole);
+  }
+});
+
 it('a timestamp alone does not consume another recovery slot', () => {
   const st = memoryStorage();
   expect(keepCopy(st, game(1))).toBe(true);
   expect(keepCopy(st, game(2))).toBe(true);
-  expect(st.data.size).toBe(1);
+  expect(recoveryKeys().map(st.get).filter(Boolean)).toHaveLength(1);
 });
 
 it('full slots protect the latest working game and roll back a failed switch', () => {
@@ -149,7 +187,7 @@ it('full slots protect the latest working game and roll back a failed switch', (
   st.set = write;
   expect(api.importSave(game(200)).ok).toBe(true);
   expect(st.get(keys[4]!)).toBe(before.get(keys[4]!));
-  expect(keepCopy(st, '{broken')).toBe(false);
+  expect(keepCopy(st, '{broken')).toBe(true);
   expect(st.get(keys[4]!)).toBe(before.get(keys[4]!));
 });
 
@@ -215,29 +253,29 @@ it('an import that does not fit leaves every copy as it was', () => {
   }
 });
 
-it.each([0, 1, 2, 3])('importing a file read only in part never costs the copy of the game before it (%i copies there)', (n) => {
+it.each([0, 1, 2, 3, 4, 5])('importing a file read only in part never costs the copy of the game before it (%i copies there)', (n) => {
   const before = game(1000);
   const st = memoryStorage({ [saveKey()]: before });
-  damagedKeys().slice(0, n).forEach((k) => st.set(k, k));
+  recoveryKeys().slice(0, n).forEach((k) => st.set(k, k));
   const ok = replaceSave(st, game(2000, { partial: true }));
-  expect(ok).toBe(n < 2);
-  if (ok) LocalGameAPI.open(st, now).api.confirmStarted();
-  expect([saveKey(), ...damagedKeys()].map(st.get)).toContain(before);
+  expect(ok).toBe(true);
+  LocalGameAPI.open(st, now).api.confirmStarted();
+  expect([saveKey(), ...recoveryKeys()].map(st.get)).toContain(before);
 });
 
 it('a whole file can still be imported when all copies are taken', () => {
   const st = memoryStorage({ [saveKey()]: game(1000) });
-  damagedKeys().forEach((k) => st.set(k, k));
+  recoveryKeys().forEach((k) => st.set(k, k));
   expect(replaceSave(st, game(2000))).toBe(true);
-  expect(st.get(damagedKeys()[2]!)).toBe(game(1000));
+  expect(recoveryKeys().map(st.get)).toContain(game(1000));
 });
 
 it.each([0, 3])('a backup read only in part is not lost when the game starts (%i copies there)', (n) => {
   const raw = game(900, { partial: true });
   const st = memoryStorage({ [saveKey()]: game(1000), [SAVE_BACKUP_KEY]: raw });
-  damagedKeys().slice(0, n).forEach((k) => st.set(k, k));
+  recoveryKeys().slice(0, n).forEach((k) => st.set(k, k));
   LocalGameAPI.open(st, now).api.confirmStarted();
-  expect([SAVE_BACKUP_KEY, ...damagedKeys()].map(st.get)).toContain(raw);
+  expect([SAVE_BACKUP_KEY, ...recoveryKeys()].map(st.get)).toContain(raw);
   expect(damagedKeys().slice(0, n).map(st.get)).toEqual(damagedKeys().slice(0, n));
 });
 
@@ -255,8 +293,8 @@ it.each(['the import opens', 'the import is broken later'])('an unreadable backu
     expect(told).not.toHaveBeenCalled(); // the game itself is saved: no false alarm
     expect(api.save()).toBe(true);
   }
-  expect(st.get(damagedKeys()[2]!)).toBe(before);
-  expect(st.get(SAVE_BACKUP_KEY)).toBe('{broken');
+  expect(recoveryKeys().map(st.get)).toContain(before);
+  expect([SAVE_BACKUP_KEY, ...recoveryKeys()].map(st.get)).toContain('{broken');
 });
 
 it('an import that cannot start leaves the only working copy and the failed import intact', () => {
@@ -271,7 +309,7 @@ it('an import that cannot start leaves the only working copy and the failed impo
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   const { api } = LocalGameAPI.open(st, now);
   api.confirmStarted();
-  expect(st.get(damagedKeys()[2]!)).toBe(before);
+  expect(recoveryKeys().map(st.get)).toContain(before);
   expect(api.save()).toBe(true);
   expect(recoveryKeys(st.get).map(st.get)).toContain(broken);
 });
