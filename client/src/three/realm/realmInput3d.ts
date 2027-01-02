@@ -155,8 +155,6 @@ export interface RealmInputHooks {
   lockProblem?(): RealmProblem | null;
   /** The frame clock (s). */
   clock(): number;
-  /** Seconds at pointer delivery, even between animation frames. */
-  pointerClock?(): number;
   /** True during the auto-hop pause after a place (clock s). */
   hopPaused(now: number): boolean;
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
@@ -286,12 +284,18 @@ export function createRealmInput3d(h: RealmInputHooks) {
   h.canvas.addEventListener('pointerleave', () => (hover = null));
   // Match core/input's snapshot even when press() is deferred or settings change mid-gesture.
   let limits = DEFAULT_TAP;
-  let pointerDownAt: number | undefined;
+  let pointer: { id: number; down: number; elapsed: number } | undefined;
   h.canvas.addEventListener('pointerdown', (e) => {
     if (held?.kind === 'pending') endHold();
     limits = tapLimits(e.pointerType);
-    pointerDownAt = pointerClock();
+    pointer = { id: e.pointerId, down: e.timeStamp, elapsed: 0 };
   }, { capture: true });
+  // The router can defer press until pointerup. Only input events prove the finger stayed down.
+  function recordDuration(e: PointerEvent): void {
+    if (pointer && pointer.id === e.pointerId) pointer.elapsed = e.timeStamp - pointer.down;
+  }
+  h.canvas.addEventListener('pointermove', recordDuration, { capture: true });
+  h.canvas.addEventListener('pointerup', recordDuration, { capture: true });
   h.canvas.addEventListener('pointercancel', endHold, { capture: true });
 
   const body = (): RealmBody | null => h.walker()?.body ?? null;
@@ -910,10 +914,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
     held = null;
   }
 
-  const pointerClock = () => h.pointerClock?.() ?? h.clock();
-
-  function startRow(hd: Held, at: Screen): void {
+  function tapOrStartRow(hd: Held, at: Screen, released: boolean): void {
     if (Math.hypot(at.x - hd.anchor.x, at.y - hd.anchor.y) < limits.px) {
+      if (released) return run('place', hd.face, false);
       if (sweepLook(hd.cell) === 'precious') {
         const hit = pick(at);
         if (!hit || realmKey(hit) !== realmKey(hd.cell)) endHold();
@@ -956,9 +959,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     if (hd.kind === 'place') return false;
     if (hd.kind === 'pending') {
-      if (pointerClock() < hd.at + limits.ms / 1000) {
-        if (event === 'release' && tap) run('place', hd.face, false);
-        else if (at) startRow(hd, at); // The final displacement may arrive only on pointerup.
+      if (event === 'press' || event === 'frame') return true;
+      if ((pointer?.elapsed ?? 0) < limits.ms) {
+        // The final displacement may arrive only on pointerup.
+        if (at) tapOrStartRow(hd, at, event === 'release' && (!!pointer || tap));
         if (event === 'release') endHold();
         return true;
       }
@@ -973,8 +977,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (b) kept = { t: { ...hd.cell, kind: 'punch', n: hd.face.n }, x: b.x, z: b.z };
       if (h.sweepHit) hd.sweep = startSweep(hd.cell, look);
       lastRepeat = -Infinity;
-      // A move or lift can cross the deadline before the next animation frame.
-      if (event !== 'frame') repeatPunch(hd.at);
+      repeatPunch(hd.at);
       if (event === 'release') {
         endHold();
         return true;
@@ -1201,8 +1204,6 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     /** A press: a block in reach acts at once and owns the press; else it may be a tap-walk on release. Always claimed. */
     press(at: Screen): boolean {
-      const downAt = pointerDownAt ?? pointerClock();
-      pointerDownAt = undefined;
       seedRow.length = 0;
       on = true;
       endHold();
@@ -1246,7 +1247,6 @@ export function createRealmInput3d(h: RealmInputHooks) {
       }
       if (does === 'place' && toolKind(tool) === 'block') {
         held.kind = 'pending';
-        held.at = downAt;
         advanceHold('press');
         return true;
       }
@@ -1345,6 +1345,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       press = null;
       if (h.pond?.fishing) h.pond.release();
       advanceHold(cancelled ? 'cancel' : 'release', at, tap);
+      pointer = undefined;
       if (p?.look) h.camera.panEnd();
       if (cancelled || !p || p.acted || p.look || !tap) return;
       const hit = pick(at);

@@ -418,12 +418,11 @@ function sweepRow(ground: number[]) {
   const stick = { x: 0, y: 0, m: 0 };
   const actions: string[] = [];
   const hooks: Partial<RealmInputHooks> = {};
-  let betweenFrames = 0;
-  const elapse = (ms: number) => { betweenFrames += ms / 1000; };
+
   const slideTree: NonNullable<RealmInputHooks['slideTree']> = (at, hit) => hooks.slideTree?.(at, hit) ?? false;
   const input = createRealmInput3d({
     canvas,
-    slideTree, pointerClock: () => time + betweenFrames,
+    slideTree,
     releaseTree: () => hooks.releaseTree?.(), grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0),
@@ -443,7 +442,7 @@ function sweepRow(ground: number[]) {
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
   const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
-  return { input, hits, picks, tick, px, ripe, grid, plants, camera, canvas, stick, hooks, actions, elapse };
+  return { input, hits, picks, tick, px, ripe, grid, plants, camera, canvas, stick, hooks, actions };
 }
 
 it.each([true, false])('a distant tree repeats after arrival only while held (held: %s)', async (keepHolding) => {
@@ -501,12 +500,16 @@ it('a block in hand leaves natural ground intact while a fist can still dig it',
 });
 
 it.each([null, 'stone'])('leaving a precious block for empty space cancels its hold (%s)', (tool) => {
-  const { input, tick, grid, hits, px } = sweepRow([]);
+  const { input, tick, grid, hits, px, canvas } = sweepRow([]);
   setCell(grid, 5, 3, 4, kindIndex(grid, 'hearthstar'));
   input.select(tool);
   const at = { x: px(5), y: 320 };
+  pointerEvent(canvas, 'pointerdown', 0);
   input.press(at);
-  if (tool) tick(BREAK_AFTER_MS + 1);
+  if (tool) {
+    pointerEvent(canvas, 'pointermove', BREAK_AFTER_MS + 1);
+    input.move(at);
+  }
   tick(PRECIOUS_HOLD_MS - 20);
   expect(input.punchHeld).toBe(true);
   const empty = { ...at, y: 250 };
@@ -518,6 +521,11 @@ it.each([null, 'stone'])('leaving a precious block for empty space cancels its h
   expect(hits).toEqual([]);
 });
 
+function pointerEvent(canvas: EventTarget, type: string, ms: number, pointerType = 'touch') {
+  const event = Object.assign(new Event(type), { pointerType, pointerId: 1 });
+  canvas.dispatchEvent(Object.defineProperty(event, 'timeStamp', { value: 1000 + ms }));
+}
+
 it.each(['tap', 'cancel', 'slide', 'hold', 'mouse', 'pen'])('1479: calm controls respect the original pointer limits for %s', (gesture) => {
   const setCalm = (on: boolean) => loadCalmControls({ get: () => on ? '1' : null, set: () => true, remove() {} });
   const before = calmControls();
@@ -527,11 +535,12 @@ it.each(['tap', 'cancel', 'slide', 'hold', 'mouse', 'pen'])('1479: calm controls
     const at = { x: r.px(5), y: 320 };
     const pointerType = gesture === 'mouse' || gesture === 'pen' ? gesture : 'touch';
     r.input.select('stone');
-    r.canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType }));
+    pointerEvent(r.canvas, 'pointerdown', 0, pointerType);
     setCalm(false); // The router can defer press until after pointerdown.
     r.input.press(at);
     if (pointerType !== 'touch' || gesture === 'hold') {
-      r.tick(pointerType === 'touch' ? CALM_TAP.ms : BREAK_AFTER_MS);
+      pointerEvent(r.canvas, 'pointermove', pointerType === 'touch' ? CALM_TAP.ms : BREAK_AFTER_MS, pointerType);
+      r.input.move(at);
       expect(r.hits).toEqual(['5']);
       r.input.release(at, false);
       expect(r.actions).toEqual([]);
@@ -567,10 +576,11 @@ it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
       { move: hold + 1, up: hold + 1, outcome: 'break' },
       { move: null, up: hold, outcome: 'break' },
       { move: null, up: hold - 1, outcome: 'tap' },
+      ...(px === 0 ? [null, 90].map(move => ({ move, up: 100, outcome: 'tap', stall: 700 })) : []),
       ...(early === 'row' ? [hold - 1, hold + 1].map(up => ({ move: up, up, outcome: 'camera' })) : []),
-    ].map(test => ({ calm, pointer, hold, px, ...test }));
+    ].map(test => ({ calm, pointer, hold, px, stall: 0, ...test }));
   })
-))('1489 calm=$calm $pointer $px px, move=$move up=$up → $outcome', ({ calm, pointer, hold, px, move, up, outcome }) => {
+))('1489 calm=$calm $pointer $px px, move=$move up=$up → $outcome', ({ calm, pointer, hold, px, move, up, outcome, stall }) => {
   const before = calmControls();
   const setCalm = (on: boolean) => loadCalmControls({ get: () => on ? '1' : null, set: () => true, remove() {} });
   try {
@@ -579,18 +589,18 @@ it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
     const start = { x: r.px(outcome === 'camera' ? 14 : 5), y: 320 };
     const end = { ...start, x: start.x + px };
     r.input.select('stone');
-    r.canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: pointer }));
-    const delay = pointer === 'touch' ? 80 : 0; // router waits for a second finger
-    r.elapse(delay);
+    pointerEvent(r.canvas, 'pointerdown', 0, pointer);
+    if (stall && move !== null) r.tick(stall); // The router can defer press during a stall.
     r.input.press(start);
-    r.elapse((move ?? up) - delay);
+    if (stall) r.tick(stall);
     if (move !== null) {
+      pointerEvent(r.canvas, 'pointermove', move, pointer);
       r.input.move(end);
       if (move < hold && outcome !== 'camera') {
         expect(r.hits).toEqual(outcome === 'row' ? ['act 5'] : []);
       }
-      r.elapse(up - move);
     }
+    pointerEvent(r.canvas, 'pointerup', up, pointer);
     const limits = calm && pointer === 'touch' ? CALM_TAP : DEFAULT_TAP;
     r.input.release(end, classifyPress(px, up, true, limits) === 'tap');
     r.tick(REPEAT_MS + CALM_TAP.ms);
@@ -607,10 +617,14 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   function gesture(ground: number[] = []) {
     const row = sweepRow(ground);
     row.input.select(tool);
-    row.canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType }));
+    pointerEvent(row.canvas, 'pointerdown', 0, pointerType);
     const at = (x: number) => ({ x: row.px(x), y: 320 });
     row.input.press(at(5));
-    return { ...row, at };
+    const hold = () => {
+      pointerEvent(row.canvas, 'pointermove', BREAK_AFTER_MS + 1, pointerType);
+      row.input.move(at(5));
+    };
+    return { ...row, at, hold };
   }
 
   it(`${name}: quick release, early slide and cancel have distinct effects`, () => {
@@ -633,7 +647,7 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   it(`${name}: at the timeout even before a frame, neither slide nor release spends stock`, () => {
     for (const ground of [[], [5]]) for (const slide of [false, true]) {
       const r = gesture(ground);
-      r.elapse(BREAK_AFTER_MS);
+      pointerEvent(r.canvas, slide ? 'pointermove' : 'pointerup', BREAK_AFTER_MS, pointerType);
       if (slide) {
         r.input.move(r.at(6));
         r.tick(REPEAT_MS + 1);
@@ -649,6 +663,7 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
 
   it(`${name}: holding on ground, then sliding never builds`, () => {
     const r = gesture([5]);
+    r.hold();
     r.tick(BREAK_AFTER_MS + REPEAT_MS);
     r.input.move(r.at(6));
     r.tick(REPEAT_MS + 1);
@@ -662,7 +677,7 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   it(`${name}: walk pauses a hold, resumes on the new target and cancels a preview`, () => {
     for (const afterHold of [true, false]) {
       const r = gesture();
-      if (afterHold) r.tick(BREAK_AFTER_MS + 1);
+      if (afterHold) r.hold();
       const before = r.hits.length;
       r.stick.m = 1;
       r.input.move(r.at(6));
@@ -679,7 +694,7 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   it(`${name}: release or cancel during a slide, hold or walk stops all later input`, () => {
     for (const phase of ['slide', 'hold', 'walk']) for (const cancel of [true, false]) {
       const r = gesture();
-      if (phase !== 'slide') r.tick(BREAK_AFTER_MS + 1);
+      if (phase !== 'slide') r.hold();
       if (phase === 'walk') r.stick.m = 1;
       r.input.move(r.at(6));
       const before = [...r.hits];
@@ -709,7 +724,9 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   });
 
   it.each(['release', 'cancel', 'walk', 'miss', 'block'])(`${name}: block to tree to %s stops the old chop`, async (end) => {
-    const { input, tick, at, camera, grid, hooks, stick, hits, actions } = gesture();
+    const { input, tick, at, hold, camera, grid, hooks, stick, hits, actions } = gesture();
+    hold(); // Establish the block hold before the neighbouring crown enters picking range.
+    expect(input.punchHeld).toBe(true);
     const chop = vi.fn();
     const trees = createRealmTrees3d({
       scene: new Group(), camera: () => camera, grid: () => null, fishing: () => false,
@@ -721,8 +738,6 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
     hooks.releaseTree = vi.fn(trees.release);
     setCell(grid, 3, 4, 4, kindIndex(grid, 'planks'));
     if (tool) expect(trees.press(at(6), input.pick(at(6)))).toBe(false);
-    tick(BREAK_AFTER_MS + 1);
-    expect(input.punchHeld).toBe(true);
     input.move(at(6));
     trees.update();
     expect(chop).toHaveBeenCalledWith({ x: 6, y: 3, z: 4 }, true);
@@ -841,7 +856,7 @@ it('FIRST HARVEST 23 DEC: the fist takes a grown crop beside the player before t
 /** TOUCH AIM: the wide land under a finger. */
 function finger() {
   const canvas = new EventTarget();
-  const down = (pointerType = 'touch') => canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType }));
+  const down = (pointerType = 'touch') => pointerEvent(canvas, 'pointerdown', 0, pointerType);
   const w = wide(canvas);
   w.input.select('stone');
   down();
@@ -859,10 +874,11 @@ it.each(['touch', 'mouse'])('HOLD TO BREAK (%s): a short press places on the blo
 });
 
 it.each(['touch', 'mouse'])('HOLD TO BREAK (%s): resting on a block punches it at the beat and never places', (pointer) => {
-  const { input, acts, px, down, tick } = finger();
+  const { input, acts, px, down, tick, canvas } = finger();
   down(pointer);
   input.press({ x: px(5), y: 320 });
-  tick(BREAK_AFTER_MS + 1);
+  pointerEvent(canvas, 'pointermove', BREAK_AFTER_MS + 1, pointer);
+  input.move({ x: px(5), y: 320 });
   tick(REPEAT_MS + 1);
   input.release({ x: px(5), y: 320 }, false);
   tick(REPEAT_MS + 1);
@@ -873,7 +889,8 @@ it('HOLD TO BREAK: a precious block needs clearly longer, and sliding onto one n
   const a = finger();
   setCell(a.grid, 5, 3, 4, kindIndex(a.grid, 'hearthstar'));
   a.input.press({ x: a.px(5), y: 320 });
-  a.tick(BREAK_AFTER_MS + 1);
+  pointerEvent(a.canvas, 'pointermove', BREAK_AFTER_MS + 1);
+  a.input.move({ x: a.px(5), y: 320 });
   a.tick(PRECIOUS_HOLD_MS - 20);
   expect(a.acts).toEqual([]);
   a.tick(REPEAT_MS);

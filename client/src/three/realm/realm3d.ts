@@ -1849,7 +1849,6 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   const input = createRealmInput3d({
-    pointerClock: () => performance.now() / 1000,
     slideTree: (at, hit): boolean => trees.slide(at, hit),
     releaseTree: (): void => trees.release(),
     foundPairs: () => foundPairs,
