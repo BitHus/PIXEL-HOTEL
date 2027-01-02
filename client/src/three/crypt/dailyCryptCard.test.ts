@@ -28,6 +28,17 @@ it('738 still starts the advertised daily crypt on the same day', async () => {
   expect(dungeonStart).toHaveBeenCalledWith([], { daily: true });
 });
 
+it('too few gems with closed finds in the bag: it asks to open those, and nothing starts', async () => {
+  const { player } = createNewPlayer(undefined, 0);
+  const poor = { ...player, wallet: { ...player.wallet, gems: 9 }, closedFinds: [{ id: 1, source: 'run_chest', tier: 'bronze', roll: 1 }] };
+  const dungeonStart = vi.fn();
+  const say = vi.fn();
+  const api = { getPlayer: async () => poor, getDailyCrypt: async () => dailyCryptView(player, 0), dungeonStart } as unknown as GameAPI;
+  expect(await askCryptRun(api, {} as HTMLElement, say)).toBeNull();
+  expect(say.mock.calls[0]![0]).toMatch(/Open the chests in your bag first/);
+  expect(dungeonStart).not.toHaveBeenCalled();
+});
+
 it('738 stops before leaving the land or paying for a different daily crypt after midnight', async () => {
   const { player } = createNewPlayer(undefined, 0);
   const midnight = Date.UTC(2026, 11, 31);

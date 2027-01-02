@@ -46,6 +46,7 @@ export interface Bag3dHooks {
   /** TOOLS 21 DEC: the tool card's 'Go there' and 'Forge' (null = not open yet). */
   travel?: Inventory3dHooks['travel'];
   forge?: Inventory3dHooks['forge'];
+  findOpened?: Inventory3dHooks['findOpened'];
   showPlaced?: Inventory3dHooks['showPlaced'];
   /** BUILT AHEAD (models/prebuild.ts): the bag's furniture and the hotbar at every refresh. */
   prebuild?: Prebuild['want'];
@@ -90,6 +91,7 @@ export async function setupBag3d(h: Bag3dHooks) {
     ...(h.companion ? { companion: h.companion } : {}),
     ...(h.travel ? { travel: h.travel } : {}),
     ...(h.forge ? { forge: h.forge } : {}),
+    ...(h.findOpened ? { findOpened: h.findOpened } : {}),
     ...(h.showPlaced ? { showPlaced: h.showPlaced } : {}),
     dropped: h.dropped,
     dropToward: h.dropToward,

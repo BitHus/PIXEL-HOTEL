@@ -1,7 +1,7 @@
 // THE ROOMS (3D, split out of main.ts, NOTES MAIN SPLIT): the room switch (places + its Worlds cards), what follows a room change, the
 // paint mode, the Room panel and the lakeside. The tavern, the cellar, the lakeside and the farm register their place here. No rules here.
 import type * as THREE from 'three';
-import { type GameAPI, type Room } from '@pixel-hotel/shared';
+import { type ClosedFind, type GameAPI, type Room } from '@pixel-hotel/shared';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -69,8 +69,10 @@ export interface Rooms3dHooks {
   enterRealm(): Promise<boolean>;
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
-  /** SURPRISE LADDER V5: shows a chest landed from the fishing line (fx/surpriseOpen3d.ts). */
+  /** Shows the opened event chest of the square (fx/surpriseOpen3d.ts). */
   surprise?(r: OpenRequest): void;
+  /** SAVE 95: a chest from the fishing line went closed into the bag. */
+  found?(finds: readonly ClosedFind[]): void;
   /** A fishing line goes out (any water): an open surprise card leaves. */
   castStarted?(): void;
   petOut?(): string | null;
@@ -175,7 +177,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const lake = setupLake3d({
     rig: h.rig,
     api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}), playing: () => panels.open === null,
-    ...(h.surprise ? { surprise: h.surprise } : {}),
+    ...(h.found ? { found: h.found } : {}),
     ...(h.castStarted ? { castStarted: h.castStarted } : {}),
     ...(h.petOut ? { petOut: h.petOut } : {}),
     frameFishing: () => loadPrefs(h.storage).fishCamera,

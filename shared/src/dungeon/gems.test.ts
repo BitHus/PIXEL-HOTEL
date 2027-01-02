@@ -28,12 +28,12 @@ describe('gem sources in the run', () => {
     expect(s.pickups.length + s.bag.gems).toBeGreaterThan(0);
   });
 
-  it('a wooden chest drops common gems, a golden chest rare ones (x2)', () => {
+  it('a wooden chest holds common gems, a golden chest rare ones (x2)', () => {
     const wooden = step(testRun({ at: start, chests: [{ id: 1, kind: 'wooden', mimic: false, opened: false, x: start.x, y: start.y }] }), [], 200, low);
     const golden = step(testRun({ at: start, chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: start.x, y: start.y }] }), [], 200, low);
-    // The pile lies on the chest, next to the player: picked up on the next tick.
-    expect(wooden.bag.gems).toBe(GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.common);
-    expect(golden.bag.gems).toBe(GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.rare);
+    const gems = (r: DungeonRun): number => r.events.flatMap((e) => (e.t === 'chest_found' ? e.loot : [])).filter((l) => l.item === 'gems').reduce((a, l) => a + l.qty, 0);
+    expect(gems(wooden)).toBe(GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.common);
+    expect(gems(golden)).toBe(GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.rare);
   });
 
   it('a mine rock drops gems by its kind', () => {
@@ -102,9 +102,9 @@ describe('gem pickups', () => {
     expect(r.pickups[0]!.fly).toBeUndefined();
   });
 
-  it('GEM STACKS: a chest drop lies as denomination gems that add up to the roll, and all of it reaches the bag', () => {
-    const golden = step(testRun({ at: start, chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: start.x, y: start.y }] }), [], 200, low);
-    const qty = GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.rare;
+  it('GEM STACKS: a mimic drop lies as denomination gems that add up to the roll, and all of it reaches the bag', () => {
+    const golden = step(testRun({ at: start, enemies: [{ ...enemyAt(1, start.x + 4, start.y, 'skeleton', 1), mimic: true }] }), [{ t: 'click_enemy', id: 1 }], 200, low);
+    const qty = GEMS.mimic.min * GEM_DROP_MULT * GEM_RANK_MULT.rare;
     // One drop event for the whole amount, one pickup per denomination piece, the same total in the bag.
     expect(golden.events.filter((e) => e.t === 'gem_drop')).toHaveLength(1);
     const picks = golden.events.filter((e) => e.t === 'gem_pickup');

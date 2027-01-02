@@ -8,11 +8,13 @@ import { createNewPlayer } from './newPlayer.ts';
 import { seededRng } from './rng.ts';
 import { getSurpriseSource } from './surprise.ts';
 import { firstSurprisePending, surpriseSeenKey } from './surpriseGrant.ts';
+import { openFinds } from './closedFinds.ts';
 import { addSeen } from './seen.ts';
 
 const fresh = (): GameState => createNewPlayer();
 const session = (seed = 1): FishSession => newFishSession(seededRng(seed));
-const SEEN_FISH = addSeen({}, surpriseSeenKey('fish'), 1, 0);
+const SEEN_FISH = { seen: addSeen({}, surpriseSeenKey('fish'), 1, 0) };
+const NONE = { seen: {} };
 
 /** Plays a line to its end: hooks at the bite and keeps the box on the catch (`hold` false = never hooks or holds). */
 function play(s0: FishSession, seed: number, how: 'land' | 'miss' | 'slack'): FishSession {
@@ -33,7 +35,7 @@ describe('the chest on the line: the cast', () => {
     let draws = 0;
     const rng = () => (draws++, 0);
     const s = session();
-    expect(castFishChest(s, { tier: 'gold', left: 3, place: 'lake' }, 'lake', {}, rng, false)).toBe(s);
+    expect(castFishChest(s, { tier: 'gold', left: 3, place: 'lake' }, 'lake', NONE, rng, false)).toBe(s);
     expect(draws).toBe(0);
   });
 
@@ -66,7 +68,7 @@ describe('the chest on the line: the cast', () => {
       return () => (i++ === 0 ? 0.0001 : 0.999); // a chest, then the top of the tier odds
     })();
     expect(castFishChest(session(), null, 'lake', SEEN_FISH, hi, true).chest).toBe('diamond');
-    const first = castFishChest(session(), null, 'lake', {}, (() => {
+    const first = castFishChest(session(), null, 'lake', NONE, (() => {
       let i = 0;
       return () => (i++ === 0 ? 0.0001 : 0.999);
     })(), true);
@@ -150,22 +152,27 @@ describe('the chest on the line: the reel and the memory', () => {
 });
 
 describe('the chest on the line: landing it', () => {
-  it('opens at once: items through the ledger (pickup), never gems or gold, no fish banked, and the first one has fixed contents', () => {
+  const landed = (state: GameState, s: Parameters<typeof landFishChest>[1], seed: number, at: number) => {
+    const g = landFishChest(state, s, seededRng(seed), at)!;
+    const o = openFinds(g.state, [g.find.id], at);
+    return { state: o.state, opened: o.opened[0]! };
+  };
+  it('goes closed into the bag and opens from there: items through the ledger (pickup), never gems or gold, no fish banked, and the first one has fixed contents', () => {
     const state = fresh();
-    expect(firstSurprisePending(state.player.seen, 'fish')).toBe(true);
+    expect(firstSurprisePending(state.player, 'fish')).toBe(true);
     expect(state.player.wallet.gems).toBeGreaterThan(0);
-    const first = landFishChest(state, { chest: 'bronze', chestFirst: true, outcome: 'caught' }, seededRng(4), 1000)!;
+    const first = landed(state, { chest: 'bronze', chestFirst: true, outcome: 'caught' }, 4, 1000);
     expect(first.opened.first).toBe(true);
     expect(first.opened.source).toBe('fish_chest');
     expect(first.opened.loot.length).toBeGreaterThan(0);
     expect(first.state.player.wallet).toEqual(state.player.wallet);
-    expect(firstSurprisePending(first.state.player.seen, 'fish')).toBe(false);
+    expect(firstSurprisePending(first.state.player, 'fish')).toBe(false);
     const entry = first.state.ledger[first.state.ledger.length - 1]!;
     expect(entry.reason).toBe('pickup');
     expect(entry.note).toBe('surprise fish_chest bronze');
     for (const tier of SURPRISE_TIERS)
       for (let seed = 1; seed <= 40; seed++) {
-        const g = landFishChest(first.state, { chest: tier, outcome: 'caught' }, seededRng(seed), 2000)!;
+        const g = landed(first.state, { chest: tier, outcome: 'caught' }, seed, 2000);
         expect(g.opened.first).toBe(false);
         expect(g.opened.loot.length).toBeGreaterThan(0);
         expect(g.state.player.wallet).toEqual(first.state.player.wallet);

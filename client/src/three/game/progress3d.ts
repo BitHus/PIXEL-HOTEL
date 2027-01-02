@@ -51,7 +51,7 @@ import { createFrogNavigator } from './frogPath.ts';
 import { frogCrowds, type XZ } from './guideFrog.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
 import { createFrogTalk } from './frogTalk3d.ts';
-import { createFrogFollow3d } from './frogFollow3d.ts';
+import { createFrogFollow3d, frogFollows } from './frogFollow3d.ts';
 import { createFrogTour3d, FROG_TOUR_EVENT } from './frogTour3d.ts';
 import { guideSpeaksUntil } from './guideVoice.ts';
 import { guideStationClaimed, placedMarkOf, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
@@ -1215,10 +1215,12 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** Every other tap on him while something waits is a chat. */
   let frogAsked = false;
   let tourAt: XZ | null = null;
+  /** ONE FRAWG: while he hops behind you, the one that sits beside you is away. */
+  const frogBehind = (): boolean => follow !== null && frogFollows(tour.along, tourPlace());
   const tourFrame = (now: number): void => {
     tour.tick(now);
     const at = tourPlace();
-    follow?.update(now, tour.along && (at === 'square' || at === 'park' || at === 'garden' || at === 'world'));
+    follow?.update(now, frogBehind());
     // Indoors he sits beside you while his card is up, and stays on his spot until you walk off.
     const me = h.avatar();
     const inside = tour.along && (at === 'tavern' || at === 'cellar' || at === 'room');
@@ -1687,7 +1689,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const fire = storyOn ? hearthSpot() : null;
     const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
     const frogTo = talkAt ?? tourAt ?? (spot && !tour.along && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
-    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, seen.indoors, seen.waiting, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null, frogCrowded);
+    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, seen.indoors && !frogBehind(), seen.waiting, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null, frogCrowded);
     if (!spot || !free) return;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     if (seen.needsEdge && edgeOff(s, seen.size.w, seen.size.h)) {

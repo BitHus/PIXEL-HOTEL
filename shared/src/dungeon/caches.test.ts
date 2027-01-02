@@ -38,14 +38,13 @@ describe('CRYPT COUNTED CACHES: pure rule', () => {
     );
   });
 
-  it('openCache never passes the total and gathers items only (property)', () => {
+  it('openCache never passes the total and leaves the kept items of an older run alone (property)', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 6 }), fc.array(loot, { maxLength: 9 }), (n, opens) => {
-        let s = startCacheFloor(undefined, 1, Array.from({ length: n }, () => ({ opened: false })), null);
-        for (const o of opens) s = openCache(s, o);
-        expect(s.opened).toBe(Math.min(n, opens.length));
-        expect(s.kept.some((l) => l.item === 'gold' || l.item === 'gems' || l.qty <= 0)).toBe(false);
-        for (const item of ['bone', 'crystal']) expect(total(s.kept, item)).toBe(opens.reduce((a, o) => a + total(o, item), 0));
+      fc.property(fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 9 }), loot, (n, opens, kept) => {
+        let s = { ...startCacheFloor(undefined, 1, Array.from({ length: n }, () => ({ opened: false })), null), kept: mergeItems(kept) };
+        for (let i = 0; i < opens; i++) s = openCache(s) as typeof s;
+        expect(s.opened).toBe(Math.min(n, opens));
+        expect(s.kept).toEqual(mergeItems(kept));
       }),
     );
   });
@@ -53,7 +52,7 @@ describe('CRYPT COUNTED CACHES: pure rule', () => {
   it('counts unopened chests (mimics too) plus the stash; a new floor keeps the kept items', () => {
     expect(floorCacheTotal([{ opened: false }, { opened: true }, { opened: false }], { breakableId: 1, chestId: 2 })).toBe(3);
     expect(floorCacheTotal([], null)).toBe(0);
-    const s = openCache(startCacheFloor(undefined, 1, [{ opened: false }], null), [{ item: 'bone', qty: 2 }]);
+    const s = { ...openCache(startCacheFloor(undefined, 1, [{ opened: false }], null)), kept: [{ item: 'bone', qty: 2 }] };
     const next = startCacheFloor(s, 2, [{ opened: false }, { opened: false }], null);
     expect(next).toEqual({ floor: 2, total: 2, opened: 0, kept: [{ item: 'bone', qty: 2 }] });
     expect(cacheLabel(next)).toBe('caches 0/2');
@@ -84,36 +83,38 @@ describe('CRYPT COUNTED CACHES: in the run', () => {
   });
 
   const start = blockCenter(3, 3);
-  /** A run standing on one golden chest, with caches; stepped until it opens (first seed whose chest pays an item). */
-  function openedCacheRun(): DungeonRun {
-    for (let s = 1; s < 200; s++) {
-      let r = testRun({ at: start, chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: start.x, y: start.y }] });
-      r = { ...r, caches: startCacheFloor(undefined, 1, r.chests, null) };
-      r = step(r, [], 100, seededRng(s));
-      if (r.caches!.kept.length > 0) return r;
-    }
-    throw new Error('no chest paid an item');
+  /** A run standing on one golden chest, with caches, one step later. */
+  function takenCacheRun(): DungeonRun {
+    let r = testRun({ at: start, chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: start.x, y: start.y }] });
+    r = { ...r, caches: startCacheFloor(undefined, 1, r.chests, null) };
+    return step(r, [], 100, seededRng(1));
   }
+  const strike = (r: DungeonRun): DungeonRun =>
+    step({ ...r, enemies: [enemyAt(9, start.x + 30, start.y, 'skeleton', 99)], player: { ...r.player, hp: 1 } }, [], 1000, seededRng(1));
 
-  it('opening a chest counts it and notes its items (the same bag as without caches)', () => {
-    const r = openedCacheRun();
-    expect(r.caches!.opened).toBe(1);
+  it('SAVE 95: taking a chest counts it, and nothing of it ever is in the run bag or on the floor', () => {
+    const r = takenCacheRun();
+    expect(r.caches).toMatchObject({ opened: 1, total: 1, kept: [] });
     expect(r.events.some((e) => e.t === 'cache' && e.opened === 1 && e.total === 1)).toBe(true);
-    for (const k of r.caches!.kept) expect(total(bagLoot(r.bag), k.item)).toBeGreaterThanOrEqual(k.qty);
+    const found = r.events.find((e) => e.t === 'chest_found');
+    expect(found).toMatchObject({ chest: 'crypt_golden', x: start.x, y: start.y });
+    expect(found?.t === 'chest_found' && found.loot.length).toBeGreaterThan(0);
+    expect([r.bag.slots, r.bag.gold, r.bag.gems, r.drops ?? [], r.pickups]).toEqual([[], 0, 0, [], []]);
+    // Taken once: standing on the spot gives nothing more.
+    expect(step(r, [], 1000, seededRng(2)).events.some((e) => e.t === 'chest_found')).toBe(false);
   });
 
-  it('death keeps what the caches paid (banked); the rest of the bag is lost; gold still halves', () => {
-    let r = openedCacheRun();
-    const kept = r.caches!.kept;
+  it('a run from before SAVE 95: a death still keeps what its opened caches had paid into the bag; the rest is lost; gold still halves', () => {
+    let r = takenCacheRun();
     r = {
       ...r,
-      enemies: [enemyAt(9, start.x + 30, start.y, 'skeleton', 99)],
-      player: { ...r.player, hp: 1 },
-      bag: { ...r.bag, slots: [...r.bag.slots, { kind: 'material', id: 'bat_wing', qty: 3 }], gold: 40 },
+      caches: { ...r.caches!, kept: [{ item: 'crystal', qty: 2 }] },
+      bag: { ...r.bag, slots: [{ kind: 'material', id: 'crystal', qty: 3 }, { kind: 'material', id: 'bat_wing', qty: 3 }], gold: 40 },
     };
-    r = step(r, [], 1000, seededRng(1));
+    r = strike(r);
     expect(r.status).toBe('dead');
-    for (const k of kept) expect(total(bagLoot(r.banked), k.item)).toBe(k.qty);
+    expect(total(bagLoot(r.banked), 'crystal')).toBe(2);
+    expect(total(bagLoot(r.lost), 'crystal')).toBe(1);
     expect(total(bagLoot(r.banked), 'bat_wing')).toBe(0);
     expect(total(bagLoot(r.lost), 'bat_wing')).toBe(3);
     expect(r.banked.gold).toBe(20);

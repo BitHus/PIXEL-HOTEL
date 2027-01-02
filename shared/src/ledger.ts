@@ -9,7 +9,7 @@ import { foldLedger } from './ledgerFold.ts';
 import { addSeen } from './seen.ts';
 import { addXp } from './levels.ts';
 import { xpFor } from './xp.ts';
-import type { FishSizeCount, FurnitureItem, LedgerReason, MaterialId } from './types.ts';
+import type { ClosedFind, FishSizeCount, FurnitureItem, LedgerReason, MaterialId } from './types.ts';
 
 export interface Change {
   reason: LedgerReason;
@@ -36,6 +36,10 @@ export interface Change {
   notFound?: Partial<Record<MaterialId, number>>;
   /** Fish that come BACK (off a floor, a shelf, out of a pond): how many of a kind are small, large, huge; the rest is medium. */
   fishSizes?: Record<string, FishSizeCount>;
+  /** SAVE 95: closed pouches and chests that go into the bag (each gets its own id here). */
+  addFinds?: Omit<ClosedFind, 'id'>[];
+  /** Closed pouches and chests that are opened (ids). Null result when one is not there: opened already. */
+  removeFinds?: number[];
   note?: string;
 }
 
@@ -106,6 +110,11 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
     onItemUid: null,
   }));
   if (returned.some((r) => state.items.some((i) => i.uid === r.uid))) return null;
+  // Closed finds: taken out and paid for in this one change, so a find can never pay twice.
+  const opened = new Set(change.removeFinds ?? []);
+  const closed = p.closedFinds ?? [];
+  if (opened.size !== (change.removeFinds ?? []).length || [...opened].some((id) => !closed.some((f) => f.id === id))) return null;
+  const found: ClosedFind[] = (change.addFinds ?? []).map((f) => ({ id: nextUid++, ...f }));
   const last = state.ledger[state.ledger.length - 1];
   const addedUids = [...added, ...returned].map((i) => i.uid);
   const entry = {
@@ -119,6 +128,8 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
     ...(Object.keys(clothingDelta).length > 0 ? { clothing: clothingDelta } : {}),
     ...(addedUids.length > 0 ? { furnitureUids: addedUids } : {}),
     ...(remove.size > 0 ? { removedUids: [...remove] } : {}),
+    ...(found.length > 0 ? { findsIn: found.map((f) => f.id) } : {}),
+    ...(opened.size > 0 ? { findsOut: [...opened] } : {}),
     ...(change.note ? { note: change.note } : {}),
   };
   // The Book (step 9e): every gain is a find.
@@ -136,7 +147,7 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
   const leveled = newFinds > 0 ? addXp(p, xpFor({ t: 'book_entry', count: newFinds })) : p;
   const next: GameState = {
     ...state,
-    player: { ...leveled, wallet: { gold, gems }, materials, seen, wardrobe, ...(p.fishSizes || fishSizes ? { fishSizes } : {}) },
+    player: { ...leveled, wallet: { gold, gems }, materials, seen, wardrobe, ...(p.fishSizes || fishSizes ? { fishSizes } : {}), ...(found.length + opened.size > 0 ? { closedFinds: [...closed.filter((f) => !opened.has(f.id)), ...found] } : {}) },
     items: [...state.items.filter((i) => !remove.has(i.uid)), ...returned, ...added],
     nextUid,
     ledger: [...state.ledger, entry],

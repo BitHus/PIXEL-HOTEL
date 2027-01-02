@@ -20,6 +20,7 @@ import { mineBandAt, type MineBandId } from './mineBand.ts';
 import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
 import { loadToad, toadReady } from './toadSkin.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
+import { paidGems } from '../fx/paidGems.ts';
 
 const U = DUNGEON_BLOCK;
 /** GLINT BEETLE: the happy hop when the pickaxe opens the vein it led you to (s), and how fast it turns to you while it waits (1/s). */
@@ -114,6 +115,8 @@ export class MineMobs3d {
   });
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
   readonly gemField: GemField;
+  /** Money the rule paid at once (boss): lands and hops to you as money gems. */
+  readonly paid = paidGems();
   private readonly gemSpots: GemSpot[] = [];
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
@@ -150,6 +153,7 @@ export class MineMobs3d {
     this.dying.length = 0;
     this.mobs.clear();
     this.drops.clear();
+    this.paid.clear();
     this.holds.length = 0;
   }
 
@@ -342,6 +346,7 @@ export class MineMobs3d {
     const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
     // Gem piles (GEM STACKS: one per denomination gem; the rule's magnet pulls them in, flagged `fly`).
     for (const g of run.pickups) spots.push({ id: `p${g.id}`, value: g.qty, x: g.x / U, z: g.y / U, lift: g.fly ? magnetLift(distPx(g.x, g.y)) : 0 });
+    this.paid.spots(t, spots, (x, z) => holdFor(this.holds, x, z, t)?.until ?? t);
     this.gemField.sync(spots, avatar, dtS, t);
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const d = this.dying[i]!;

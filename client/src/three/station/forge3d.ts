@@ -4,6 +4,7 @@
 // (forgeScene3d.ts) and it holds the new bar with the tongs and beats it: two blows for each, the sparks and the sound on the blow. The slots stand in the
 // low panel of the other close looks. Gear keeps the Workshop's Forge tab ('Make gear'). No rules here: stationFit.ts plans, GameAPI.smelt does (the same
 // ore and fee as before).
+import { moneyText } from '../../ui/moneyWord.ts';
 import * as THREE from 'three';
 import { BUILD_CELL, FORGE, getMaterialType, getStall, type BarId, type GameAPI, type Player } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -77,7 +78,7 @@ export function setupForge3d(h: Forge3dHooks) {
     slots: () => {
       const r = recipe();
       return [
-        { slot: 0, icon: r ? materialIconUrl(r.ore) : null, name: r ? getMaterialType(r.ore).name : '', count: FORGE.orePerBar, note: r ? `${r.fee} gems` : 'Ore', act: 'Tap to smelt one more' },
+        { slot: 0, icon: r ? materialIconUrl(r.ore) : null, name: r ? getMaterialType(r.ore).name : '', count: FORGE.orePerBar, note: r ? moneyText(r.fee) : 'Ore', act: 'Tap to smelt one more' },
         { slot: 1, icon: r && made > 0 ? materialIconUrl(r.bar) : null, name: r ? getMaterialType(r.bar).name : '', count: made, note: r ? getMaterialType(r.bar).name : 'Bar', act: 'Tap to make gear', out: true },
       ];
     },

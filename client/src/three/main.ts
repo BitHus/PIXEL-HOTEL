@@ -384,6 +384,7 @@ async function start(): Promise<void> {
     },
     forge: () => (stageOpen('workshop') ? () => progress?.openForge() : null),
     bagOutfit,
+    findOpened: (tier) => { audio3d.surprise(tier); if (!mine.active && !crypt.active) me.c.gesture('cheer', 900); },
     api, ui, panels, menu: hud.menu, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,
     gold: () => gold,
@@ -419,7 +420,8 @@ async function start(): Promise<void> {
     storage: storage3d,
     guideOn: () => progress?.guideOn() ?? true,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
-    surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)), // V5: the chest on the fishing line
+    surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)), // the event chest on the square
+    found: (finds) => void inventory.found(finds),
     castStarted: () => closeSurpriseCard?.(),
     petOut: () => companion?.out() ?? null,
     warm: (o, scene) => void stage.renderer.compileAsync(o, rig.camera, scene as THREE.Scene).catch(() => undefined),
@@ -467,7 +469,7 @@ async function start(): Promise<void> {
   let chestDue = (): boolean => false; // a chest opens or waits (surprise, below)
   const earlySurprises: OpenRequest[] = [];
   const runs = setupRuns3d({
-    surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
+    found: (finds) => void inventory.found(finds),
     api, ui, stage, me, toast, popups, view, rig, places, panels, blocks,
     refresh: () => inventory.refresh(),
     hand: () => inventory.runHand,

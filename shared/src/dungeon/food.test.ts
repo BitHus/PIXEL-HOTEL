@@ -107,7 +107,7 @@ describe('the glowcap spore (own stream: hash of run seed and chest id)', () => 
     const run = { ...testRun({ at: { x: 80, y: 80 }, chests: [chest] }), seed };
     const r = step(run, [], 100, rng);
     expect(r.chests[0]?.opened).toBe(true);
-    return r.bag.slots.some((s) => s.kind === 'material' && s.id === 'glowcap_spore');
+    return r.events.flatMap((e) => (e.t === 'chest_found' ? e.loot : [])).some((l) => l.item === 'glowcap_spore');
   };
 
   it('golden count: 103 of 2000 run seeds give a spore from chest 1 (about 5%, pinned, never reshuffled by other rng use)', () => {

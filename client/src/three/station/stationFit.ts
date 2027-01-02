@@ -1,5 +1,6 @@
 // SLOT + BAG (26 Dec), the pure part: what goes where when an item in the bag is tapped, and why not. The rules themselves stay in shared
 // (taps.ts, casks.ts); this only plans the calls. `full` = nothing, else one short line that says why the item stays in the bag.
+import { moneyText } from '../../ui/moneyWord.ts';
 import { FORGE, getDrinkType, getMaterialType, isBaseDrinkId, isDrinkId, isFoodId, maxSmelts, type BaseDrinkId, type Cask, type DrinkId, type MaterialId, type StashCard, type TapCard } from '@pixel-hotel/shared';
 
 export interface Put { slot: number; qty: number }
@@ -78,7 +79,7 @@ export function fitForge(materials: Partial<Record<MaterialId, number>>, gems: n
   const have = materials[r.ore] ?? 0;
   if (have < FORGE.orePerBar) return no(`${FORGE.orePerBar} ${getMaterialType(r.ore).name.toLowerCase()} make a bar. You have ${have}.`);
   const most = maxSmelts(materials, gems, r.bar);
-  if (most < 1) return no(`This bar costs ${r.fee} gems. You have ${gems}.`);
+  if (most < 1) return no(`This bar costs ${moneyText(r.fee)}. You have ${gems}.`);
   return { puts: [{ slot: 0, qty: (all ? most : 1) * FORGE.orePerBar }] };
 }
 

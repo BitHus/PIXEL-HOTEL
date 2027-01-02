@@ -1,6 +1,7 @@
 // CATALOG in 3D: the 2D catalog panel (ui/catalogPanel) and its buy flows from game/shopPanels.ts: every buy asks first (confirmBuy),
 // then one GameAPI call. Furniture goes into the bag (the first purchase of a game goes straight into placing); a bought floor or wall
 // is put on the room you are in. Packs open with the 2D pack flow.
+import { moneyText } from '../../ui/moneyWord.ts';
 import {
   WORLD_LOCK_ID, isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, SEED_YIELD, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type MaterialId, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
@@ -251,8 +252,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
               ...question, title: label, detail: note + ' This buys seeds only.', price: plan.cost, yes: 'Buy ' + plan.buy,
             }).then(ok => ok ? plan.buy : 0);
           });
-          review.setAttribute('aria-label', 'Review ' + plan.buy + ' seeds for ' + label + ', ' + plan.cost + ' gems');
-          info.append(el('div', 'catalog-sub', plan.buy + (plan.buy === 1 ? ' seed' : ' seeds') + ' for ' + plan.cost + ' gems'));
+          review.setAttribute('aria-label', 'Review ' + plan.buy + ' seeds for ' + label + ', ' + moneyText(plan.cost));
+          info.append(el('div', 'catalog-sub', plan.buy + (plan.buy === 1 ? ' seed' : ' seeds') + ' for ' + moneyText(plan.cost)));
           row.append(review);
         } else if (plan.plant) {
           row.append(el('span', 'catalog-sub', 'Seeds in bag'));

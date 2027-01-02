@@ -3,12 +3,13 @@
 // beaten, fell on floor 1; a fall deeper = the table of the last cleared floor, one tier lower). Every cache of every floor visited open =
 // one extra floor roll, never a higher tier. The player's first one is always bronze with fixed contents. The stairs card shows the odds
 // beforehand (runChestLine). Only an Abandon on floor 1 gives none (whatever happened there), or the door would be a chest machine.
-// Paid straight home by surpriseGrant.ts (ledger 'pickup'), after the run itself is banked. Pure.
+// It goes closed into the bag at home (closedFinds.ts, ledger 'pickup'), after the run itself is banked. Pure.
 
 import type { SurpriseTier } from '../config/surprise.ts';
 import type { GameState } from '../gameState.ts';
 import { runChest, runChestOdds, SURPRISE_TIERS, surpriseOn, type RunEnd, type TierOdds } from '../surprise.ts';
-import { firstSurprisePending, grantSurprise, type RunSurprise } from '../surpriseGrant.ts';
+import { bagFind, type RunFind } from '../closedFinds.ts';
+import { firstSurprisePending } from '../surpriseGrant.ts';
 import type { Rng } from '../types.ts';
 import { allCachesOpen } from './caches.ts';
 import type { DungeonRun } from './run.ts';
@@ -21,15 +22,15 @@ export function runEndOf(r: Pick<DungeonRun, 'place' | 'status' | 'floor' | 'bos
   return { how: r.status === 'left' ? 'left' : 'fell', floor: r.floor };
 }
 
-/** Rolls and pays the chest of a finished run (call once, after finishRun). None = the same state and no rng drawn. */
-export function grantRunChest(state: GameState, run: DungeonRun, rng: Rng, at: number): { state: GameState; opened: RunSurprise | null } {
+/** Rolls the chest of a finished run (call once, after finishRun) and bags it. None = the same state and no rng drawn. */
+export function bagRunChest(state: GameState, run: DungeonRun, rng: Rng, at: number): { state: GameState; find: RunFind | null } {
   const end = runEndOf(run);
-  if (!end || !surpriseOn('run_chest')) return { state, opened: null };
-  const first = firstSurprisePending(state.player.seen, 'crypt');
+  if (!end || !surpriseOn('run_chest')) return { state, find: null };
+  const first = firstSurprisePending(state.player, 'crypt');
   const tier: SurpriseTier = first ? 'bronze' : runChest(end, rng)!.tier;
   const extra = !first && allCachesOpen(run.caches);
-  const g = grantSurprise(state, { source: 'run_chest', tier, first, extraFloorRoll: extra }, rng, at);
-  return { state: g.state, opened: { ...g.opened, depth: run.floor, x: run.player.x, y: run.player.y, left: true, end, ...(extra ? { extraFloorRoll: true as const } : {}) } };
+  const g = bagFind(state, { source: 'run_chest', tier, first, extra }, rng, at);
+  return { state: g.state, find: { ...g.find, depth: run.floor, x: run.player.x, y: run.player.y, left: true, end } };
 }
 
 const oddsText = (odds: TierOdds): string =>

@@ -79,7 +79,7 @@ body:is(.in-crypt3d, .in-mine3d) #ui .run-bar .run-drawer {
   left: 50%;
   right: auto;
   top: auto;
-  bottom: calc(var(--bottom-clear, 64px) + 8px);
+  bottom: max(calc(var(--bottom-clear, 64px) + 8px), calc(var(--bar-h, 64px) + var(--edge, 10px) + 14px + env(safe-area-inset-bottom))); /* above the grip of the taller desktop hotbar too */
   transform: translateX(-50%);
   pointer-events: auto;
 }
@@ -107,5 +107,5 @@ body:is(.in-crypt3d, .in-mine3d) #ui .run-bar .run-drawer {
 }
 /* On a cart depth the wheels of the ore cart stand under the tray. */
 body.in-mine3d #ui .run-bar.cart-here .run-drawer {
-  bottom: calc(var(--bottom-clear, 64px) + 46px);
+  bottom: max(calc(var(--bottom-clear, 64px) + 46px), calc(var(--bar-h, 64px) + var(--edge, 10px) + 52px + env(safe-area-inset-bottom)));
 }

@@ -120,7 +120,9 @@ describe('RT2 a daily run', () => {
       const at = { ...run, player: { ...run.player, x: chest.x, y: chest.y } };
       const out = step(at, [{ t: 'use' }], 0, seededRng(7));
       expect(out.events.some((e) => e.t === 'chest')).toBe(true);
-      return { items: out.bag.slots.reduce((n, s) => n + (s.kind === 'material' ? s.qty : 1), 0), gold: out.bag.gold };
+      const loot = out.events.flatMap((e) => (e.t === 'chest_found' ? e.loot : []));
+      const sum = (money: boolean): number => loot.filter((l) => (l.item === 'gold' || l.item === 'gems') === money).reduce((n, l) => n + l.qty, 0);
+      return { items: sum(false), gold: sum(true) };
     };
     const { daily: _d, ...plain } = base;
     const g = open(base);

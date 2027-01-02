@@ -125,13 +125,13 @@ describe('RT5 puzzle pocket (minePocket.ts)', () => {
     expect(r.dig.hollow!.open).toBe(true);
     expect(hollowLabel(r.dig)).toBe('dig the chest');
     const gems = r.bag.gems;
-    let paid: DungeonRun['events'][number] | undefined;
+    const paid: DungeonRun['events'] = [];
     for (let k = 0; k < 10 && r.dig.kinds[h.chest] === 'hollow_chest'; k++) {
       tapCell(h.chest);
-      paid = r.events.find((e) => e.t === 'hollow_chest') ?? paid;
+      paid.push(...r.events.filter((e) => e.t === 'hollow_chest' || e.t === 'chest_found'));
     }
     expect(r.dig.kinds[h.chest]).toBe('');
-    expect(paid).toEqual({ t: 'hollow_chest', items: MINE_POCKET_CHEST.reduce((n, l) => n + l.qty, 0), pocket: true });
+    expect(paid).toMatchObject([{ t: 'hollow_chest', pocket: true }, { t: 'chest_found', chest: 'mine_pocket', loot: MINE_POCKET_CHEST }]);
     expect(r.bag.gems).toBe(gems);
     expect(hollowLabel(r.dig)).toBeNull(); // the HUD goes back to the tally
   });

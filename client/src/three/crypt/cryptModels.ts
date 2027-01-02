@@ -595,17 +595,6 @@ export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   return proto.clone();
 }
 
-let coinProto: THREE.Group | null = null;
-
-/** A coin that jumps out of an opened chest. What lies on the floor is a drop shape, the same as in the mine (fx/dropShapes.ts dropModel). */
-export function buildCoin(): THREE.Group {
-  if (!coinProto) {
-    coinProto = new THREE.Group();
-    cy(coinProto, 0.11, 0.11, 0.04, mat('gold', 0.25), 0, 0, 0, 12).rotation.x = Math.PI / 2;
-  }
-  return coinProto.clone();
-}
-
 /** Enemy parts the view animates (names): 'body' (squash), 'wingL'/'wingR' (bats). Every mesh gets its own material copy for the flash. */
 export function buildEnemy(kind: EnemyKind, mimic: boolean): THREE.Group {
   const g = new THREE.Group();

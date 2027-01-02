@@ -12,7 +12,7 @@ import type { SkillsView } from './skills.ts';
 import type { StageView } from './staging.ts';
 import type { DogPlace, DogProblem, DogView } from './dog.ts';
 import type { BookTab } from './book.ts';
-import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind, HandSlot, Equipped } from './types.ts';
+import type { BarId, ClosedFind, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind, HandSlot, Equipped } from './types.ts';
 import type { PlacedPlace } from './placedPlaces.ts';
 import type { FishInput, FishSession } from './fishing.ts';
 import type { BaitAim } from './fishBait.ts';
@@ -74,7 +74,8 @@ import type { DailyCryptView } from './dungeon/dailyRun.ts';
 import type { ShopGearId } from './gear.ts';
 import type { MineGearId } from './mineGear.ts';
 import type { GainList } from './gains.ts';
-import type { GrantedSurprise, RunSurprise } from './surpriseGrant.ts';
+import type { GrantedSurprise } from './surpriseGrant.ts';
+import type { OpenedFind, RunFind } from './closedFinds.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
 import type { UndoCell } from './blockUndo.ts';
@@ -350,8 +351,8 @@ export interface RunUpdate {
   result: RunResult | null;
   /** What this call put in the run bag (chest, kill drop, mimic, rock), not what did not fit (step BG3). */
   gains: GainList;
-  /** SURPRISE LADDER V3: the pouches (V4: and the crypt's run chest) this call opened; their contents are in the bag at home already. Missing = none. */
-  surprises?: RunSurprise[];
+  /** The pouches, the mine chest and the crypt's run chest this call put closed in the bag at home (closedFinds.ts). Missing = none. */
+  finds?: RunFind[];
 }
 
 /** The farm as the client sees it (step BG6): counts for the Map card. The plants themselves are in Room.plants. */
@@ -425,8 +426,8 @@ export interface FishUpdate {
   /** F-C WEEKLY WEIGH-IN (weighIn.ts): this week's target fish was landed: whether it is the week's best and the marks it newly passed
    *  (with what each paid). Absent for any other catch. */
   weighIn?: { best: boolean; bestG: number; marks: { id: 'bronze' | 'silver' | 'gold'; prize: string }[] };
-  /** SURPRISE LADDER V5 (fishChest.ts): the line brought up a chest instead of a catch (`caught` is null): opened and paid, as the card shows it. */
-  surprise?: GrantedSurprise;
+  /** SURPRISE LADDER V5 (fishChest.ts): the line brought up a chest instead of a catch (`caught` is null): it is closed in the bag (closedFinds.ts). */
+  chestFound?: ClosedFind;
   /** RARE FINDS (fishFinds.ts): what came up with the catch besides the fish (it is in `gains` too). */
   find?: 'merrow_scale' | 'drowned_star';
   /** V5: a chest was on the line and got away (missed, escaped): the casts it still waits for in this water (0 = gone). */
@@ -618,7 +619,7 @@ export interface GameAPI extends RealmGameAPI {
   // ---------- Step 9: the dungeon, crafting, the Blacksmith ----------
   /** The run in progress, or null. */
   getRun(): Promise<RunView | null>;
-  /** Starts a run: pays the 10 gold key (free under 10 gold) and packs the lunch box (at most 3
+  /** Starts a run: pays the 10 gem key (free under 10 gems, but null while closed finds wait to be opened: bank.ts cryptKey) and packs the lunch box (at most 3
    *  food items from the bag, step 9b). Null if a run is already going. RT2: opts.daily = TODAY'S CRYPT (that day's seed and twist,
    *  the same for everyone; null while DAILY_CRYPT_ENABLED is off). opts.tier = CRYPT TIERS (1 to 5, a harder crypt; honoured only while
    *  that tier is open, cryptTiers.ts cryptTierOpen, else an ordinary run; never with daily). */
@@ -719,6 +720,9 @@ export interface GameAPI extends RealmGameAPI {
   ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }>;
   /** The event chest beside the Midwinter stall (events/midwinterChest.ts): opens it once your three tasks are done; paid in the same step. Null = not there. */
   openMidwinterChest(): Promise<GrantedSurprise | null>;
+  /** SAVE 95: opens closed pouches and chests from the bag (Player.closedFinds ids), in order; each one is taken out and paid in one ledger change.
+   *  What came out per find; an id that is not there (opened already) or that the crypt run going on still holds (DungeonRun.heldFinds) is skipped. */
+  openFinds(ids: number[]): Promise<OpenedFind[]>;
   /** V8: opens a waiting thanks pouch or evening chest (in the tavern only); its things are paid through the ledger in the same step. Null = not there, opened already, or away. */
   openTavernGift(id: number): Promise<GrantedSurprise | null>;
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */

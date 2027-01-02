@@ -214,6 +214,10 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     if (t.opened) r.events.push({ t: 'hollow_open' });
     return;
   }
+  if (kind === 'hollow_chest' && r.bagShut) {
+    p.targetDig = null;
+    return;
+  }
   if (kind === 'hollow_chest' && !d.hollow?.open) {
     r.events.push({ t: 'hollow_locked', cell });
     p.targetDig = null;
@@ -286,12 +290,11 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   if (veinHeart) hooks.addLoot([veinHeart], at);
   cobaltOnBreak(r, cell, kind, now); // ORE NATURES: cobalt hisses
   pouchOnBreak(r, cell, kind, at); // SURPRISE LADDER V3 (its own rng: the drops below roll as before)
-  // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) pays its sure contents (items only).
+  // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) holds sure contents (items only); SAVE 95: it goes closed into the bag.
   if (kind === 'hollow_chest') {
     const pocket = d.hollow?.pocket === true;
-    const loot = hollowChest(pocket);
-    hooks.addLoot(loot, at);
-    r.events.push({ t: 'hollow_chest', items: loot.reduce((n, l) => n + l.qty, 0), ...(pocket ? { pocket: true as const } : {}) });
+    r.events.push({ t: 'hollow_chest', ...(pocket ? { pocket: true as const } : {}) });
+    r.events.push({ t: 'chest_found', chest: pocket ? 'mine_pocket' : 'mine_hollow', loot: hollowChest(pocket), x: at.x, y: at.y });
     return;
   }
   // BIG-MINE-1 SEAM BONUS: the last node of today's seam pays a sure bar at once (items only, never gems).

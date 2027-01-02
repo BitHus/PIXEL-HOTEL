@@ -1,7 +1,7 @@
 // SURPRISE LADDER V3: the closed loot pouches lying in the mine (rules: shared dungeon/minePouch.ts). One carrier model per pouch
 // (fx/surpriseCarrier3d.ts, its tier look): it waits inside the rock until the pickaxe lands, hops out like the ore (fx/lootPop.ts) and
 // lies there with its glint. R21-CHEST-1c: the mine chest of a vault (GroundPouch.chest) is the chest model, standing in the open vault.
-// An opened one disappears here; the shared opening (fx/surpriseOpen3d.ts) takes over on the same spot.
+// A picked up one flies closed to the doll (SAVE 95: into the bag, opened later out of it).
 import * as THREE from 'three';
 import { DUNGEON_BLOCK, SURPRISE_TIER_RANK, type DungeonRun, type GroundPouch } from '@pixel-hotel/shared';
 import { TIER_LOOK } from '../fx/surpriseOpen.ts';
@@ -9,6 +9,8 @@ import { lootPop } from '../fx/lootPop.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 
 const U = DUNGEON_BLOCK;
+/** The flight into the bag (s). */
+const FLY_S = 0.32;
 
 interface View {
   carrier: Carrier3d;
@@ -19,6 +21,7 @@ interface View {
 
 export class MinePouches3d {
   private readonly views = new Map<number, View>();
+  private readonly flying = new Set<{ carrier: Carrier3d; from: THREE.Vector3; scale: number; at: number }>();
   private readonly held = new Map<number, { until: number; fromH: number }>();
 
   constructor(private readonly parent: THREE.Object3D) {}
@@ -30,6 +33,8 @@ export class MinePouches3d {
 
   clear(): void {
     for (const v of this.views.values()) v.carrier.dispose();
+    for (const f of this.flying) f.carrier.dispose();
+    this.flying.clear();
     this.views.clear();
     this.held.clear();
   }
@@ -55,8 +60,22 @@ export class MinePouches3d {
     const ground = run.pouches?.ground ?? [];
     for (const [id, v] of this.views) {
       if (ground.some((p) => p.id === id)) continue;
-      v.carrier.dispose();
       this.views.delete(id);
+      const root = v.carrier.root;
+      if (reduced || !root.visible) v.carrier.dispose();
+      else this.flying.add({ carrier: v.carrier, from: root.position.clone(), scale: root.scale.x, at: t });
+    }
+    for (const f of this.flying) {
+      const k = (t - f.at) / FLY_S;
+      if (k >= 1) {
+        f.carrier.dispose();
+        this.flying.delete(f);
+        continue;
+      }
+      const e = k * k * (3 - 2 * k);
+      const { from } = f;
+      f.carrier.root.position.set(from.x + (run.player.x / U - from.x) * e, from.y + (0.8 - from.y) * e + Math.sin(k * Math.PI) * 0.5, from.z + (run.player.y / U - from.z) * e);
+      f.carrier.root.scale.setScalar(f.scale * (k > 0.6 ? 1 - (k - 0.6) * 1.9 : 1));
     }
     for (const p of ground) {
       let v = this.views.get(p.id);

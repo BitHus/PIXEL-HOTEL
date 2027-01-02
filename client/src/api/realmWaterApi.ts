@@ -173,7 +173,7 @@ export const realmWaterApi = {
       h.commit(paid);
     }
     homeCast.set(h, !body.natural);
-    return castFishChest(s, h.fishChestMemo.realm, 'realm', h.land.player.seen, h.rng); // SURPRISE LADDER V5 (fishChest.ts)
+    return castFishChest(s, h.fishChestMemo.realm, 'realm', h.land.player, h.rng); // SURPRISE LADDER V5 (fishChest.ts)
   },
 
   /** True when the running (or just finished) cast went into a made body. */

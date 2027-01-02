@@ -30,7 +30,7 @@ import {
   type Rng,
 } from '@pixel-hotel/shared';
 import { blockCenter } from '../../../shared/src/dungeon/grid.ts';
-import { openMap } from '../../../shared/src/dungeon/testRun.ts';
+import { enemyAt, openMap } from '../../../shared/src/dungeon/testRun.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -181,18 +181,34 @@ describe('gems in a run through the GameAPI', () => {
     return { ...run, map: openMap(), enemies: [], chests: [], player: { ...run.player, x: at.x, y: at.y }, ...patch };
   };
 
-  it('a chest drops a pile, picking it up is a gain, Leave banks it through the ledger', async () => {
+  it('a foe drops a pile, picking it up is a gain, and it is not in the wallet until the run is banked', async () => {
+    t = 1000;
+    const at = blockCenter(3, 3);
+    const api = open(fresh({ run: handRun({ enemies: [enemyAt(1, at.x + 4, at.y, 'slime', 1)] }) }));
+    await api.dungeonResume();
+    const gains: GainList = (await api.dungeonInput({ t: 'click_enemy', id: 1 }))!.gains.slice();
+    for (let k = 0; k < 10; k++) gains.push(...(await api.dungeonAdvance(100))!.gains);
+    expect(gemsIn(gains)).toBe(GEMS.kill.min * GEM_DROP_MULT);
+    const run = (await api.getRun())!.run;
+    expect(run.bag.gems).toBe(GEMS.kill.min * GEM_DROP_MULT);
+    // Not in the wallet until the run is banked.
+    expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS);
+    ledgerAdds(api);
+  });
+
+  it('the money in a closed chest reaches the wallet when it is opened, through the ledger, once', async () => {
     t = 1000;
     const chest = { id: 1, kind: 'wooden' as const, mimic: false, opened: false, ...blockCenter(3, 3) };
     const api = open(fresh({ run: handRun({ chests: [chest] }) }));
     await api.dungeonResume();
-    const gains: GainList = [];
-    for (let k = 0; k < 6; k++) gains.push(...(await api.dungeonAdvance(100))!.gains);
-    expect(gemsIn(gains)).toBe(GEMS.chest.min * GEM_DROP_MULT);
-    const run = (await api.getRun())!.run;
-    expect(run.bag.gems).toBe(GEMS.chest.min * GEM_DROP_MULT);
-    // Not in the wallet until the run is banked.
+    const found = (await api.dungeonAdvance(100))!.finds!;
     expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS);
+    api.state = { ...api.state, run: { ...api.state.run!, status: 'exit_choice' } }; // it opens once the run is over
+    expect((await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!.result?.status).toBe('left');
+    const [o] = await api.openFinds(found.map((f) => f.id));
+    const gems = o!.loot.filter((l) => l.item === GEMS_GAIN_ID).reduce((a, l) => a + l.qty, 0);
+    expect(gems).toBeGreaterThanOrEqual(GEMS.chest.min * GEM_DROP_MULT);
+    expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS + gems);
     ledgerAdds(api);
   });
 

@@ -10,6 +10,8 @@ import { CRYPT_LIFE_ENABLED, CRYPT_VARIETY_ENABLED, DUOS_ENABLED, ELDER_ENABLED,
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
+import { hasFindsToOpen } from '../closedFinds.ts';
+import { isCryptFloorChest } from '../plainChests.ts';
 import { applyChange } from '../ledger.ts';
 import { grantEarnedHats } from '../hats.ts';
 import type { FoodId, MaterialId } from '../types.ts';
@@ -23,9 +25,18 @@ import { activeGear, workingClothing } from '../equipped.ts';
 import { surpriseOn } from '../surprise.ts';
 import { firstSurprisePending } from '../surpriseGrant.ts';
 
-/** True if the next run is free (the player has less gold than the key costs). */
+/**
+ * The crypt key: 'pay', 'free' for a player who cannot pay it, or 'open_first': too few gems, but with closed finds in the bag that can hold the
+ * gems. Leaving those shut must not keep the crypt free; once they are open the answer is 'pay' or 'free', so nobody is ever locked out.
+ */
+export function cryptKey(state: Pick<GameState, 'player' | 'run'>): 'pay' | 'free' | 'open_first' {
+  if (state.player.wallet.gems >= DUNGEON_KEY_COST) return 'pay';
+  return hasFindsToOpen(state) ? 'open_first' : 'free';
+}
+
+/** True if the next run is free (the player cannot pay the key, and has nothing closed that could). */
 export function runIsFree(state: GameState): boolean {
-  return state.player.wallet.gems < DUNGEON_KEY_COST;
+  return cryptKey(state) === 'free';
 }
 
 /**
@@ -43,6 +54,7 @@ export function packLunch(state: GameState, lunch: readonly string[]): FoodId[] 
   return out;
 }
 
+/** Starts a crypt run. Ask cryptKey first: at 'open_first' the door is shut (LocalGameAPI.dungeonStart refuses). */
 export function startRun(
   state: GameState,
   seed: number,
@@ -98,7 +110,7 @@ export function startMine(state: GameState, seed: number, depth = 1, at?: number
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: activeGear(p), potions: p.potions, skills: bonusesOf(p), worn: workingClothing(p, state.look) }; // M-E: worn mine gear
   const seam = at === undefined ? null : seamAt(at);
-  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, critters: MORE_MOBS_MINE_ENABLED, calm: MINE_CALM_ENABLED, ...(surpriseOn('mine_pouch') || surpriseOn('mine_chest') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
+  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, critters: MORE_MOBS_MINE_ENABLED, calm: MINE_CALM_ENABLED, ...(surpriseOn('mine_pouch') || surpriseOn('mine_chest') ? { pouches: { first: firstSurprisePending(p, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };
 }
 
@@ -119,10 +131,18 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
     materials[id] = (materials[id] ?? 0) + 1;
     broughtBack[id] = (broughtBack[id] ?? 0) + 1;
   }
+  // A given up run leaves the chests it picked up behind; any other end keeps them (they are in the bag at home already).
+  const left: number[] = [];
+  if (run.abandoned && run.place === 'crypt' && Array.isArray(run.heldFinds)) {
+    const held = new Set(run.heldFinds);
+    for (const f of state.player.closedFinds ?? []) {
+      if (isCryptFloorChest(f.source) && held.delete(f.id)) left.push(f.id);
+    }
+  }
   const banked0 =
     applyChange(
       state,
-      { reason: run.place === 'mine' ? 'mine_bank' : 'dungeon_bank', gems: run.banked.gold + run.banked.gems, materials, notFound: broughtBack, addFurniture: furniture, note: `${run.place === 'mine' ? 'mine visit' : 'dungeon run'} ${run.status}` },
+      { reason: run.place === 'mine' ? 'mine_bank' : 'dungeon_bank', gems: run.banked.gold + run.banked.gems, materials, notFound: broughtBack, addFurniture: furniture, ...(left.length > 0 ? { removeFinds: left } : {}), note: `${run.place === 'mine' ? 'mine visit' : 'dungeon run'} ${run.status}` },
       at,
     );
   if (!banked0) return null;

@@ -56,8 +56,19 @@ export interface BuyQuestion {
 
 let open: ((ok: boolean | 'more') => void) | null = null;
 
+let holds = 0;
+/** Another card that stops a run while it is open (ui/findCard.ts). Call the answer once it closes. */
+export function holdWorld(): () => void {
+  holds++;
+  let on = true;
+  return () => {
+    if (on) holds--;
+    on = false;
+  };
+}
+
 /** True while a question is on screen (the crypt's run stands still meanwhile). */
-export const questionOpen = (): boolean => open !== null;
+export const questionOpen = (): boolean => open !== null || holds > 0;
 
 /** Resolves true for one, 'more' for the larger purchase and false on cancellation. */
 export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean | 'more'> {

@@ -84,7 +84,7 @@ TypeScript; npm workspaces client/, server/, shared/. Client: Vite + Three.js, H
 - EACH AREA ITS OWN MOOD, from Art direction (vault) and the area spec. Tavern: ONE medieval tavern, warm wood and candlelight (docs/ART-TAVERN-STYLE.md, docs/team/STUDIO-STYLE.md; those two are for the tavern only). Crypt: cool, but readable. Shared everywhere: dolls, scale, camera, controls, panel style.
 - INDOOR LIGHTING (22 Dec): the approved look stays the reference; small changes are allowed with a before / after sheet.
 - Never squeeze or stretch art to fit. Nothing floats, clips or stands where it makes no sense.
-- Art tools: BLENDER (headless scripts) IS APPROVED BY DEFAULT, no need to ask (owner 22 Dec). Aseprite and PixelLab too; PixelLab within the budget in docs/PLAN-PIXELLAB-ART.md, ask above it. No other art generator without the owner.
+- Art tools: BLENDER (headless scripts) IS APPROVED BY DEFAULT, no need to ask (owner 22 Dec). Aseprite too. PixelLab is NOT used any more (owner 2 Jan 2027): sheet first, then our own pixel tool. No other art generator without the owner.
 - CALM SCREEN (owner 20 Dec): show something only when it matters, one text at a time, nothing overlaps. 360 x 780 first, then 1280 x 800. Touch size at least 44 px.
 - HUD (owner, hard): NO turn buttons (only the small compass), NO stick ring (only under a dragging thumb), NO light button, NO magnifier, a minimal right column, ONE Menu. Inventory slides UP, chat slides DOWN.
 - Hotbar: holds only what the player put there. Tap in the bag = onto the hotbar; hold or right-click = item card. What is in the hand decides; an empty slot is the fist (no punch button).

@@ -7,6 +7,7 @@ import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_M
 import { disposeOwn } from '../core/disposeTree.ts';
 import { magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
+import { paidGems } from '../fx/paidGems.ts';
 import { createMob, type Mob, type MobPose } from '../mobs/createMob.ts';
 import { cryptSkins } from './cryptSkins.ts';
 import { Beat, BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
@@ -140,6 +141,8 @@ export class CryptMobs3d {
   private readonly lights: LootLight[] = [];
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
   readonly gemField: GemField;
+  /** Money the rule paid at once (boss): lands and hops to you as money gems. */
+  readonly paid = paidGems();
   /** READABLE BOSSES: the gold ring while the Bone King is stuck. */
   private readonly openRing: OpenRing3d;
   private readonly gemSpots: GemSpot[] = [];
@@ -187,6 +190,7 @@ export class CryptMobs3d {
     this.burst.at = -9;
     this.mobs.clear();
     this.drops.clear();
+    this.paid.clear();
     this.poofs.length = 0;
   }
 
@@ -575,6 +579,7 @@ export class CryptMobs3d {
       spots.push({ id: `p${g.id}`, value: g.qty, x: g.x / U, z: g.y / U, lift: Math.max(hop, g.fly ? magnetLift(distPx(g.x, g.y)) : 0) });
     }
     for (const id of this.gemBorn.keys()) if (!piles.has(id)) this.gemBorn.delete(id);
+    this.paid.spots(t, spots, () => this.burst.at);
     this.gemField.sync(spots, avatar, dtS, t);
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const d = this.dying[i]!;

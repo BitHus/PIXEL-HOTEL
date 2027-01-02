@@ -1,0 +1,41 @@
+/* THE CARD OF A CLOSED POUCH OR CHEST (ui/findCard.ts): the reward chest panel (surpriseCard.css, activityUi.css), over the shade. It stands on one
+   line at the bottom and grows upwards, so the main button never moves while you open a row of them. */
+#ui .confirm-shade:has(> .find-card) { align-items: end; padding-bottom: 96px; }
+#ui .confirm-shade > .surprise-card.find-card.ui-panel {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  max-height: min(calc(100dvh - 150px), 600px);
+  animation: fc-in 140ms ease-out both;
+}
+@keyframes fc-in { from { opacity: 0; transform: translateY(8px); } }
+#ui .find-card .fc-pic { flex: none; align-self: center; width: 96px; height: 96px; margin-top: 4px; object-fit: contain; image-rendering: pixelated; transition: width 120ms, height 120ms; }
+#ui .find-card.fc-opened .fc-pic { width: 56px; height: 56px; }
+#ui .find-card .fc-note { flex: none; text-align: center; }
+#ui .find-card .fc-foot { flex: none; display: flex; gap: 8px; margin-top: 6px; }
+#ui .find-card .fc-foot > .btn.btn { flex: 1 1 0; min-width: 0; min-height: 48px; }
+#ui .find-card .fc-foot > .btn.fc-main { flex-grow: 1.4; border: 0; border-radius: 8px; background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: #3a1a0c; font-family: inherit; font-size: 15px; cursor: pointer; }
+#ui .find-card .fc-foot > .btn:disabled { opacity: 0.6; }
+#ui .find-card.fc-shake .fc-pic { animation: fc-shake 420ms ease-in-out both; }
+@keyframes fc-shake {
+  0%, 100% { transform: none; }
+  15% { transform: rotate(-9deg); }
+  35% { transform: rotate(9deg); }
+  55% { transform: rotate(-7deg) scale(1.04); }
+  75% { transform: rotate(6deg) scale(1.08); }
+  90% { transform: scale(1.16); }
+}
+#ui .find-card.fc-opened .sc-row { animation: fc-loot 180ms ease-out calc(var(--i, 0) * 45ms) both; }
+@keyframes fc-loot { from { opacity: 0; transform: translateY(-14px) scale(0.92); } }
+@media (max-height: 520px) {
+  #ui .confirm-shade:has(> .find-card) { padding-bottom: 8px; }
+  #ui .confirm-shade > .surprise-card.find-card.ui-panel { max-height: calc(100dvh - 44px); }
+  #ui .find-card .fc-pic, #ui .find-card.fc-opened .fc-pic { width: 40px; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .confirm-shade > .surprise-card.find-card.ui-panel, #ui .find-card.fc-shake .fc-pic, #ui .find-card.fc-opened .sc-row { animation: none; }
+}
+/* A new closed find waits in the bag (inventory3d.ts): a small dot on the Bag button until the bag was open. */
+#ui .hotbar-bag.find-new::before { content: ''; position: absolute; z-index: 1; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ui-accent); box-shadow: 0 0 0 2px #181425; pointer-events: none; }
+#ui .hotbar-bag.find-new { position: relative; }
