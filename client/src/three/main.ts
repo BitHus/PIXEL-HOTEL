@@ -27,7 +27,7 @@ import { setupCat3d } from './cat/cat3d.ts';
 import { setupDog3d, type Dog3d } from './dog/dog3d.ts';
 import { setupCompanion3d, type Companion3d } from './pet/companion3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
-import { setupPhoto3d } from './photo/photo3d.ts';
+import { addPhotoMode } from './photo/photoTile.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { dropEarlyMaker, showMaker, takeEarlyMaker } from './charMaker/earlyMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
@@ -110,7 +110,6 @@ import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
 import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
 import { U } from './kit.ts';
-import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { doorPoint, PARK_SHAPE, standable } from '@pixel-hotel/shared';
 import { worldsLinks } from './game/worldsLinks.ts';
 import { buildParkWorld } from './woods/woodsScene.ts';
@@ -123,9 +122,9 @@ import { onFishIn } from './fx/fishModels3d.ts';
 import { PIECE_FISH } from './models.ts';
 import { onPlaygroundFurniture } from './models/playgroundFurniture.ts';
 import { onShowpiece } from './models/showpieces.ts';
-import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
+import { runTitle3d, titleGone } from './title/titleFlow.ts';
 import { playArrival3d } from './title/arrival3d.ts';
-import { registerShapeWorld, registerWorld } from './world.ts';
+import { registerShapeWorld } from './world.ts';
 import { seasonWatch } from './game/seasonWatch.ts';
 import { townDark } from './square/hourGrade.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
@@ -181,7 +180,6 @@ async function start(): Promise<void> {
   performance.mark('pb-open');
   const game = await openGame3d(storage3d, Date.now, Math.random, () => takeEarlyMaker() ?? showMaker(runCharMaker3d, ui), (a) => { opened = a; a.onTakenOver(showOtherTabCard); }, startChoice(storage3d));
   if (!game.fresh) dropEarlyMaker(); // FIRST LOAD 6: a game was made in another tab while the maker stood here: that one opens
-  else titleStay(SQUARE_WAIT_MS);
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
@@ -198,7 +196,8 @@ async function start(): Promise<void> {
   if (toSquare) placeCode.town().catch(() => undefined);
   // FIRST LOAD 4: that player sees the square first, so his tavern is built when he walks in, and the title's picture stays until the square stands.
   const squareFirst = toSquare && !e2eAll();
-  if (squareFirst) titleStay(SQUARE_WAIT_MS);
+  // FIRST LOAD 7: a saved run opens in the mine or the crypt, so there too the tavern is built when he comes back (runs3d.ts done).
+  const runFirst = runPlace !== null && !e2eAll();
   if (plateTrial) api.commit(plateTrialState(api.state)); // the plate replaces the realm in memory (sandbox: never on the device)
   api.startClock();
   setCameraSnap(loadPrefs(storage3d).cameraSnap); // FREE ROTATION: Free (default) / Snap to quarters, read before any camera exists
@@ -208,12 +207,11 @@ async function start(): Promise<void> {
   performance.mark('pb-stage');
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
   addLamps(stage, room.w / U, room.h / U);
-  // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
-  registerWorld(['farm'], buildFarmWorld);
+  // Outdoor kinds build their own ground (no tavern building): the lakeside, and the old farm once its code is in (game/places3d.ts farmHere).
   registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
   performance.mark('pb-room');
   const checkSeason = seasonWatch();
-  const view = new RoomView3d(stage.scene, room, items, squareFirst);
+  const view = new RoomView3d(stage.scene, room, items, squareFirst || runFirst);
   onPlaygroundFurniture(() => view.redrawLate());
   onShowpiece(() => view.redrawLate());
   onFishIn((id) => Object.values(PIECE_FISH).includes(id) && view.redrawLate());
@@ -352,8 +350,8 @@ async function start(): Promise<void> {
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, stepY: p => me.ground?.(p) || view.barStepY(p), bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
   const rackPanel = setupRackPanel3d({ api, ui, panels, toast, view });
   const bagOutfit = setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), dyed: () => void invRef?.refresh(), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
-  // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
-  setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
+  // I4 PHOTO MODE: a Menu tile; its code comes in at the first tap (photo/photoTile.ts).
+  addPhotoMode({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
 
   /** THE BLOCK REALM (set up later, after the runs): the bag's hooks read it through this. */
   let realmRef: Realm3d | null = null;
@@ -468,7 +466,13 @@ async function start(): Promise<void> {
   let closeSurpriseCard: (() => void) | null = null;
   let chestDue = (): boolean => false; // a chest opens or waits (surprise, below)
   const earlySurprises: OpenRequest[] = [];
+  /** FIRST LOAD 7: the game opened in a saved run: the tavern is built only now; the first view had no furniture to frame, so it is framed again. */
+  const buildHeld = (): void => {
+    view.release();
+    first.arrived(view.room);
+  };
   const runs = setupRuns3d({
+    buildHeld,
     found: (finds) => void inventory.found(finds),
     api, ui, stage, me, toast, popups, view, rig, places, panels, blocks,
     refresh: () => inventory.refresh(),
@@ -537,6 +541,7 @@ async function start(): Promise<void> {
   // The end-to-end tools read the places through __ph3d: every part is set up first (?e2e&lazy keeps the real way in).
   if (e2eAll()) await Promise.all([runs.load('mine'), runs.load('crypt'), runs.load('land'), places.loadTown()]);
   await resumeRun3d(api, runs); // a saved run opens in its own place: its code first, so the tavern never shows in between
+  if (runFirst && !mine.active && !crypt.active) buildHeld(); // it did not open (no line): you are in the tavern
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
   // L2c THE CARNIVAL PET (pet/companion3d.ts): the pet you let out follows you in rooms and on the square; hidden in runs and the land.

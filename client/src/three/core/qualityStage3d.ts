@@ -42,7 +42,7 @@ export interface QualityControl {
   probeFrame(now: number): void;
 }
 
-function readHints(): DeviceHints {
+export function readHints(): DeviceHints {
   const nav = navigator as Navigator & { deviceMemory?: number };
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   return {

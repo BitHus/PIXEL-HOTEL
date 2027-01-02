@@ -50,7 +50,8 @@ import { stageOpen } from './stageStore.ts';
 import { levelLock } from './lockText.ts';
 import { PLACE_LOAD_FAILED } from '../core/lazyPart.ts';
 import { placeCode } from './lazyCode.ts';
-import { registerShapeWorld } from '../world.ts';
+import { registerShapeWorld, registerWorld } from '../world.ts';
+import { REALM_DOOR_ID } from './oneWorld.ts';
 import type { StageId } from '@pixel-hotel/shared';
 import { TRAVEL_PICK_EVENT, TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
@@ -325,6 +326,7 @@ export function setupPlaces3d(h: Places3dHooks) {
         busy = false;
       }
     }
+    if (doorId === REALM_DOOR_ID && !(await farmHere())) return false; // the land door is off: the garden is the old farm
     busy = true;
     try {
       return await beat.through(async () => {
@@ -350,6 +352,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
     if (id === undefined) return;
     if (kind === 'hotel' && !(await townHere())) return; // your suite's door leads onto the Grand Hotel's landing: its code first
+    if (kind === 'farm' && !(await farmHere())) return;
     // TESTER 19 DEC LIVE M3: from the Travel list the park opened with you ON its gate (half in the arch, the near edge of the park
     // under you, the lower third of the screen empty): every way into the park now stands you on the path, as the west road does.
     let spot = at;
@@ -577,6 +580,27 @@ export function setupPlaces3d(h: Places3dHooks) {
   async function openSuite(): Promise<void> {
     await openKind('hotel', true);
   }
+  /** The old farm room's ground is in (the first time under the dusk cover); false = no line, said: he stays where he is. */
+  let farmIn = false;
+  async function farmHere(): Promise<boolean> {
+    if (farmIn) return true;
+    const ask = ++townAsk;
+    try {
+      const farm = await beat.through(placeCode.farm);
+      registerWorld(['farm'], farm.buildFarmWorld);
+      farmIn = true;
+      return ask === townAsk; // he chose something else while it loaded
+    } catch {
+      if (ask === townAsk) toast(PLACE_LOAD_FAILED);
+      return false;
+    }
+  }
+  /** A room of your own by its id (the Room panel's cards). */
+  async function openRoom(...to: Parameters<typeof open>): Promise<void> {
+    const room = to[1]?.room ?? (await api.getRoom(to[0]));
+    if (room?.kind === 'farm' && !(await farmHere())) return;
+    await open(...to);
+  }
   /** THE TOWN (square, great hall, carnival, beach, Grand Hotel) comes in when it is first needed (lazyCode.ts); until then they are null. */
   let townIn = false;
   let townComing: Promise<void> | null = null;
@@ -739,7 +763,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     get current(): Place3d {
       return current();
     },
-    open,
+    open: openRoom,
     openKind,
     toEntrance,
     /** TOOLS 21 DEC: travel like a Worlds card does (its own gates, runs and away places included). */

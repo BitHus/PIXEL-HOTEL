@@ -6,6 +6,7 @@
 .title3d.gone { background: transparent; pointer-events: none; }
 .title3d-play {
   position: absolute; left: 50%; bottom: max(64px, 11vh); transform: translateX(-50%);
+  pointer-events: auto; /* the start picture it may stand in takes no taps (three.html #boot-splash) */
   min-width: 180px; min-height: 64px; padding: 6px 36px;
   font-family: var(--font), sans-serif; font-size: 34px; line-height: 1; color: #fff6e0;
   background: linear-gradient(#e43b44, #a22633); border: 3px solid #3e2731; border-radius: 14px;

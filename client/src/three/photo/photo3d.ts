@@ -1,4 +1,4 @@
-// I4 PHOTO MODE "MY PLACE" (owner IDEAS 3 DEC): a Menu tile (no HUD button) opens a photo overlay: the whole HUD hides, a thin frame, four
+// I4 PHOTO MODE "MY PLACE" (owner IDEAS 3 DEC): a Menu tile (photoTile.ts; this file loads at the first tap) opens a photo overlay: the whole HUD hides, a thin frame, four
 // framing presets, a shutter, a caption toggle, a close X and a Snapshots page. A shot is 2x the view as a PNG with an optional small
 // card "<tavern name> · PocketBarrel"; Save downloads it, Share hands the file to the share sheet (else it downloads). The last 12 stay on
 // this device (IndexedDB, works without it). Nothing is uploaded. No rules here (shared/src/photoMode.ts).
@@ -8,7 +8,6 @@ import { actionKey, el } from '../../ui/dom.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { reducedMotion } from '../kit.ts';
-import type { HudIcon } from '../core/hudIcons.ts';
 import { createPhotoCapture } from './photoCapture.ts';
 import { createPhotoStore, type Snapshot } from './photoStore.ts';
 import './photo3d.css';
@@ -21,7 +20,6 @@ export interface Photo3dHooks {
   renderer: THREE.WebGLRenderer;
   /** The chunky low-resolution look is on (the shot keeps it). */
   pixel(): boolean;
-  addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
 }
 
 export interface Photo3d {
@@ -305,7 +303,6 @@ export function setupPhoto3d(h: Photo3dHooks): Photo3d {
     else close();
   }, true);
 
-  h.addToMenu('photo', 'Photo', 'Photo: hide the screen furniture and take a picture of your place', open);
   return {
     get isOpen() {
       return on;

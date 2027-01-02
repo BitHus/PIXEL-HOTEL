@@ -21,6 +21,22 @@ describe('first load split', () => {
     expect(boot).not.toMatch(/^import '\.\/main\.ts'/m);
   });
 
+  it('no Three.js and no 3D title in the start script: they come in behind the game', () => {
+    for (const f of ['./boot3d.ts', './title/titleFlow.ts', './title/titlePlan.ts', './title/titleSound.ts', './charMaker/earlyMaker3d.ts', './core/buttonSpring3d.ts', './core/quality3d.ts', './core/qualityStage3d.ts']) {
+      expect(read(f), f).not.toMatch(/^import (?!type).*from '(three|[^']*(title3d|kit)\.ts)'/m);
+    }
+    expect(read('./main.ts')).not.toMatch(/from '[^']*(title3d|photo3d|farmScene)\.ts'/);
+  });
+
+  it('the files the moving title used to bring along are fetched once the game is in', () => {
+    expect(read('./boot3d.ts')).toMatch(/game\.then\(\(\) => \{\s*gameIn\(\);\s*if \(!titleSkipped\(\)\) fetchNext\(\);/);
+  });
+
+  it('Play takes taps inside the start picture, which takes none itself (the photo title)', () => {
+    expect(read('../../three.html')).toMatch(/#boot-splash \{[^}]*pointer-events: none/);
+    expect(read('./title/title3d.css')).toMatch(/\.title3d-play \{[^}]*pointer-events: auto/);
+  });
+
   it('starts drawing without a furniture download barrier and listens for both replacements', () => {
     const main = read('./main.ts');
     expect(main).not.toMatch(/loadPlaygroundFurniture|loadShowpiece|LATE_FURNITURE_MS/);
@@ -69,7 +85,7 @@ describe('the start picture (26 Dec)', () => {
   });
 
   it('the title brings no sound code, error card or save rules along: they load behind it', () => {
-    for (const f of ['./boot3d.ts', './title/title3d.ts', './title/titleSound.ts', './title/introText.ts', './core/webglCheck.ts']) {
+    for (const f of ['./boot3d.ts', './title/titleFlow.ts', './title/title3d.ts', './title/titleSound.ts', './title/introText.ts', './core/webglCheck.ts']) {
       expect(read(f), f).not.toMatch(/from '[^']*(audio3d|bootError|introCopy|safeLoad)\.ts'/);
     }
   });

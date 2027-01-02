@@ -2,7 +2,7 @@
 // save; main.ts then takes the other tab over, reads the save as always (openGame3d) and either takes this maker's answer or, when there
 // turns out to be a game after all (another tab made one in the meantime), throws it away. The maker itself writes nothing.
 import type { NewPlayerChoice } from '@pixel-hotel/shared';
-import { titleGone, titleWait } from '../title/title3d.ts';
+import { titleGone, titleWait } from '../title/titleFlow.ts';
 
 type Maker = (parent: HTMLElement, closed?: AbortSignal) => Promise<NewPlayerChoice>;
 

@@ -3,17 +3,16 @@
 // snow in winter or rising embers, the chunky voxel logo (logo3d.ts) dropping in, a Play button. Play = the barrel hops, coins tumble out and the camera
 // eases into the barrel while a warm fade covers the screen; then the game boots (tavern or character maker). Any tap during the
 // drop-in finishes it; any tap during the play-out skips to the end. Own small renderer, fully freed before the game's own.
-// No game rules. Skipped with ?notitle or ?e2e.
+// No game rules. This file is only the moving scene: titleFlow.ts decides whether it comes in, and holds Play, the waiting and the last picture.
 import * as THREE from 'three';
 import { hex, reducedMotion } from '../kit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
 import { tappedCask } from '../models/caskCraft.ts';
-import { INTRO_TEXT } from './introText.ts';
 import { createLogo3d, LOGO_VOXELS } from './logo3d.ts';
 import { BARREL_AT, BARREL_S, createIntroCast, introTake } from './introCast3d.ts';
 import { introFlurry, introGround } from './introSet3d.ts';
 import { titleSound } from './titleSound.ts';
-import './title3d.css';
+import { holdPicture, playButton, SETTLE_MS, showWaiting, titleTag } from './titleFlow.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { frameDue } from '../core/framePace.ts';
 
@@ -22,11 +21,6 @@ const PLAYOUT_S = 1.45;
 const FADE_FROM_S = 0.75;
 /** How much the picture has grown when the play-out ends. */
 const ZOOM = 1.6;
-/** The last picture of the title stays while the game builds its first one (titleGone); after this long it goes anyway, ms. */
-const STAY_MAX_MS = 8000;
-/** One frame for the browser to put that last picture up before the game's start keeps it busy, ms. */
-const SETTLE_MS = 50;
-const GONE_FADE_MS = 300;
 /** The start picture of three.html stays under the title this long while the title fades in over it (title3d.css .coming). */
 const POSTER_FADE_MS = 300;
 const GRAVITY = 9.8;
@@ -43,77 +37,12 @@ const TALL_TILT = 0.09;
 /** The cask's tap points a little past the camera. */
 const CASK_TURN = -0.35;
 
-export function titleSkipped(): boolean {
-  const q = new URLSearchParams(pageSearch());
-  return q.has('notitle') || q.has('e2e');
-}
-
-/** FIRST LOAD (coder 20 Dec): the title runs ONCE per page. The small start script (boot3d.ts) shows it while the game's code still loads;
- *  main.ts's own call then gets the same promise. */
-let shown: Promise<void> | null = null;
-
-/** Shows the title until Play (or a skip) and its play-out; resolves when the game may boot. `ready` (boot3d.ts) = the game's code is in:
- *  Play before that keeps the title on screen with the candle dots, never an empty page. */
-export function runTitle3d(parent: HTMLElement = document.body, ready?: Promise<unknown>): Promise<void> {
-  shown ??= showTitle3d(parent, ready);
-  return shown;
-}
-
-/** The game has something to show (the character maker, the first frame of the tavern): the title's last picture fades away. */
-let leave: (() => void) | null = null;
-let stayTimer = 0;
-/** The first picture takes longer to come (a start on the castle square): the last picture may stay this much longer from now, ms. */
-export function titleStay(ms: number): void {
-  if (!leave) return;
-  window.clearTimeout(stayTimer);
-  stayTimer = window.setTimeout(titleGone, ms);
-}
-export function titleGone(): void {
-  window.clearTimeout(stayTimer);
-  leave?.();
-  leave = null;
-}
-
-/** The new player's character is made and the tavern is not there yet: the title's last picture comes back, until titleGone(). */
-let comeBack: (() => void) | null = null;
-export const titleWait = (): void => comeBack?.();
-
-/** Both ways through Play keep the picture until the maker or the first room is ready. */
-function holdPicture(root: HTMLElement, parent: HTMLElement, cover?: HTMLElement): void {
-  let removing = 0;
-  const fade = (): void => {
-    root.classList.add('coming');
-    removing = window.setTimeout(() => root.remove(), GONE_FADE_MS);
-  };
-  comeBack = () => {
-    if (leave) return;
-    window.clearTimeout(removing);
-    cover?.classList.remove('on');
-    if (!root.isConnected) parent.appendChild(root);
-    void root.offsetWidth; // from clear, so it fades in
-    root.classList.remove('coming');
-    leave = fade; // no longest stay here: the game's code may still be on its way (main.ts starts the clock)
-  };
-  leave = fade;
-  titleStay(STAY_MAX_MS);
-}
-
-function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<void> {
+/** The live title until Play and its play-out; resolves when the game may boot (`ready` = the game's code is in). Called once, by titleFlow.ts. */
+export function showLiveTitle(parent: HTMLElement, ready?: Promise<unknown>): Promise<void> {
   // FIRST LOAD 2 (26 Dec): three.html already shows a picture of THIS scene (#boot-splash, tools/title-poster.mjs). The title fades in over it
   // on the same spot, so the logo stands where it stood (no drop-in on top of a logo that is already there).
   const splash = document.getElementById('boot-splash');
-  if (titleSkipped()) {
-    splash?.remove();
-    return Promise.resolve();
-  }
   const early = document.getElementById('boot-play') as HTMLButtonElement | null;
-  if (early) early.onclick = null;
-  if (splash && early?.disabled) {
-    // Play was already pressed while the modules were loading. No renderer or second tap needed.
-    early.remove();
-    splash.classList.add('title3d', 'gone');
-    return Promise.resolve(ready).then(() => holdPicture(splash, parent));
-  }
   return new Promise((resolve) => {
     const root = document.createElement('div');
     root.className = splash ? 'title3d coming' : 'title3d';
@@ -122,15 +51,8 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
     renderer.toneMappingExposure = 1.25;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     root.appendChild(renderer.domElement);
-    const play = early ?? document.createElement('button');
-    play.removeAttribute('id');
-    play.className = 'title3d-play';
-    play.type = 'button';
-    play.textContent = INTRO_TEXT.play;
-    // INTRO POLISH: one short warm line above Play says what the game is.
-    const tag = document.createElement('div');
-    tag.className = 'title3d-tag';
-    tag.textContent = INTRO_TEXT.titleTag;
+    const play = playButton(early);
+    const tag = titleTag();
     const cover = document.createElement('div');
     cover.className = 'title3d-cover';
     root.append(tag, play, cover);
@@ -290,20 +212,10 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       if (!held) {
         cover.style.opacity = '';
         cover.classList.add('on');
-        showWaiting(true);
+        showWaiting(root, tag, true);
       }
       holdPicture(root, parent, cover);
       setTimeout(resolve, SETTLE_MS);
-    };
-
-    /** The dots and a quiet line where Play was; `late` = they come up only when the wait is long enough to notice. */
-    const showWaiting = (late: boolean): void => {
-      const dots = waitDots();
-      tag.textContent = INTRO_TEXT.opening;
-      tag.setAttribute('role', 'status');
-      tag.classList.remove('gone');
-      root.append(dots, tag);
-      if (late) for (const e of [dots, tag]) e.classList.add('late'); // the browser runs this by itself, also while the page is busy
     };
 
     const startOut = (): void => {
@@ -319,7 +231,7 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       titleSound.frog();
       if (!gameIn) {
         held = true;
-        showWaiting(false);
+        showWaiting(root, tag, false);
       }
       // INTRO POLISH: reduced motion = no hop, no coins, no camera flight: the warm cover fades straight into the game.
       if (reducedMotion() && !held) return finish();
@@ -434,13 +346,4 @@ function showTitle3d(parent: HTMLElement, ready?: Promise<unknown>): Promise<voi
       });
     }
   });
-}
-
-/** Three breathing candle dots where Play was (the same as in three.html's start picture). */
-function waitDots(): HTMLElement {
-  const dots = document.createElement('div');
-  dots.className = 'title3d-dots';
-  dots.setAttribute('aria-hidden', 'true');
-  dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
-  return dots;
 }

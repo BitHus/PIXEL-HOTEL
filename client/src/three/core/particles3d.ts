@@ -3,6 +3,7 @@
 // dust puffs on placing (AF5). No lights, no per-frame allocation (typed arrays, scratch objects). The maths is the pure ParticlePool:
 // time and rng are passed in, so it is testable without a renderer. Effects level: Full on PC, Light on phone (Settings > Effects).
 import * as THREE from 'three';
+import { reducedMotion } from './reducedMotion.ts';
 
 export const PARTICLE_CAP = 200;
 export type EffectsLevel = 'full' | 'light';
@@ -146,9 +147,7 @@ export const CONFETTI_CAP = 120;
 export const CONFETTI_LIFE: [number, number] = [1.1, 1.8];
 
 /** True when the device asks for reduced motion (confetti then spawns nothing). */
-export function reducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+export { reducedMotion };
 
 export class Particles3d {
   readonly pool = new ParticlePool();

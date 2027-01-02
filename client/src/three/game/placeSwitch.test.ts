@@ -71,6 +71,39 @@ it('withdraws the cellar hint when the player goes straight back to the tavern',
   expect(toast.clear.mock.calls[0]![0]).toBe(hint);
 });
 
+describe('the old farm', () => {
+  const farmGame = () => {
+    const s = setup();
+    s.api.getPlayer = async () => ({ hotelRoomId: 1, shopRoomId: 2, farmRoomId: 4, level: 9 });
+    s.api.getRoom = (async (id: number) => room(id, id === 4 ? 'farm' : 'shop')) as never;
+    s.api.enterRoom = async (id: number) => ({ room: room(id, id === 4 ? 'farm' : 'shop'), items: [], avatars: [{ ...AT, look: {} }] });
+    const farm = vi.spyOn(placeCode, 'farm').mockResolvedValue({ buildFarmWorld: () => ({}) } as never);
+    farm.mockClear();
+    return { ...s, farm };
+  };
+  it('its ground is fetched at the first trip, by the map or the Room panel, and once', async () => {
+    const s = farmGame();
+    await s.places.open(2);
+    expect(s.farm).not.toHaveBeenCalled();
+    await s.places.openKind('farm');
+    expect(s.view.room.id).toBe(4);
+    await s.places.openKind('shop');
+    expect(s.view.room.id).toBe(2);
+    await s.places.open(4);
+    expect(s.view.room.id).toBe(4);
+    expect(s.farm).toHaveBeenCalledTimes(1);
+  });
+  it('no line: you stay where you are, and the next try fetches again', async () => {
+    const s = farmGame();
+    s.farm.mockRejectedValueOnce(new Error('no line'));
+    await s.places.openKind('farm');
+    expect(s.view.room.id).toBe(2);
+    expect(s.toast).toHaveBeenCalledWith(PLACE_LOAD_FAILED);
+    await s.places.openKind('farm');
+    expect(s.view.room.id).toBe(4);
+  });
+});
+
 describe('to your land from the castle square', () => {
   let s: ReturnType<typeof setup>;
   let active = false;

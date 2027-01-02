@@ -1,6 +1,6 @@
 // FIRST LOAD (coder 20 Dec, 2nd round 26 Dec, docs/NOTES.md FIRST LOAD): the 3D page's start script. three.html already shows a picture of the
-// title (no script needed); this loads only what the live title needs, shows it over that picture, and then fetches the sound, the error card
-// and the game (main.ts and everything it wires) while the player looks at the title. main.ts repeats the same start calls (each runs once)
+// title (no script needed); this small one (no Three.js in it, 2 Jan) asks for the game first (main.ts and everything it wires), then for the
+// sound and, where that holds nothing up, the moving 3D title (title/titleFlow.ts). main.ts repeats the same start calls (each runs once)
 // and its runTitle3d() gets the title already on screen. Play tapped before the game code is in: the title stays, with the candle dots.
 import '../api/previewStorageInstall.ts';
 // The UI skin and its fonts first, as in main.ts: the title's Play button and line use the game font (var(--font), ui.css).
@@ -12,13 +12,13 @@ import { installButtonSpring } from './core/buttonSpring3d.ts';
 import { freshDevice } from './core/freshDevice.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { webglAvailable } from './core/webglCheck.ts';
-import { runTitle3d, titleSkipped } from './title/title3d.ts';
+import { runTitle3d, titleSkipped } from './title/titleFlow.ts';
 import { loadTitleSound } from './title/titleSound.ts';
 
 let gameIn: () => void = () => {};
 const ready = new Promise<void>((ok) => (gameIn = ok));
 
-// Everything is asked for BEFORE the title is built: building it keeps a slow phone busy for a second, and the line would lie idle.
+// The game is asked for BEFORE the title: on a slow line what is asked first comes in first.
 // The error card first: it must be there when the big download fails.
 const card = import('./core/bootError.ts').catch(() => null);
 // FIRST LOAD 6 (28 Dec): on a device without a save the character maker's code comes before the rest, and Play waits only for that. The game
@@ -37,7 +37,15 @@ if (webglAvailable()) {
     if (makerCode && ui) openEarlyMaker(makerCode.runCharMaker3d, ui);
   }).catch(() => undefined);
 }
-game.then(gameIn).catch(async (e: unknown) => {
+// The doll's fabric and the guide frog, which the moving title brings along: after the photo title they come in now, while the phone builds the
+// first room and the line is free (FIRST LOAD 7). Already here = the browser's own copy.
+const nextFiles = [new URL('./people/rugged/doll-detail.webp', import.meta.url).href, new URL('../assets/models/guide-frog.glb', import.meta.url).href];
+const fetchNext = (): void => nextFiles.forEach((url) => void fetch(url, { priority: 'low' }).catch(() => undefined));
+
+game.then(() => {
+  gameIn();
+  if (!titleSkipped()) fetchNext();
+}).catch(async (e: unknown) => {
   console.error('The game could not load', e);
   const errors = await card;
   if (errors) errors.showBootError(prefixedStorage(browserStorage()));
