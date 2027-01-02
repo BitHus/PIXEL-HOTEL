@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { bagRunFinds, findStacks, openFinds } from './closedFinds.ts';
 import { MINE_HOLLOW_CHEST, MINE_POCKET_CHEST } from './config.ts';
-import { finishRun } from './dungeon/bank.ts';
+import { cryptKey, finishRun } from './dungeon/bank.ts';
 import { blockCenter } from './dungeon/grid.ts';
 import { getLootTable, type Loot, rollLoot } from './dungeon/loot.ts';
 import type { DungeonRun, RunEvent } from './dungeon/run.ts';
@@ -113,6 +113,31 @@ describe('a floor chest goes closed into the bag', () => {
     ]);
     const bare = { ...g.state, player: { ...g.state.player, closedFinds: [{ id: 1, source: 'crypt_wooden' as const, tier: 'bronze' as const, roll: 0 }] } };
     expect(openFinds(bare, [1], 9)).toEqual({ state: bare, opened: [] });
+  });
+
+  it('a damaged one never shuts the crypt door: only damage = ignored, else it pays what can be read', () => {
+    const withLoot = (loot: unknown): GameState => {
+      const s = fresh();
+      const poor = { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 3 }, closedFinds: [{ id: 1, source: 'crypt_wooden' as const, tier: 'bronze' as const, roll: 0, loot: loot as Loot[] }] } };
+      return load(toSaveText(poor, 5));
+    };
+    const broken = [{ item: 'gems', qty: -5 }, { item: 'bone', qty: 0.5 }, { item: 'bone', qty: '2' }, { item: 'bone', qty: 1e12 }, { item: 'no_such_thing', qty: 1 }, { item: 7, qty: 1 }, { qty: 1 }, null, 'bone'];
+    for (const loot of [...broken.map((l) => [l]), broken, 'x', null, {}]) {
+      const s = withLoot(loot);
+      expect([cryptKey(s), findStacks(s.player.closedFinds), openFinds(s, [1], 9)]).toEqual(['free', [], { state: s, opened: [] }]);
+      expect(s.player.closedFinds).toHaveLength(1); // kept in the save, never thrown away
+    }
+    const half = withLoot([...broken, { item: 'bone', qty: 2 }, { item: 'gold', qty: 4 }]);
+    expect(cryptKey(half)).toBe('open_first');
+    const o = openFinds(half, [1], 9);
+    expect(o.opened[0]!.loot.map((l) => [l.item, l.qty])).toEqual([['bone', 2], ['gems', 4]]);
+    expect([o.state.player.wallet.gems, cryptKey(o.state)]).toEqual([7, 'free']);
+  });
+
+  it('whatever the ledger refuses to pay does not shut the door either', () => {
+    const s = bagged(fresh(), event('crypt_wooden', [{ item: 'bone', qty: 1 }])).state;
+    const odd = { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 3 }, materials: { ...s.player.materials, bone: 0.5 } } };
+    expect([openFinds(odd, [1], 9).opened, cryptKey(odd)]).toEqual([[], 'free']);
   });
 });
 

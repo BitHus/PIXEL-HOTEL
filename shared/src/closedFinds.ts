@@ -7,6 +7,7 @@
 import { GEMS_GAIN_ID } from './config.ts';
 import { SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
 import type { DungeonRun } from './dungeon/run.ts';
+import { FURNITURE_TYPES } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { isMaterialId } from './materials.ts';
@@ -18,8 +19,18 @@ import { firstSurprisePending, payOpening, type GrantedSurprise } from './surpri
 import type { ClosedFind, MaterialId, Rng } from './types.ts';
 
 const sourceOf = (id: string): SurpriseSource | undefined => SURPRISE_SOURCES.find((s) => s.id === id);
-/** False for a find out of a newer build: it stays in the bag, closed. */
-const known = (f: ClosedFind): boolean => (SURPRISE_TIERS as readonly string[]).includes(f.tier) && (plainChest(f.source) ? Array.isArray(f.loot) : sourceOf(f.source) !== undefined);
+const FURNITURE_IDS: ReadonlySet<string> = new Set(FURNITURE_TYPES.map((t) => t.id));
+/** Far above any chest: a larger number is damage. */
+const MAX_LINE = 9_999;
+/** What a plain chest can pay. A damaged save can hold lines that are no thing of this game or no count: those are left out. */
+const readable = (loot: unknown): { item: string; qty: number }[] =>
+  (Array.isArray(loot) ? loot : []).filter(
+    (l) => typeof l?.item === 'string' && Number.isInteger(l.qty) && l.qty > 0 && l.qty <= MAX_LINE && (isMoney(l.item) || isMaterialId(l.item) || FURNITURE_IDS.has(l.item)),
+  );
+/** A chest with at least one readable line opens and pays those; with only damage in it, it is ignored. */
+const readableChest = (f: ClosedFind): boolean => Array.isArray(f.loot) && (f.loot.length === 0 || readable(f.loot).length > 0);
+/** False for a find out of a newer build or with only damage in it: it stays in the save, closed and out of sight. */
+const known = (f: ClosedFind): boolean => (SURPRISE_TIERS as readonly string[]).includes(f.tier) && (plainChest(f.source) ? readableChest(f) : sourceOf(f.source) !== undefined);
 
 /** An opened closed find as the client shows it: a container of the ladder, or a plain chest. */
 export type OpenedFind = Omit<GrantedSurprise, 'source'> & { source: ClosedFind['source'] };
@@ -30,7 +41,7 @@ function openPlain(state: GameState, f: ClosedFind, at: number): { state: GameSt
   const addFurniture: string[] = [];
   const loot: SurpriseLoot[] = [];
   let gems = 0;
-  for (const l of f.loot!) {
+  for (const l of readable(f.loot)) {
     if (isMoney(l.item)) gems += l.qty;
     else if (isMaterialId(l.item)) materials[l.item] = (materials[l.item] ?? 0) + l.qty;
     else for (let i = 0; i < l.qty; i++) addFurniture.push(l.item);
@@ -73,8 +84,11 @@ export function openFinds(state: GameState, ids: readonly number[], at: number):
   return { state: s, opened };
 }
 
-/** Closed finds the player could open now (what a newer build left in the save does not count). */
-export const hasFindsToOpen = (state: Pick<GameState, 'player' | 'run'>): boolean => (state.player.closedFinds ?? []).some((f) => known(f) && !state.run?.heldFinds?.includes(f.id));
+/** True when a closed find really opens now: it is tried, so nothing that cannot be opened ever shuts the crypt door. */
+export function hasFindsToOpen({ player, run }: Pick<GameState, 'player' | 'run'>): boolean {
+  const trial = { player, run, items: [], ledger: [], nextUid: 1 } as unknown as GameState; // all that paying a find reads
+  return (player.closedFinds ?? []).some((f) => openFinds(trial, [f.id], 0).opened.length > 0);
+}
 
 /** The crypt run holds what it just put in the bag: an Abandon leaves it behind. The mine has no Abandon: its finds are yours at once. */
 export const holdFinds = (run: DungeonRun, finds: readonly ClosedFind[]): DungeonRun =>
