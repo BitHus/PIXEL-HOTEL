@@ -1,2 +1,0 @@
-- 2 Jan (local). New pictures for the other weapons after real ones: winged spear, boar spear, three axes, oak cudgel and two maces.
-- 2 Jan (local). New hammer picture on the Workshop button and tab, after a real cross-pein hammer.
