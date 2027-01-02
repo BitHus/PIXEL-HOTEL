@@ -1,4 +1,4 @@
-import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, runGlintBlocks, MINE_BLOCKS, RUN_BAG_SLOTS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
+import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, heartGuarded, runGlintBlocks, MINE_BLOCKS, RUN_BAG_SLOTS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
 
 // Use the same non-filler nodes that glint in the mine. Several stacks of one material count once.
 const ores = new Set(MINE_BLOCKS.flatMap((b) => b.drop && !b.filler && !b.unbreakable ? [b.drop.item] : []));
@@ -72,7 +72,7 @@ export function nextProspect(run: DungeonRun, visible: ReadonlySet<number>): num
   const candidates = new Set<number>();
   for (const cell of visible) {
     const kind = run.dig.kinds[cell];
-    if (!kind) continue;
+    if (!kind || heartGuarded(run.dig, cell)) continue;
     const block = getMineBlock(kind);
     if ((block.hard && !run.player.minesMithril) || !block.drop || !ores.has(block.drop.item) || pair.includes(block.drop.item)) continue;
     const at = digCellCenter(cell, run.map.cols);
