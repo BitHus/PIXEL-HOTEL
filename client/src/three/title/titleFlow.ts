@@ -8,8 +8,6 @@ import { INTRO_TEXT } from './introText.ts';
 import { LIVE_BY_MS, readLine, titlePlan } from './titlePlan.ts';
 import { titleSound } from './titleSound.ts';
 
-/** The last picture of the title stays while the game builds its first one (titleGone); after this long it goes anyway, ms. */
-const STAY_MAX_MS = 8000;
 const GONE_FADE_MS = 300;
 /** One frame for the browser to put the last picture up before the game's start keeps it busy, ms. */
 export const SETTLE_MS = 50;
@@ -34,17 +32,9 @@ export function runTitle3d(parent: HTMLElement = document.body, ready?: Promise<
   return shown;
 }
 
-/** The game has something to show (the character maker, the first frame of the tavern): the title's last picture fades away. */
+/** The game has something to show (the character maker, the first frame of the starting place): the title's last picture fades away. */
 let leave: (() => void) | null = null;
-let stayTimer = 0;
-/** The first picture takes longer to come (a start on the castle square): the last picture may stay this much longer from now, ms. */
-export function titleStay(ms: number): void {
-  if (!leave) return;
-  window.clearTimeout(stayTimer);
-  stayTimer = window.setTimeout(titleGone, ms);
-}
 export function titleGone(): void {
-  window.clearTimeout(stayTimer);
   leave?.();
   leave = null;
 }
@@ -67,10 +57,9 @@ export function holdPicture(root: HTMLElement, parent: HTMLElement, cover?: HTML
     if (!root.isConnected) parent.appendChild(root);
     void root.offsetWidth; // from clear, so it fades in
     root.classList.remove('coming');
-    leave = fade; // no longest stay here: the game's code may still be on its way (main.ts starts the clock)
+    leave = fade;
   };
   leave = fade;
-  titleStay(STAY_MAX_MS);
 }
 
 /** The dots and a quiet line where Play was; `late` = they come up only when the wait is long enough to notice. */

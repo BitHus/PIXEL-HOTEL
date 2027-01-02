@@ -122,7 +122,7 @@ import { onFishIn } from './fx/fishModels3d.ts';
 import { PIECE_FISH } from './models.ts';
 import { onPlaygroundFurniture } from './models/playgroundFurniture.ts';
 import { onShowpiece } from './models/showpieces.ts';
-import { runTitle3d, titleGone, titleStay } from './title/titleFlow.ts';
+import { runTitle3d, titleGone } from './title/titleFlow.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld } from './world.ts';
 import { seasonWatch } from './game/seasonWatch.ts';
@@ -180,7 +180,6 @@ async function start(): Promise<void> {
   performance.mark('pb-open');
   const game = await openGame3d(storage3d, Date.now, Math.random, () => takeEarlyMaker() ?? showMaker(runCharMaker3d, ui), (a) => { opened = a; a.onTakenOver(showOtherTabCard); }, startChoice(storage3d));
   if (!game.fresh) dropEarlyMaker(); // FIRST LOAD 6: a game was made in another tab while the maker stood here: that one opens
-  else titleStay(SQUARE_WAIT_MS);
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
@@ -199,7 +198,6 @@ async function start(): Promise<void> {
   const squareFirst = toSquare && !e2eAll();
   // FIRST LOAD 7: a saved run opens in the mine or the crypt, so there too the tavern is built when he comes back (runs3d.ts done).
   const runFirst = runPlace !== null && !e2eAll();
-  if (squareFirst) titleStay(SQUARE_WAIT_MS);
   if (plateTrial) api.commit(plateTrialState(api.state)); // the plate replaces the realm in memory (sandbox: never on the device)
   api.startClock();
   setCameraSnap(loadPrefs(storage3d).cameraSnap); // FREE ROTATION: Free (default) / Snap to quarters, read before any camera exists

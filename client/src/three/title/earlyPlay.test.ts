@@ -20,6 +20,10 @@ it('an early Play skips renderer construction, waits for readiness once and cove
     expect(settled).not.toHaveBeenCalled();
     ready();
     await first;
+    // The main bundle is in, but a saved mine or crypt may still be downloading.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(splash.classList.add).not.toHaveBeenCalledWith('coming');
+    expect(splash.remove).not.toHaveBeenCalled();
     titleGone();
     titleWait();
     await vi.advanceTimersByTimeAsync(500);
