@@ -5,7 +5,7 @@ import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CARNIVAL_PET_IDS, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, STATION_RECIPES, FORGE, GEAR_PIECES, HAND_WEAPONS, getHandWeapon, LOOT_TABLES, MINE_BLOCKS, orderSet, BUG_TYPES, DIG_DEPTH_MAX, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, FISH_TRADES, getFishTrade, WATER_FINDS, RECIPES, ROD_UPGRADES, SHOWPIECES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isCompanionPet, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
-  type ClothingSlot, type GearPiece, type NetType, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
+  type ClothingSlot, type GearPiece, type NetType, type Rank, knowsRecipe } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
 import { starterTool } from './starterTools.ts';
 
@@ -218,10 +218,9 @@ const SLOT_NAMES: Record<ClothingSlot, string> = {
   hair: 'Hair', hat: 'Hat', face: 'Face', top: 'Top', outer: 'Outer layer', back: 'Back', hand: 'Hand', bottoms: 'Bottoms', shoes: 'Shoes',
 };
 
-function gearUse(piece: GearPiece | WateringCanType | NetType): string {
+function gearUse(piece: GearPiece | NetType): string {
   switch (piece.slot) {
     case 'net': return 'Hold it in the mine and tap an insect.';
-    case 'can': return 'You cannot water plants yet.';
     case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. On open land it runs downhill like a little spring for up to ' + REALM_POUR_REACH + ' blocks, then dries to a small puddle.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';
     case 'weapon': return `Tap it on the hotbar to hold it. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;

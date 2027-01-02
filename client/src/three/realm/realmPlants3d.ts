@@ -9,7 +9,7 @@
 // plant no longer bobs (it glints and shows its tag); the pick box stays per plant, so a tap on a crown or trunk still means that plant.
 import * as THREE from 'three';
 import { companionLinks, parseRealmKey, realmGiants, realmKey, realmKeyNeighbours, type Plant, type RealmGiantField } from '@pixel-hotel/shared';
-import { cyl, hex, mat } from '../kit.ts';
+import { hex, mat } from '../kit.ts';
 import type { GrowSpot } from '../blocks/growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from '../blocks/harvestPop.ts';
 import { plantModel, poseGlint, ripeGlint } from '../blocks/plants3d.ts';
@@ -36,21 +36,6 @@ function parseStage(v: string): { stage: 'sprout' | 'small' | 'full'; ripe: bool
   return { stage: stage === 'small' || stage === 'full' ? stage : 'sprout', ripe: ripe === 'true' };
 }
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
-let wetTemplate: THREE.Group | null = null;
-/** FV7 WATERED: a dark wet soil patch at the plant's foot while it is watered in its growth stage (one template, cloned: instanced). */
-function wetPatch(): THREE.Group {
-  if (!wetTemplate) {
-    wetTemplate = new THREE.Group();
-    cyl(wetTemplate, 0.36, 0.36, 0.012, 'walnut', 0, 0.007, 0, 14);
-  }
-  return wetTemplate.clone();
-}
-
-/** FV7: the plant shows the wet soil patch now (watered in the stage it is in; the next stage may be watered again). Pure. */
-export function plantIsWet(plant: Plant, stage: string): boolean {
-  return plant.watered !== undefined && plant.watered === stage;
-}
-
 const boards = new Map<string, { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial }>();
 /** S4: the ripe tag as a camera-facing plane (shared geometry and material per text: instanced, one call per text, not one per plant). */
 function tagBoard(text: string): THREE.Group {
@@ -231,10 +216,9 @@ export class RealmPlants3d {
       const c = parseRealmKey(host);
       if (!c) continue;
       const s = plantState(plant, now);
-      const wet = plantIsWet(plant, s.stage);
       const giant = giantOf.get(host) ?? null;
       const shown = shownSeed(plant); // SPLICE AT ONCE: a spliced plant shows its result, one plant per cell
-      const key = `${shown}:${s.look}:${s.spliced}:${wet}:${giant ?? ''}`;
+      const key = `${shown}:${s.look}:${s.spliced}:${giant ?? ''}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
       // FARM 17 DEC: a stage-up or ripe while this plant was drawn (not a new plant, not entering the land)
@@ -252,7 +236,6 @@ export class RealmPlants3d {
       const spin = c.x * 7 + c.z * 13;
       root.rotation.y = tree ? (spin % 4) * Math.PI / 2 : (spin % 8) * 0.4;
       root.add(plantModel(shown, s.look));
-      if (wet) root.add(wetPatch());
       let glint: THREE.Mesh | null = null;
       let glintRoot: THREE.Group | null = null;
       if (s.ripe) {

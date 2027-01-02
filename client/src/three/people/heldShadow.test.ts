@@ -1,4 +1,4 @@
-// LAND 19 DEC C: the bucket and the watering can cast ONE shadow (their body); every part still draws, other held items keep theirs.
+// LAND 19 DEC C: the bucket casts ONE shadow (its body); every part still draws, other held items keep theirs.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BODY_SHADOW_ONLY, heldModel } from './held3d.ts';
@@ -12,7 +12,7 @@ const meshes = (g: THREE.Object3D): THREE.Mesh[] => {
 };
 
 describe('held item shadows', () => {
-  it('the bucket (full and empty) and the can: one shadow caster, the painted body; the water draws without one', () => {
+  it('the bucket (full and empty): one shadow caster, the painted body; the water draws without one', () => {
     for (const id of BODY_SHADOW_ONLY) {
       const all = meshes(heldModel(id));
       expect(all.length, id).toBe(id === 'bucket_full' ? 2 : 1);

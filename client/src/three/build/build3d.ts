@@ -621,6 +621,11 @@ export function setupBuild3d(h: Build3dHooks) {
       if (sel !== null) {
         const item = view.item(sel);
         const p = item ? aim(s, item.typeId, new Set([sel])) : null;
+        // A wall piece and a tap off the walls: say so, the piece stays selected.
+        if (item && !p && getFurnitureType(item.typeId).wall) {
+          toast('That goes on a wall: tap a wall you can see.');
+          return true;
+        }
         menu.close();
         // A tap on a free spot moves the selected item there (it lands only when it fits).
         if (item && p) {

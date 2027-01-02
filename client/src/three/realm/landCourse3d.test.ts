@@ -10,9 +10,9 @@ describe('courseHand', () => {
   it('takes the mug into a free hand when a run starts', () => {
     expect(courseHand(true, null)).toBe('mug');
   });
-  it('never takes a bucket or can out of the hand', () => {
+  it('never takes a full or empty bucket out of the hand', () => {
     expect(courseHand(true, 'bucket_full')).toBeUndefined();
-    expect(courseHand(true, 'can')).toBeUndefined();
+    expect(courseHand(true, 'bucket')).toBeUndefined();
   });
   it('puts only the mug away when the run ends', () => {
     expect(courseHand(false, 'mug')).toBeNull();

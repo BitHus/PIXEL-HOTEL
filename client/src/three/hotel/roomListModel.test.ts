@@ -11,6 +11,10 @@ describe('Grand Hotel', () => {
     expect(playerRooms(doors, " MILA'S ", null)).toHaveLength(1);
     expect(playerRooms(doors, 'nobody', null)).toHaveLength(0);
   });
+  it('lets the server recheck a full room when the list is stale', () => {
+    expect(playerRooms(doors, 'Pip', null, true)[0]).toMatchObject({ badge: 'Full', full: false });
+    expect(playerRooms(doors, 'Pip', null, false)[0]).toMatchObject({ badge: 'Full', full: true });
+  });
   it('gives one reason in priority order', () => {
     expect(playerLine(false,false,false)).toMatch(/Go online/);
     expect(playerLine(true,false,false)).toMatch(/square/);
@@ -65,6 +69,9 @@ describe('roomsView', () => {
     expect(roomsView(rows, '').rows.map((r) => r.id)).toEqual(['a', 'b']);
     expect(roomsView(rows, ' oak ').rows.map((r) => r.id)).toEqual(['a']);
     expect(roomsView(rows, 'MOON').rows.map((r) => r.id)).toEqual(['b']);
-    expect(roomsView(rows, 'zzz').empty).toContain('zzz');
+  });
+  it('limits the empty message to residents when a player matches', () => {
+    expect(playerForGo([{ name: 'Pip', inside: 0 }], 'Pip')).toBe('Pip');
+    expect(roomsView(rows, 'Pip').empty).toBe('No matching residents.');
   });
 });

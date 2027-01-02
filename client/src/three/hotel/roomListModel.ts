@@ -38,16 +38,17 @@ export function roomsView(all: readonly RoomRow[], query: string): RoomsView {
   const q = query.trim().toLowerCase();
   const rows = all.filter((r) => q === '' || r.name.toLowerCase().includes(q) || r.owner.toLowerCase().includes(q));
   if (rows.length > 0) return { rows, empty: null };
-  return { rows, empty: q !== '' ? `No room named "${query.trim()}".` : ROOMS_EMPTY };
+  return { rows, empty: q !== '' ? 'No matching residents.' : ROOMS_EMPTY };
 }
 
 
-export function playerRooms(rows: readonly OpenDoor[], query: string, again: string | null) {
+export function playerRooms(rows: readonly OpenDoor[], query: string, again: string | null, stale = false) {
   const q = query.trim().toLowerCase();
   return rows.filter(r => (r.name + "'s room").toLowerCase().includes(q))
     .sort((a,b) => Number(b.name === again) - Number(a.name === again) || b.inside - a.inside || a.name.localeCompare(b.name))
     .map(r => ({
-      ...r, full: r.inside >= LIVE_ROOM_MAX, again: r.name === again,
+      // Cached counts still label the card, but only the server can confirm capacity.
+      ...r, full: !stale && r.inside >= LIVE_ROOM_MAX, again: r.name === again,
       badge: r.inside >= LIVE_ROOM_MAX ? 'Full' : r.inside ? String(r.inside) : '',
     }));
 }

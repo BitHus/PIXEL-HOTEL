@@ -268,7 +268,6 @@ export function setupRuns3d(h: Runs3dHooks) {
     dowseProbe: () => null,
     blockUnderFeet: () => null,
     skyDark: () => null, // the sound asks from the first frame
-    canSlot: () => false,
     bucketSlot: () => null,
     select() {},
     walkToPlants() {},

@@ -1,7 +1,7 @@
 // FV5 SEED POUCH + FV6 FIELD CARD (docs/PLAN-FARM-REVIVAL-4DEC.md FV5 / FV6). Pure helpers the client only draws:
 // - fieldCard(): what the small card says when you hold (or punch too early) a plant: its name, the stage, the time left in words,
 //   and up to three plain lines read from the real rules (splice partner + the clue ladder of spliceClue.ts via splicePreview,
-//   companion rows of farmCompanions.ts, watering.ts ONLY while watering is switched on). No spoilers: a new mix never names its result.
+//   companion rows of farmCompanions.ts). No spoilers: a new mix never names its result.
 // - pouchSeeds() / notePouchSeed(): the last seeds you used that you still own (then the rest by count), for the pouch chip.
 // No clock, no rng: `now` is passed in.
 import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
@@ -18,7 +18,6 @@ import { spliceDialogText } from './spliceAsk.ts';
 import { isFoodSeed, isSpliceable, seedGrowMs, seedGrows, seedProduct, seedRank } from './seeds.ts';
 import { isSaplingId } from './treeData.ts';
 import type { Rank, SeedId } from './types.ts';
-import { waterProblem } from './watering.ts';
 
 /** The name of what a seed grows (the crop, the block, the drink ...); a seed that grows furniture or clothes keeps its own name. */
 export function plantName(seed: SeedId): string {
@@ -70,7 +69,7 @@ export interface FieldCard {
   /** "Ready in about 4 min" / "Ripe now". */
   timeText: string;
   ripe: boolean;
-  /** At most three short lines: splice partner + clue, companion, watered (only while watering is on), or how to harvest. */
+  /** At most three short lines: splice partner + clue, companion, or how to harvest. */
   lines: string[];
 }
 
@@ -85,8 +84,6 @@ export interface FieldCardInput {
   now: number;
   /** Player.splicesFound (pair keys): the clue ladder. */
   found: readonly string[];
-  /** Watering is switched on (WATERING_ENABLED or the trial): only then the card says watered / thirsty. */
-  watering: boolean;
   /** FARM 19 DEC C: the craved ids that count now (cravings.ts activeCravings; empty before rank 2). */
   craved?: readonly string[];
   /** FARM 19 DEC C: today's errand (GameAPI getErrand), only its asker and asks are read. */
@@ -173,11 +170,6 @@ export function fieldCard(i: FieldCardInput): FieldCard {
       const c = companionLine(plant.seed, (id) => plantName(id as SeedId));
       if (c) lines.push(`${c}.`);
     }
-  }
-  if (i.watering && !ripe && !plant.with) {
-    const w = waterProblem(plant, now, true);
-    if (w === null) lines.push('Thirsty: water it to grow faster.');
-    else if (w === 'watered') lines.push('Watered.');
   }
   if (ripe) {
     const amount = harvestSeed ? ` (${ripeCountText(ripeCount({ seed: harvestSeed }))})` : '';

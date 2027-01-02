@@ -3,6 +3,20 @@ import { CHAT_TEXT_MAX } from '@pixel-hotel/shared';
 import { CHAT_LOG_MAX, chatRefusedText, createChatBus, rareFindText, type ChatLine } from './chatBus.ts';
 
 describe('chat bus', () => {
+  it('clears history and resets the drawer even for a draft without history', () => {
+    const bus = createChatBus(() => 0);
+    let draft = 'unfinished';
+    bus.onClear(() => { draft = ''; });
+    bus.send('hello');
+    expect(bus.lines).toHaveLength(1);
+    bus.clear();
+    expect(bus.lines).toHaveLength(0);
+    expect(draft).toBe('');
+    draft = 'another draft';
+    bus.clear();
+    expect(draft).toBe('');
+  });
+
   it('posts lines in order to the log and the listeners', () => {
     let t = 100;
     const bus = createChatBus(() => t);

@@ -34,7 +34,7 @@ describe('tool tiers', () => {
       heldModel(id).traverse((o) => { if (o instanceof THREE.Mesh) n += o.geometry.attributes.position.count / 3; });
       return n;
     };
-    for (const id of ['axe', 'shovel', 'can', 'bucket', 'bucket_full', 'broom', 'ladle', 'lantern'] as const) expect(count(id), id).toBeLessThanOrEqual(500);
+    for (const id of ['axe', 'shovel', 'bucket', 'bucket_full', 'broom', 'ladle', 'lantern'] as const) expect(count(id), id).toBeLessThanOrEqual(500);
     for (const [full, lite] of Object.entries(TOWN_TOOLS) as [HeldId, HeldId][]) expect(count(lite), lite).toBeLessThan(count(full) * 0.45);
   });
   it.each(['pickaxe', 'axe'])('keeps one sharp %s drawing, changing only the head material', (tool) => {
@@ -54,6 +54,8 @@ describe('tool tiers', () => {
       return icon.data;
     });
     expect(read(`ui/pixel/icons/${tool}.png`).data).toEqual(icons[2]);
+    const starter = [0x733e39, 0xb86f50, 0xe4a672, 0xead4aa];
+    const copper = [0x733e39, 0xbe4a2f, 0xd77643, 0xe8b796];
     const iron = [0x3a4466, 0x5a6988, 0x8b9bb4, 0xc0cbdc];
     const steel = [0x5a6988, 0x8b9bb4, 0xc0cbdc, 0xffffff];
     const shades = new Set<string>();
@@ -67,8 +69,10 @@ describe('tool tiers', () => {
       expect(tool === 'axe'
         ? x >= 15 && y >= 5 && y <= 22 && (y <= 10 || x >= 17) && (y <= 13 || x >= 18)
         : x >= 11 && y <= 22 && x + y >= 13 && x - y >= 3).toBe(true);
-      expect(new Set(pixels).size).toBe(4);
-      expect(pixels[3]! >>> 8).toBe(steel[iron.indexOf(pixels[2]! >>> 8)]);
+      const shade = iron.indexOf(pixels[2]! >>> 8);
+      expect(pixels[0]! >>> 8).toBe(starter[shade]);
+      expect(pixels[1]! >>> 8).toBe(copper[shade]);
+      expect(pixels[3]! >>> 8).toBe(steel[shade]);
       shades.add(pixels.join());
     }
     expect(shades.size).toBe(4);

@@ -56,6 +56,10 @@ describe('vein hearts in 3D', () => {
     const five = new Set(Array.from({ length: 25 }, (_, i) => i));
     expect(aheadDig(lone({ 11: 'iron', 6: 'iron' }), five, at, { x: 1, y: 0 })).toBe(6);
     expect(aheadDig(lone({ 11: 'iron', 6: 'iron' }), five, at, { x: -1, y: 0 })).toBe(11); // you face it: your choice
+    const guarded = lone({ 11: 'iron', 6: 'iron' });
+    expect(aheadDig(guarded, five, at, { x: -1, y: 0 }, true)).toBe(6);
+    expect(aheadDig(guarded, new Set([11]), at, { x: 1, y: 0 }, true)).toBeNull();
+    expect(aheadDig(lone({ 11: 'iron' }), five, at, { x: -1, y: 0 }, true)).toBe(11);
     expect(aheadDig(lone({ 11: 'iron' }), five, at, { x: 1, y: 0 })).toBe(11);
     expect(heartGuarded(lone({ 11: 'iron' }).dig, 11)).toBe(0);
   });

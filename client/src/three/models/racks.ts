@@ -80,7 +80,7 @@ export function pickRack(g: THREE.Group, w: number): void {
   c.finish(g);
 }
 
-/** TOOL RACK: two sawn ends on block feet, a notched rail; spade, rake, hoe and fork stand in it, a watering can in front. */
+/** TOOL RACK: two sawn ends on block feet, a notched rail; spade, rake, hoe and fork stand in it. */
 export function toolRack(g: THREE.Group, w: number): void {
   const c = new Craft();
   const k = w / 2 - 0.11;
@@ -116,12 +116,6 @@ export function toolRack(g: THREE.Group, w: number): void {
   pole(0.62, 0.42, 'oak');
   c.board(0.26, 0.06, 0.055, 'ironPale', 0.62, 0.37, z, { edge: 0.014 });
   for (const x of [-0.105, 0, 0.105]) c.board(0.038, 0.35, 0.04, 'ironPale', 0.62 + x, 0.05, z, { edge: 0.01, grain: 'y' });
-  // The watering can.
-  c.turn([[0, 0], [0.15, 0], [0.16, 0.03], [0.135, 0.25], [0.11, 0.27], [0, 0.24]], 10, 'pewter', 0.02, 0, 0.27, { tones: ['pewter', 'pewter', 'pewter', 'pewter', 'dark'] });
-  c.band(0.146, 0.09, 0.125, 0.012, 10, 'steel', 0.02, 0, 0.27, 0.142);
-  c.tube([[0.15, 0.07, 0.27], [0.24, 0.15, 0.27], [0.34, 0.3, 0.27]], 0.026, 'pewter', 6);
-  c.turn([[0.025, -0.02], [0.06, 0.035], [0, 0.045]], 8, 'steel', 0.35, 0.31, 0.27, { rot: [0, 0, -0.75] });
-  c.tube([[0.11, 0.25, 0.27], [0.08, 0.38, 0.27], [-0.05, 0.4, 0.27], [-0.17, 0.3, 0.27], [-0.13, 0.1, 0.27]], 0.02, 'steel', 5);
   c.finish(g);
 }
 

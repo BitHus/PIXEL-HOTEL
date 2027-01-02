@@ -4,7 +4,7 @@
 // Told apart by OUTLINE first (32 px, or a phone's doll), then by the colour of the metal. A tool gives no light of its own (owner, 24 Dec).
 // The sheet's copper patch with a gold stud is a repeated mark of its maker: NOT built, on nothing.
 // Upright tools: the grip at the bottom, the business end up. Sword: the fist closes at y = -0.68. Pickaxe, axe, shovel: at y = -0.43.
-// Hanging things (bucket, can, lantern): the bar in the fist lies along x at y = 0, the rest hangs under it.
+// Hanging things (bucket, lantern): the bar in the fist lies along x at y = 0, the rest hangs under it.
 import * as THREE from 'three';
 import { C, ic, line, type Part, type Ramp, type V3 } from './charmGeo.ts';
 import { cutStone, starGem } from './findCharms3d.ts';
@@ -395,26 +395,6 @@ export function bucketParts(full: boolean): ToolPart[] {
       put(block(0.12, 0.2, 0.2, 0.035), IRON, [s * 0.68, -0.74, 0]),
     ]),
     ...handBar(0.36, 0.085),
-  ];
-}
-
-/** The watering can: a round iron pot on a broad foot band, open under a thick rim, an arched handle with a leather grip, a stout spout and
- *  a big rose. */
-export function canParts(): ToolPart[] {
-  const sec = ngon(9);
-  const rose = Math.PI / 4;
-  const at = (d: number, h: number): readonly [number, number] => [1.0 + d * Math.cos(rose) - h * Math.sin(rose), -0.46 + d * Math.sin(rose) + h * Math.cos(rose)];
-  const arm = (s: number): ToolPart => put(bar([[s * 0.28, 0, 0.075, 0.1, 1.15], [s * 0.47, -0.14, 0.075, 0.1, 1.05], [s * 0.52, -0.76, 0.075, 0.1, 0.85]], SQ, [0, 2], true), IRON);
-  return [
-    // up the outside, over the rim, down to the dark inside
-    put(col([[-1.42, 0.6, 0.6, 0.6], [-1.25, 0.6, 0.6, 0.9], [-1.22, 0.54, 0.54, 1.1], [-0.76, 0.49, 0.49, 0.95], [-0.74, 0.56, 0.56, 0.75], [-0.62, 0.56, 0.56, 1.1], [-0.62, 0.46, 0.46, 1.3], [-0.84, 0.43, 0.43, 0.35]], sec), C.steel),
-    put(bar([[0.34, -1.14, 0.2, 0.17, 0.75], [0.66, -0.88, 0.14, 0.13, 0.95], [0.96, -0.5, 0.11, 0.11, 1.1]], ngon(6)), C.steel),
-    put(bar([[...at(-0.08, 0), 0.1, 0.1, 0.75], [...at(0.1, 0), 0.28, 0.28, 0.95], [...at(0.18, 0), 0.28, 0.28, 1.2]], ngon(8, Math.PI / 8)), C.silver),
-    ...([[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]] as const).map(([h, z]) => put(bar([[...at(0.14, h), 0.04, 0.04], [...at(0.19, h), 0.04, 0.04]]), C.ink, [0, 0, z])),
-    arm(-1), arm(1),
-    ...handBar(0.32, 0.1),
-    // the ear at the back, for tipping it (carried by the leather on top)
-    put(bar([[-0.46, -0.66, 0.08, 0.088, 1.15], [-0.86, -0.6, 0.08, 0.088, 1.2], [-1.05, -0.8, 0.08, 0.088, 1.1], [-0.98, -1.1, 0.08, 0.088, 0.95], [-0.52, -1.32, 0.08, 0.088, 0.75]], SQ, [0, 4], true), IRON),
   ];
 }
 

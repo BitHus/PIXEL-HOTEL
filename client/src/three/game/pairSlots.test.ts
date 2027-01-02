@@ -64,7 +64,7 @@ describe('pinning both parent stacks', () => {
     expect(result.hotbar[5]).toBe('planks');
   });
 
-  it('leaves room for the can and bucket on a full phone bar', () => {
+  it('leaves room for a shortcut and the bucket on a full phone bar', () => {
     const result = pin(layout('stone', 'chair', 'table', 'planks', 'dock_planks', 'oak_stairs'), 2);
     expect(result.hotbar[0]).toBe('stone');
     expect(result.hotbar[5]).toBe('oak_stairs');

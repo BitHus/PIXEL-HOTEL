@@ -76,10 +76,7 @@ export interface Inventory3dHooks {
   showPlaced?(id: string): boolean;
   /** THE BLOCK REALM: true while every block and seed works where the player is (no room kind greys them out). */
   anywhere?(): boolean;
-  /**
-   * REALM WATER 3D + FV7: the held TOOLS shown in the hotbar's last empty slots (the realm's bucket in the last one, the watering can
-   * before it; never saved in the layout). `full` = the water marker. Empty = none.
-   */
+  /** The bucket occupies the last empty hotbar slot on the player's land. Its slot is never saved in the layout. */
   toolSlots?(): HotbarTool[];
   /** A tool went into the hand (its id) or was put away (null). */
   pickTool?(id: string | null): void;
@@ -91,7 +88,7 @@ export interface Inventory3dHooks {
   companion?: { out(): string | null; toggle(id: string): Promise<void> };
 }
 
-/** One hotbar tool slot (REALM WATER 3D bucket, FV7 watering can): its tool id for pickTool, its name, icon, water marker and tip. */
+/** One hotbar tool slot (REALM WATER 3D bucket): its tool id for pickTool, its name, icon, water marker and tip. */
 export interface HotbarTool {
   id: string;
   name: string;
@@ -180,8 +177,8 @@ export function toolNow(id: string, rows: readonly { id: string; kind: string }[
   return (slot && rows.find(r => r.kind === 'tool' && toolSlotOf(r.id) === slot)?.id) || id;
 }
 
-/** A tool the doll can hold: a tap on its bar slot takes it or puts it away in every place (S27c-1); only the can and bucket need land. */
-export const holdableTool = (id: string): boolean => !!handTool(id) || id === 'bucket' || id === 'watering_can';
+/** A tool the doll can hold: a tap on its bar slot takes it or puts it away in every place (S27c-1). Only the bucket needs land. */
+export const holdableTool = (id: string): boolean => !!handTool(id) || id === 'bucket';
 
 export async function setupInventory3d(h: Inventory3dHooks) {
   const { api, toast, panels } = h;
@@ -205,12 +202,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAwayNotice = null;
     }
   }
-  /** REALM WATER 3D + FV7: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
+  /** REALM WATER 3D: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
   let toolAt = new Map<number, string>();
   let toolHeld: string | null = null;
   /** The hand of the save is read once, on the first refresh. */
   let handRead = false;
-  /** The can and the bucket only work on your land: elsewhere they wait in the hand, and the land gets them back on the way in. */
+  /** The bucket only works on your land and stays in hand elsewhere. */
   let waterLive = false;
   /** WEAPONS IN THE HAND: the bag row of the weapon last held (null = the sword you forged). */
   let weaponNow: string | null = null;
@@ -292,12 +289,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   async function pinQuick(id: string): Promise<void> {
     if (reserving) await reserving;
     if ([...toolAt.values()].includes(toolKey(id))) return;
-    setQuick(id);
     const visible = row;
     const tools = h.toolSlots?.() ?? [];
     const reserve = tools.length;
     const tool = tools.findIndex(t => t.id === toolKey(id));
     const need = (tool < 0 ? reserve + 1 : reserve - tool) - visible.filter(v => !v).length;
+    // A full bar only makes room for something you use from it (a tool, your pet): a tap on food or clothes never moves a stack.
+    if (need > 0 && !isCompanionPet(id) && !stacks.some(e => e.id === id && e.kind === 'tool')) return;
+    setQuick(id);
     if (need > 0) {
       const targets = visible.map((v, i) => v && i !== selected ? i : -1).reverse().filter(i => i >= 0);
       reserving = (async () => {
@@ -331,15 +330,15 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     paintBar(); // marks its slot too, also on the bar of a run (S27b-2: a second look here knew only the bar outside a run)
   }
-  const toolKey = (id: string): string => id === 'bucket' ? '@bucket' : id === 'watering_can' ? '@can' : id;
-  const gearId = (id: string): string => id === '@bucket' ? 'bucket' : id === '@can' ? 'watering_can' : id;
+  const toolKey = (id: string): string => id === 'bucket' ? '@bucket' : id;
+  const gearId = (id: string): string => id === '@bucket' ? 'bucket' : id;
   const equipped = (id: string): boolean => h.bagOutfit.wearing(id) || material === id || toolHeld === toolKey(id)
     || (material === null && selected !== null && row[selected] === id);
   const action = (e: InvEntry): string | null => {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
     if (h.companion && isCompanionPet(e.id)) return h.companion.out() === e.id ? 'Put away' : 'Let out';
     if (e.kind !== 'tool' || (browsing() && !beachTool(e))) return null;
-    if (!handTool(e.id) && e.id !== 'bucket' && e.id !== 'watering_can') return null;
+    if (!holdableTool(e.id)) return null;
     if (equipped(e.id)) return 'Put away';
     return toolWorksAt(e.id, spot()) ? 'Equip' : null; // TOOLS 21 DEC: elsewhere a double-tap opens its card ('Go there')
   };
@@ -368,7 +367,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       return;
     }
     const key = toolKey(e.id);
-    const water = key === '@bucket' || key === '@can';
+    const water = key === '@bucket';
     if (water && toolHeld !== key && !h.toolSlots?.().some(t => t.id === key)) return toast('Use this tool on your land.');
     // Putting a hand-only tool away moves no stack.
     if (toolHeld !== key && quickId !== e.id && ![...toolAt.values()].includes(key)) await pinQuick(e.id);
@@ -487,7 +486,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const r = run();
       if (r) return runTap(r, rendered[index] ?? null);
-      if (mouse.matches && drawer.movePicked(index)) return;
+      if (drawer.movePicked(index)) return;
       // L2c: a pet on the hotbar: a tap lets it out or puts it away (it never goes into the hand), on the square too: it follows you there.
       const pet = rendered[index];
       if (pet && h.companion && isCompanionPet(pet.id)) return void equip(pet);
@@ -617,6 +616,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     equip: e => void equip(e),
     quick: e => pinQuick(e.id),
     slots: () => rendered,
+    isQuick: id => (id === quickId || beside.includes(id)) && rendered.some(s => s?.id === id),
     clearQuick: e => {
       if (beside.includes(e.id)) setBeside(beside.filter(x => x !== e.id));
       else if (e.id !== quickId) {

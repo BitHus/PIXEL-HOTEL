@@ -30,7 +30,9 @@ describe('live chat model (S3 client)', () => {
     expect(m.isMuted(2)).toBe(true);
     expect(m.bubble(2, 1)).toBeNull();
     expect(m.apply(line(2, 12, 'two'), 1, 0)).toBeNull();
+    expect(m.lastLineId(2)).toBe(11);
     m.apply({ t: 'mute_state', sid: 2, on: false }, 1, 0);
+    expect(m.bubble(2, 1)).toBeNull();
     expect(m.apply(line(2, 13, 'three'), 1, 0)?.text).toBe('three');
   });
 

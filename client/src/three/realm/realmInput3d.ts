@@ -104,7 +104,6 @@ import { rayBlock } from './realmMesher.ts';
 import type { RealmWalker } from './realmWalker.ts';
 import { BUCKET_TOOL } from './realmWater3d.ts';
 import { StairMatch, stairSample, stairTool } from './stairMatch.ts';
-import { CAN_TOOL } from './realmWatering3d.ts';
 import { redirectSweep, startSweep, sweepOver, sweepTarget, type SweepLook, type SweepQueue } from './sweepQueue.ts';
 
 /** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
@@ -126,10 +125,9 @@ export const PICK_REST_S = 1;
 /** The rod's button looks this far around the feet for water (cells). */
 const ROD_REACH = 3;
 
-export type RealmToolKind = 'fist' | 'block' | 'seed' | 'bucket' | 'can';
-export const toolKind = (tool: string | null): RealmToolKind => (tool === null ? 'fist' : tool === BUCKET_TOOL ? 'bucket' : tool === CAN_TOOL ? 'can' : isSeedId(tool) ? 'seed' : 'block');
-/** The bucket and the watering can act through the water hook (realmWater3d / realmWatering3d): they never punch, place or show a ghost. */
-export const handTool = (kind: RealmToolKind): boolean => kind === 'bucket' || kind === 'can';
+export type RealmToolKind = 'fist' | 'block' | 'seed' | 'bucket';
+export const toolKind = (tool: string | null): RealmToolKind => (tool === null ? 'fist' : tool === BUCKET_TOOL ? 'bucket' : isSeedId(tool) ? 'seed' : 'block');
+export const handTool = (kind: RealmToolKind): boolean => kind === 'bucket';
 
 export interface RealmInputHooks {
   slideTree?(at: Screen, hit: Face | null): boolean;
@@ -367,7 +365,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const b = body();
     if (!g || !w || !b) return null;
     const kind = toolKind(tool);
-    if (handTool(kind)) return null; // the bucket and the can aim by themselves (realmWater3d / realmWatering3d action)
+    if (handTool(kind)) return null; // the bucket aims through realmWater3d
     if (kind === 'block' && motion && !motion.grounded && !steering) return airTarget();
     if (picking) {
       if (kind === 'fist' && Math.hypot(b.x - picking.x, b.z - picking.z) < KEEP_MOVE) {
@@ -490,7 +488,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const f = feet();
     if (!g || !f) return 'far';
     const kind = toolKind(tool);
-    if (handTool(kind)) return 'far'; // only without the water hook: the bucket and the can never punch or place
+    if (handTool(kind)) return 'far'; // only without the water hook: the bucket never punches or places
     if (swimOn(g, hit) && !deckTap(hit)) return 'walk'; // SWIM 26 DEC: a block still builds on the water; the rod and the bucket had their turn
     const near = inRealmReach(f, hit, h.bonus());
     const walk = tapWalkOn(h.moveMode());
@@ -776,7 +774,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return;
     }
     const punch = kind === 'fist' || seedPunchOn(t);
-    if (kind === 'seed' && !punch && seedPunched && !rested) return; // still tapping Punch: the seeds stay in the hand
+    if (kind === 'seed' && !punch && seedPunched && !rested) {
+      if (!repeated) h.toast('Pause a moment, then plant.'); // still tapping Punch: the seeds stay in the hand
+      return;
+    }
     seedPunched = kind === 'seed' && punch;
     const b = body();
     if (b) kept = { t, x: b.x, z: b.z };

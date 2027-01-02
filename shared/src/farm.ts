@@ -1,12 +1,12 @@
 // The farm (brief section 10b, step BG6): free-form. Seeds are planted on SOIL cells (floor cells painted
 // with the 'soil' style) of a farm room, one plant per cell; a plant blocks its cell like a small block.
 // It grows in 3 stages in real time (sprout, small plant, fully grown), also while the game is closed:
-// Plant.plantedAt / readyAt are on the same clock as `now`, which is passed in (no Date.now here). No
-// watering, no rotting: a fully grown plant waits until it is punched. A punch on a grown plant harvests it
+// Plant.plantedAt / readyAt are on the same clock as `now`, which is passed in (no Date.now here).
+// No rotting: a fully grown plant waits until it is punched. A punch on a grown plant harvests it
 // (SEED_YIELD blocks or crops by rank, a chance for the seed back, a chance for gems); an unripe plant is
 // never harmed. Everything that changes the bag or the wallet goes through ledger.applyChange. Pure.
 
-import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
+import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE } from './config.ts';
 import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf, spliceBlockSeedChanceOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { cellProblem, inReach, roomOf, withRoom, type BlockContext, type BlockProblem } from './blocks.ts';
@@ -242,7 +242,7 @@ export function harvestPlant(plant: Plant, rng: Rng, owned: readonly string[] = 
     clothing: grows.kind === 'clothing' ? grows.id : null,
     seedBack: seedQty > 0,
     seedQty,
-    gems: blockSeed || (plant.watered && !WATER_HARVEST_GEMS) ? 0 : gemDrop('harvest', rank, rng, skills), // FV20: a watered plant pays no gems
+    gems: blockSeed || plant.watered ? 0 : gemDrop('harvest', rank, rng, skills), // Keep the original payout for legacy accelerated plants.
     result: null,
     recipe: null,
   };

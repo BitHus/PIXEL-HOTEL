@@ -630,7 +630,7 @@ export interface LedgerEntry {
 }
 
 /** The one hand holds the tool of a slot (every forge slot but the armor). */
-export type HandSlot = 'weapon' | 'pickaxe' | 'net' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket' | 'can';
+export type HandSlot = 'weapon' | 'pickaxe' | 'net' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket';
 /** What you can dress for (kits, and the clothing bonuses of package 3). */
 export type WearActivity = 'fishing' | 'mining' | 'fighting' | 'chopping' | 'farming' | 'tavern';
 /** The look fields that hold a worn piece of clothing. */
@@ -653,7 +653,8 @@ export interface Equipped {
 }
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
- *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
+ *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it.
+ *  Old saves can still own watering_can. */
 export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'basic_net' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'merrow_rod' | 'star_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId | WeaponId;
 /** WEAPONS IN THE HAND (shared/data/weapons.json, weapons.ts): kept in Player.gear beside the sword ladder; Equipped.weapon says which one you hold. */
 export type WeaponId = 'tavern_sword' | 'woodland_axe' | 'oak_cudgel' | 'boar_spear' | 'harbour_cutlass' | 'bearded_axe' | 'flanged_mace' | 'winged_spear' | 'thorn_mace' | 'gravemoon_axe';

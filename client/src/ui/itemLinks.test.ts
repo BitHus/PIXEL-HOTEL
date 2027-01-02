@@ -96,7 +96,6 @@ describe('itemLinks', () => {
   it('explains the tools you hold and the forge upgrade path', () => {
     for (const piece of GEAR_PIECES) expect(itemFacts(piece.id).line, piece.id).not.toBe('An item.');
     expect(itemFacts('bucket').line).toMatch(/fill.*pond/);
-    expect(itemFacts('watering_can').line).toBe('You cannot water plants yet.');
     expect(itemFacts('iron_pickaxe').line).toContain('hold it for the mine');
     expect(itemLinks('iron_pickaxe').madeFrom.some(l => l.id === 'copper_pickaxe')).toBe(true);
     expect(itemLinks('copper_pickaxe').usedIn.some(l => l.id === 'iron_pickaxe')).toBe(true);

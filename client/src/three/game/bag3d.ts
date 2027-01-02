@@ -12,8 +12,8 @@ import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupCatalog3d } from './catalog3d.ts';
 import { setupInventory3d, type HotbarTool, type Inventory3dHooks } from './inventory3d.ts';
 import type { Prebuild } from '../models/prebuild.ts';
-import { bucketIconUrl, gearIconUrl } from '../../ui/itemIcon.ts';
-import { BUCKET_TOOL, CAN_TOOL } from '../realm/realmTools.ts';
+import { bucketIconUrl } from '../../ui/itemIcon.ts';
+import { BUCKET_TOOL } from '../realm/realmTools.ts';
 
 export interface Bag3dHooks {
   holdTool(id: import('../people/look3d.ts').HeldId | null): void;
@@ -77,12 +77,10 @@ export async function setupBag3d(h: Bag3dHooks) {
       return ok;
     },
     anywhere: () => h.realm()?.active === true,
-    // REALM WATER 3D: the forged bucket sits in the hotbar's last empty slot while in the realm (no new button); FV7: the forged
-    // watering can (while watering is on) in the empty slot before it.
+    // REALM WATER 3D: the forged bucket sits in the hotbar's last empty slot while in the realm.
     toolSlots: () => {
       const realm = h.realm();
       const out: HotbarTool[] = [];
-      if (realm?.canSlot()) out.push({ id: CAN_TOOL, name: 'Watering can', icon: gearIconUrl('watering_can'), full: false, title: 'Watering can: tap a young plant' });
       const b = realm?.bucketSlot() ?? null;
       if (b) out.push({ id: BUCKET_TOOL, name: 'Bucket', icon: bucketIconUrl(b.full), full: b.full, title: `Bucket (${b.full ? 'full of water' : 'empty'})` });
       return out;

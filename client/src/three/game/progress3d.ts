@@ -276,7 +276,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         .map(([b, n]) => `${n} ${getMaterialType(b as never).name}`)
         .join(' and ')}.`;
       // A free first tier costs nothing and replaces nothing: one tap takes it.
-      if (!isBasicTool(piece.id) && !(await confirmBuy(ui, { name: piece.name, detail, price: null, yes: 'Forge' }))) return;
+      if (!isBasicTool(piece.id) && !(await confirmBuy(ui, { name: piece.name, detail, price: null, noPrice: true, yes: 'Forge' }))) return;
       const seenBefore = (await api.getPlayer()).seen;
       const ok = await api.forge(piece.id);
       if (ok) {

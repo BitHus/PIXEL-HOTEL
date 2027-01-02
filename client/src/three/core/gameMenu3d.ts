@@ -190,7 +190,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
       close();
     } else if ((e.key === 'm' || e.key === 'M') && !e.repeat) {
       if (isOpen) close();
-      else open();
+      else if (!document.querySelector('.confirm-shade')) open(); // not behind an item card or a question
     }
   }, true);
 
