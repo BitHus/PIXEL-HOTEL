@@ -3,12 +3,31 @@ import { BUILD_CELL, createRoom, HOTEL_LOBBY_ID, liveRoomSpace, liveSpaceDef, se
 import { BLOCK_H } from '../blocks/blockLayout.ts';
 import { describe, expect, it } from 'vitest';
 import {
-  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, pickDrawn, REMOTE_SNAP_PX, remoteMove, seatUidAt, WALK_SEND_GAP_MS, WalkThrottle,
+  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, pickDrawn, refusalAction, REMOTE_SNAP_PX, remoteMove, seatUidAt, WALK_SEND_GAP_MS, WalkThrottle,
 } from './onlineSpace.ts';
 import type { RemoteAvatar } from './presence.ts';
 import { RemoteAvatars3d } from './remoteAvatars3d.ts';
 
 const look = { ...START_LOOK };
+it('ends only a denied visit, leaving own rooms and temporary retries alone', () => {
+  expect(refusalAction('room:bee', 'bee', { code: 'no_space' })).toBe('leave');
+  expect(refusalAction('room:bee', 'bee', { code: 'no_space', joinThrottled: true })).toBeNull();
+  expect(refusalAction('room:bee', 'bee', { code: 'space_full' })).toBeNull();
+  expect(refusalAction('room:bee', null, { code: 'no_space' })).toBeNull();
+  expect(refusalAction('room:bee', 'cat', { code: 'no_space' })).toBeNull();
+  expect(refusalAction('room:bee', 'cat', { code: 'door_closed' })).toBeNull();
+  expect(refusalAction('room:cat', 'cat', { code: 'door_closed' })).toBe('leave');
+});
+it('stands up for refused live seats without undoing a newer local layout or a different visit', () => {
+  expect(refusalAction('park', null, { code: 'seat_taken' })).toBe('stand');
+  expect(refusalAction('park', null, { code: 'no_seat' })).toBe('stand');
+  expect(refusalAction('park', null, { code: 'bad_path' })).toBeNull();
+  expect(refusalAction('hotel', null, { code: 'seat_taken' })).toBe('stand');
+  expect(refusalAction('room:bee', 'bee', { code: 'seat_taken' })).toBe('stand');
+  expect(refusalAction('room:bee', 'cat', { code: 'seat_taken' })).toBeNull();
+  expect(refusalAction('room:bee', null, { code: 'no_seat' })).toBeNull();
+  expect(refusalAction(null, null, { code: 'no_seat' })).toBeNull();
+});
 const av = (sid: number, x: number, y: number, more: Partial<RemoteAvatar> = {}): RemoteAvatar => ({
   sid, name: `P${sid}`, look, x, y, facing: 'down', walking: false, seated: false, seat: null, emote: null, self: false, ...more,
 });

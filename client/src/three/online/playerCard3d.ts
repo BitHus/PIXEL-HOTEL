@@ -17,7 +17,7 @@ import type * as THREE from 'three';
 import { el, textButton } from '../../ui/dom.ts';
 import { rankName } from '../../ui/rank.ts';
 import { createLookPreview, type LookPreview } from '../charMaker/preview3d.ts';
-import { REPORT_OFFLINE } from './liveChat3d.ts';
+import { REPORT_OFFLINE, requestMute } from './liveChat3d.ts';
 import { REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
 import type { PresenceStore } from './presence.ts';
@@ -221,7 +221,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
       close();
       d.gift(m.name);
     }, 'pc3d-gift');
-    const mute = textButton('Mute', () => shown !== null && d.socket.mute(shown, !muted.has(shown)), 'pc3d-mute');
+    const mute = textButton('Mute', () => shown !== null && requestMute(d, shown, !muted.has(shown)), 'pc3d-mute');
     const report = textButton('Report', () => shown !== null && askKind(shown), 'pc3d-report oc-quiet');
     acts.append(wave);
     if (d.visit) acts.append(visit);

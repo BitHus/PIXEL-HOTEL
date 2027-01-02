@@ -27,6 +27,7 @@ export interface LiveSocketDeps {
   makeSocket: (url: string) => SocketLike;
   setTimer: (fn: () => void, ms: number) => unknown;
   clearTimer: (id: unknown) => void;
+  muteUnconfirmed?: () => void;
   /** O3 FULL JITTER: a number in [0, 1) per reconnect wait (backoffJitterMs); absent = the plain step waits (tests). */
   random?: () => number;
 }
@@ -57,6 +58,8 @@ export class LiveSocket {
   status: LiveStatus = 'off';
   /** The place you stand in did not let you in (full, closed): it is asked again by itself. */
   joinRefused: LiveErrorCode | null = null;
+  private throttled = false;
+  private readonly pendingMutes = new Map<number, { on: boolean; timer: unknown }>();
   /** The last refusal (for the tile: 'Not in the test', 'Claim a public name first', ...). */
   lastError: LiveErrorCode | null = null;
   private sock: SocketLike | null = null;
@@ -72,6 +75,11 @@ export class LiveSocket {
   /** The server knows the 'look' message. */
   private lookOk = false;
   private wanted: { space: LiveSpaceId; look: AvatarLook } | null = null;
+  // Join replies arrive in send order on one socket. Refusals carry no space id.
+  private readonly pendingJoins: LiveSpaceId[] = [];
+  private roomConfirmed = false;
+  private ownSid: number | null = null;
+  private pendingSeats = 0;
   /** WATCH: the space watched read-only (no token sent); null = a member socket. */
   private watching: LiveWatchSpace | null = null;
   /** NEWCOMERS: the look sent with watch (null = a plain watcher) and whether the server's hello granted newcomer. */
@@ -97,6 +105,8 @@ export class LiveSocket {
     }
     this.clearTimers(); // a reconnect that was still waiting would open a second socket, and the server keeps one per account
     this.status = 'connecting';
+    this.pendingJoins.length = 0;
+    this.roomConfirmed = false;
     this.hello = false;
     this.refusedAuth = false;
     const s = this.deps.makeSocket(this.deps.url);
@@ -124,6 +134,7 @@ export class LiveSocket {
 
   /** Closes for good (Leave, sign out); no reconnect. */
   stop(): void {
+    this.clearPendingMutes();
     this.wanted = null;
     this.watching = null;
     this.watchLook = null;
@@ -141,8 +152,29 @@ export class LiveSocket {
     if (this.watching) this.stop(); // a watch socket never becomes a member: a fresh socket with auth
     this.wanted = { space, look: joinLook(look) };
     this.stopRejoin();
-    if (this.hello) this.raw({ t: 'join', ...this.wanted });
+    if (this.hello) this.sendJoin();
     else this.start();
+  }
+
+  private sendJoin(): void {
+    this.roomConfirmed = false;
+    const s = this.sock;
+    if (!s || !this.wanted) return;
+    if (!this.raw({ t: 'join', ...this.wanted })) {
+      s.close();
+      this.dropped(s, 0);
+      return;
+    }
+    this.pendingJoins.push(this.wanted.space);
+    if (!this.wanted.space.startsWith('room:')) return;
+    // A silently dropped join can leave a later no_space attributed to the old place.
+    // Only a fresh socket can disambiguate it. Pongs do not confirm room access.
+    this.rejoin = this.deps.setTimer(() => {
+      this.rejoin = null;
+      if (s !== this.sock) return;
+      s.close();
+      this.dropped(s, 0);
+    }, PONG_MS);
   }
 
   /** Other clothes: the others see them at once (a server that knows 'look'), and every later join takes them along. */
@@ -156,6 +188,7 @@ export class LiveSocket {
     if (this.rejoin !== null) this.deps.clearTimer(this.rejoin);
     this.rejoin = null;
     this.joinRefused = null;
+    this.throttled = false;
   }
 
   /** WATCH (owner L20): see a space read-only, without an account (a new socket, or a space change on the open watch socket). */
@@ -187,6 +220,8 @@ export class LiveSocket {
   }
 
   leave(): void {
+    this.pendingSeats = 0;
+    this.roomConfirmed = false;
     this.wanted = null;
     this.stopRejoin();
     if (this.hello) this.raw({ t: 'leave' });
@@ -197,7 +232,7 @@ export class LiveSocket {
   }
 
   sit(uid: number, index: number): void {
-    if (this.canAct(true)) this.raw({ t: 'sit', uid, index });
+    if (this.canAct(true) && this.raw({ t: 'sit', uid, index }) && !this.watching) this.pendingSeats++;
   }
 
   emote(id: EmoteId): void {
@@ -210,15 +245,32 @@ export class LiveSocket {
   }
 
   /** S3: mute (on) or unmute a member for me (kept on the server). */
-  mute(sid: number, on: boolean): void {
-    if (this.canAct()) this.raw({ t: 'mute', sid, on });
+  mute(sid: number, on: boolean): boolean {
+    if (!this.canAct() || !this.raw({ t: 'mute', sid, on })) return false;
+    // A socket can still look open after the phone has lost its network.
+    this.finishMute(sid);
+    const timer = this.deps.setTimer(() => {
+      this.pendingMutes.delete(sid);
+      this.deps.muteUnconfirmed?.();
+    }, PONG_MS);
+    this.pendingMutes.set(sid, { on, timer });
+    return true;
+  }
+
+  private finishMute(sid: number): void {
+    const pending = this.pendingMutes.get(sid);
+    if (pending) this.deps.clearTimer(pending.timer);
+    this.pendingMutes.delete(sid);
+  }
+
+  private clearPendingMutes(): void {
+    for (const sid of this.pendingMutes.keys()) this.finishMute(sid);
   }
 
   /** S3: report a member (and one of its lines). False = it could not go out (no connection). */
   report(sid: number, kind: ChatReportKind, lineId?: number): boolean {
     if (!this.canAct()) return false;
-    this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
-    return true;
+    return this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
   }
 
   /** F8 player card: ask the public profile of a member in my space (answer: { t: 'profile' } or error no_member / busy). */
@@ -255,8 +307,14 @@ export class LiveSocket {
     return this.hello;
   }
 
-  private raw(m: object): void {
-    if (this.sock && this.sock.readyState === OPEN) this.sock.send(JSON.stringify(m));
+  private raw(m: object): boolean {
+    if (this.sock?.readyState !== OPEN) return false;
+    try {
+      this.sock.send(JSON.stringify(m));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private receive(data: unknown): void {
@@ -274,8 +332,12 @@ export class LiveSocket {
     }
     if (this.silence !== null) this.deps.clearTimer(this.silence);
     this.silence = null;
+    if (!this.watching && !this.currentReply(m)) return;
     if (m.t === 'space_state') this.stopRejoin();
+    if (m.t === 'mute_state' && this.pendingMutes.get(m.sid)?.on === m.on) this.finishMute(m.sid);
     if (m.t === 'hello') {
+      this.ownSid = m.you;
+      this.pendingSeats = 0;
       this.hello = true;
       this.status = 'open';
       this.tries = 0;
@@ -283,22 +345,49 @@ export class LiveSocket {
       this.granted = this.watching !== null && this.watchLook !== null && m.newcomer === true;
       this.lookOk = m.look === true;
       this.schedulePing();
-      if (this.wanted) this.raw({ t: 'join', ...this.wanted });
+      if (this.wanted) this.sendJoin();
     } else if (m.t === 'error') {
       this.lastError = m.code;
       if (FINAL_ERRORS.includes(m.code) || this.watching) this.status = 'stopped';
       else if (this.wanted && JOIN_RETRY.includes(m.code)) {
-        const said = this.joinRefused === m.code;
+        // A temporary throttle and a refused room both say no_space. Deliver the change to the visitor.
+        const said = this.joinRefused === m.code && this.throttled === !!m.joinThrottled;
         this.stopRejoin();
         this.joinRefused = m.code;
+        this.throttled = !!m.joinThrottled;
         this.rejoin = this.deps.setTimer(() => {
           this.rejoin = null;
-          if (this.hello && this.wanted) this.raw({ t: 'join', ...this.wanted });
+          if (this.hello && this.wanted) this.sendJoin();
         }, m.code === 'no_space' && m.joinThrottled ? THROTTLED_JOIN_RETRY_MS : JOIN_RETRY_MS);
         if (said) return; // the same answer again is no news
       }
     }
     for (const fn of this.listeners) fn(m);
+  }
+
+  /** Ignore replies to a superseded action before updating presence or notifying the UI. */
+  private currentReply(m: LiveServerMessage): boolean {
+    if (m.t === 'space_state') {
+      // A named state also catches up after a silently rate-dropped request.
+      const index = this.pendingJoins.indexOf(m.space);
+      if (index < 0) return false;
+      this.pendingJoins.splice(0, index + 1);
+      if (this.pendingJoins.length || m.space !== this.wanted?.space) return false;
+      this.roomConfirmed = m.space.startsWith('room:');
+    }
+    if (m.t === 'sat' && m.sid === this.ownSid && this.pendingSeats) this.pendingSeats--;
+    if (m.t !== 'error') return true;
+    if (m.code === 'door_closed') return this.roomConfirmed;
+    // Sit replies are ordered. Only the last request can still be the local pose.
+    if (m.code === 'seat_taken' || m.code === 'no_seat') {
+      if (!this.pendingSeats) return false;
+      this.pendingSeats--;
+      return this.pendingSeats === 0;
+    }
+    if (!JOIN_RETRY.includes(m.code)) return true;
+    // A server sweep can close a space even without an outstanding join.
+    if (!this.pendingJoins.shift() && m.code !== 'space_closed') return false;
+    return this.pendingJoins.length === 0 && this.wanted !== null;
   }
 
   private schedulePing(): void {
@@ -332,6 +421,10 @@ export class LiveSocket {
     }
     this.sock = null;
     this.hello = false;
+    if (this.pendingMutes.size) {
+      this.clearPendingMutes();
+      this.deps.muteUnconfirmed?.();
+    }
     this.clearTimers();
     if (this.status === 'stopped') return;
     if (this.watching) {

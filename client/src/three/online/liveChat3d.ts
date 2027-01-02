@@ -39,6 +39,9 @@ export interface LiveChat3dDeps {
 
 /** A report tapped while the connection is away. */
 export const REPORT_OFFLINE = 'Report not sent: no connection. Try again in a moment.';
+export function requestMute(d: Pick<LiveChat3dDeps, 'toast'> & { socket: Pick<LiveSocket, 'mute'> }, sid: number, on: boolean): void {
+  if (!d.socket.mute(sid, on)) d.toast(`${on ? 'Mute' : 'Unmute'} not sent. Check your connection and try again.`);
+}
 /** O3: the log line for an own line that could not go out. */
 export const UNSENT_LINE = 'Not sent: you are offline for a moment. Only you saw that line.';
 
@@ -220,7 +223,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     if (met.length === 0) return;
     const head = document.createElement('span');
     head.className = 'online-people-head';
-    head.textContent = 'In the room you left:';
+    head.textContent = 'Met on recent visits:';
     box.append(head);
     for (const p of met) box.append(personRow(p));
   }
@@ -249,7 +252,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       mute.className = 'online-people-mute';
       mute.style.minHeight = '44px';
       mute.textContent = muted ? 'Unmute' : 'Mute';
-      mute.addEventListener('click', () => d.socket.mute(a.sid, !muted));
+      mute.addEventListener('click', () => requestMute(d, a.sid, !muted));
       const report = document.createElement('button');
       report.type = 'button';
       report.className = 'online-people-report';
