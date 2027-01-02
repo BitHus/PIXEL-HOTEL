@@ -5,6 +5,7 @@ import { deliverOrder } from './guests.ts';
 import { handOver } from './guestsBar.ts';
 import { applyChange } from './ledger.ts';
 import { seededRng } from './rng.ts';
+import { guestPatienceOf } from './skillRules.ts';
 import { guestPatience, guestsTrayCanServe, guestsWaitingFor, ordersStrip, returnTray, takeMug, trayFull } from './tray.ts';
 import { pickUpOrder, pourOrder, requestServe, type Guest } from './tavern.ts';
 import { withAle } from './tavernTest.ts';
@@ -21,6 +22,16 @@ const withGuests = (s: GameState, gs: Guest[]): GameState => ({ ...s, tavern: { 
 const tapMugs = (t: GameState): number => t.tavern.taps.reduce((n, x) => n + x.mugs, 0);
 
 describe('the waiter tray (COD-1)', () => {
+  it('starts counting down immediately with extra table patience and keeps the bar timer fixed', () => {
+    const s = withAle();
+    const skills = { guestPatiencePct: 30 };
+    const table = guest(s, -1, 'root_ale', guestPatienceOf(skills) * 0.9);
+    const bar = { ...guest(s, -2, 'root_ale', BAR_PATIENCE_MS / 2), kind2: 'bar' as const };
+    const chips = ordersStrip({ guests: [table, bar], tray: [], serveQueue: [] }, null, skills);
+    expect(chips.find(c => c.where === 'table')?.patience).toBeCloseTo(0.9);
+    expect(chips.find(c => c.where === 'bar')?.patience).toBeCloseTo(0.5);
+  });
+
   it.each(['table', 'bar'] as const)('delivering a spare mug at the %s immediately removes just that guest from the queue', where => {
     let s = withAle();
     const urgent = guest(s, -2, 'root_ale', 100);

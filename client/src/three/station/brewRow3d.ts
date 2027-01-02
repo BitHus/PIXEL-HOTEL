@@ -15,7 +15,7 @@ import { buildSlot } from '../../ui/slot.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { classifyPress, pressMs, TAP_MOVE_PX, TAP_MS } from '../core/mouseFeel.ts';
-import { brewOrder, brewPurpose, missingLine } from './brewRowModel.ts';
+import { brewOrder, brewPurpose, brewWarning, missingLine } from './brewRowModel.ts';
 import { flyPicture } from './stationBag3d.ts';
 import './brewRow3d.css';
 
@@ -75,7 +75,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   let order: DrinkId[] | null = null;
   let said = '';
   /** The drink whose last crop a guest hopes for: the second tap brews it. */
-  let warned: DrinkId | null = null;
+  const warning = brewWarning();
   let busy = false;
   let drawn = '';
 
@@ -111,6 +111,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
     if (busy || uid === null || !c) return;
     order ??= cards.map((x) => x.id);
     if (!c.can) {
+      warning.clear();
       const b = cellOf(id);
       b?.classList.remove('no');
       void b?.offsetWidth;
@@ -118,8 +119,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
       return say(`${nameOf(id)}: ${missingLine(c.inputs, h.ingredientHint)}`);
     }
     const hint = cropWarning(h.seen?.(), materials)(getDrinkType(id).inputs);
-    if (hint && warned !== id) {
-      warned = id;
+    if (warning.tap(id, hint)) {
       return say(`${hint}. Tap again to brew it.`);
     }
     busy = true;
@@ -143,6 +143,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
   const showCard = (id: DrinkId): void => {
     const c = cards.find((x) => x.id === id);
     if (!c) return;
+    if (warning.preview(id)) say('');
     const d = getDrinkType(id);
     const skills = h.skills?.();
     const own = materials[id] ?? 0;
@@ -232,7 +233,7 @@ export function createBrewRow(ui: HTMLElement, h: BrewRowHooks): BrewRow {
       wanted = drink;
       order = null;
       said = '';
-      warned = null;
+      warning.clear();
       drawn = '';
       hideCard();
       draw();

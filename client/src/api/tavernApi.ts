@@ -770,20 +770,20 @@ export const tavernApi = {
     tavernApi.emitRanDry(h, r.item, r);
     h.emitTavern({ t: 'tray', mugs: tray.map((m) => ({ ...m })) });
     h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });
-    // More drinks queued and room on the tray: the avatar stays at the taps for the next mug; a dish is next: off to the food counter.
-    if (!tavernApi.armNextPour(h)) tavernApi.goOn(h);
+    // Only chain pours at this stand. Other stands and the food counter need a walk.
+    if (!tavernApi.armNextPour(h, undefined, r.standUid)) tavernApi.goOn(h);
     return true;
   },
 
   /** COD-1: at the taps with room on the tray and a drink queued: wait for the next pour (event 'pour_ready'). False = nothing to pour here. */
-  armNextPour(h: LocalGameAPI, tap?: TapSpot): boolean {
+  armNextPour(h: LocalGameAPI, tap?: TapSpot, currentStand?: number | null): boolean {
     const next = nextOrder(h.state);
     const held = tap && tapOf(h.state.tavern.taps, tap.standUid, tap.slot);
     // POUR AT THE TAP: nobody is queued and the player chose this tap: the mug is for the tray.
     const free = !next && held && h.state.tavern.tray.length < trayMaxFor(h.state) ? held : undefined;
     const item = next?.item ?? free?.drink;
     const stop = item && isDrinkId(item) ? pourStop(h.state, item, tap) : null;
-    if (!item || !stop) return false;
+    if (!item || !stop || (currentStand !== undefined && stop.stand.uid !== currentStand)) return false;
     const guestId = next?.guestId ?? NO_GUEST;
     const spot = { standUid: stop.stand.uid, slot: stop.tap.slot };
     h.walkState = { ...h.walkState, task: { stage: 'pourwait', guestId, item, ...(tap && { tap: spot }) } };
@@ -967,7 +967,12 @@ export const tavernApi = {
         return;
       }
       // The guest left (or the order was served otherwise) while the avatar waited: nothing to pour for, no stuck avatar.
-      if (nextOrder(h.state)?.guestId !== task.guestId) h.dropServe();
+      if (nextOrder(h.state)?.guestId !== task.guestId) {
+        h.walkState = { ...w, task: undefined };
+        h.errand = false;
+        h.emitTavern({ t: 'pour_cancel' });
+        tavernApi.goOn(h);
+      }
       // The stand (or its drink) went away while the avatar waited at it: the order stays open, nothing to pour, no stuck avatar.
       else if (!pourStop(h.state, task.item, task.tap)) h.dropServe();
       return;

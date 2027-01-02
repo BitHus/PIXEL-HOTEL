@@ -262,7 +262,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       // LOOK 21 DEC: while the pour gauge is up, the guest you pour for loses the mark (the gauge is the signal).
       if (pour.state && g.id === panels.nextGuestId) continue;
       const item = wantedItem(g);
-      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id), patience: guestPatience(g), distance: Math.hypot(g.x - me.pos.x, g.y - me.pos.y) });
+      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id), patience: guestPatience(g, store.skills), distance: Math.hypot(g.x - me.pos.x, g.y - me.pos.y) });
     }
     // Give the nearest guest first choice of space beside the player, regardless of arrival order.
     if (orders.length > 1) orders.sort((a, b) => a.distance - b.distance || a.guestId - b.guestId);

@@ -77,6 +77,39 @@ describe('a full tray and one more guest', () => {
   });
 });
 
+describe('queued drinks', () => {
+  it('keeps the next guest when the first leaves during a pour wait', async () => {
+    const { api, count, run, queue } = await open(['root_ale', 'carrot_cider']);
+    await api.serveGuest(-1);
+    await api.serveGuest(-2);
+    expect(run(() => count('pour_ready') === 1)).toBe(true);
+    const t = api.state.tavern;
+    t.guests = t.guests.filter(g => g.id !== -1);
+    t.serveQueue = [-2]; // guests.ts already removes the departing guest
+    expect(run(() => count('pour_ready') === 2)).toBe(true);
+    expect(count('pour_cancel')).toBe(1);
+    expect(queue()).toEqual([-2]);
+    expect(await api.pourHeld(POUR_FULL_MS)).toBe(true);
+    expect(api.state.tavern.tray.map(m => m.item)).toEqual(['carrot_cider']);
+  });
+
+  it('walks to a different stand before offering the second pour', async () => {
+    const { api, count, run, events } = await open(['root_ale', 'carrot_cider']);
+    const s = api.state;
+    const stand = tapStands(s.items, s.tavern.roomId)[0]!;
+    const other = { ...stand, uid: stand.uid + 1000, x: stand.x + 64 };
+    s.items = [...s.items, other];
+    s.tavern.taps[1] = { ...s.tavern.taps[1]!, standUid: other.uid };
+    await api.serveGuest(-1);
+    await api.serveGuest(-2);
+    expect(run(() => count('pour_ready') === 1)).toBe(true);
+    expect(await api.pourHeld(POUR_FULL_MS)).toBe(true);
+    expect(count('pour_ready')).toBe(1);
+    expect(run(() => count('pour_ready') === 2)).toBe(true);
+    expect(events.filter(e => e.t === 'pour_ready')[1]).toMatchObject({ standUid: other.uid });
+  });
+});
+
 describe('a drink and then a dish', () => {
   it('after the pour the avatar goes for the dish at once', async () => {
     const { api, count, served, run } = await open(['root_ale', 'roasted_turnip']);

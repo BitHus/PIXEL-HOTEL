@@ -567,6 +567,25 @@ it('AGAIN: a collected batch offers the same brew once more only when no tap can
   expect(carryBatch).not.toHaveBeenCalled();
 });
 
+it('keeps recipe buttons through a guest tick but refreshes when ingredients change', () => {
+  const state = createNewPlayer();
+  const view = { ...state.tavern, renown: { renown: 0 }, guests: [{ phase: 'order', id: -1, order: { item: 'root_ale' }, patienceMs: 50000 }] };
+  const host = createTavernPanels({} as HTMLElement, {
+    api: {}, panels: { open: 'cooking', add: vi.fn() }, toast: vi.fn(), items: () => state.items,
+    store: { view, inv: state.player, player: state.player },
+  } as unknown as TavernPanelHooks);
+  const refresh = vi.fn(), setCooks = vi.fn();
+  Object.assign(vi.mocked(createCookingPanel).mock.results.at(-1)!.value, { refresh, setCooks });
+  host.sync(null);
+  view.guests[0]!.patienceMs -= 100;
+  host.sync(null);
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(setCooks).toHaveBeenCalledOnce();
+  state.player.materials.turnip = (state.player.materials.turnip ?? 0) + 1;
+  host.sync(null);
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
 it('AGAIN: with the same dish on two stoves the batch you took decides how many come next', () => {
   const state = createNewPlayer();
   const view = { ...state.tavern, caskCaps: {}, lastLoaded: {}, cooks: [
