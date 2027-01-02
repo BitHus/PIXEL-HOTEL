@@ -204,6 +204,14 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     if (trophyTab) trophyTab.hidden = !stageOpen('trophies');
   };
 
+  // The guide was skipped = everything is open: a card that waited behind the menu must not come back.
+  const clearCards = (): void => {
+    showing = null;
+    due = [];
+    card.hidden = true;
+  };
+  h.ui.ownerDocument.defaultView?.addEventListener('guide-skip-all', clearCards);
+
   async function refresh(): Promise<void> {
     if (asking) return;
     asking = true;
@@ -221,6 +229,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
         lastAt = null;
         h.store.set(STAGE_CARD_AT_KEY, '');
       }
+      if (!v.staged) clearCards(); // also when the skip came while a look was under way
       used = v.used ?? [];
       if (showing !== null && PLACE_STAGES.includes(showing) && used.includes(showing)) markPlace(showing);
       const pending = stageCardsDue(v.staged, v.open, seen, h.taught?.() ?? [], used);

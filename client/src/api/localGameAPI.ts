@@ -37,8 +37,8 @@ import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, Ni
 import { recoverGroundRewards, bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
-  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, olderSaves, writeBackup,
+  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, LATER_PLAY_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
+  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
@@ -192,8 +192,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     // The current key is the only save text that playing writes over: if it must be kept and cannot be copied, nothing is written.
     let locked = false;
     let failed = false;
-    const keep = (text: string): void => {
-      if (!keepCopy(storage, text) && text === current) locked = true;
+    const keep = (text: string, failedStart = false): void => {
+      // When both candidates failed, make room for both originals before the fallback starts saving.
+      if (!keepCopy(storage, text, failedStart ? 'failed' : 'main') && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       api.writeLocked = locked;
@@ -214,7 +215,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
         console.warn('A save could not be started', e);
         failed = true;
         // Older versioned keys stay where they are and a newer backup is never written over: only the others need a copy.
-        if (c.text === current || (c.from === 'backup' && !newer)) keep(c.text);
+        if (c.text === current || (c.from === 'backup' && !newer)) keep(c.text, true);
         continue;
       }
       if (r.dropped > 0) keep(c.text);
@@ -224,10 +225,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       // that): the cloud may hold the better game, so nothing goes up unasked. A save below the sync time alone can also be a slow clock.
       const at = api.openedSavedAt ?? 0;
       const playedElsewhere = current === null || older.some((o) => (saveSummary(o)?.savedAt ?? 0) > at);
-      if (c.from !== 'main' || (playedElsewhere && at < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
+      // Read only in part = less than what was synced.
+      if (c.from !== 'main' || r.dropped > 0 || (playedElsewhere && at < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
       if (r.migrated) noteOpenedVersion(storage, c.text);
       const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
-      return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null);
+      const later = noteLaterPlay(storage, at) ? LATER_PLAY_NOTICE : null;
+      return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null, later);
     }
     forgetCloudSync(storage);
     const fresh = new LocalGameAPI(storage, now, createNewPlayer(undefined, now()), rng);

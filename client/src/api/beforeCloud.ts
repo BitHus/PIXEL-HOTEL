@@ -23,6 +23,7 @@ function read(storage: SaveStorage): Kept | null {
 }
 
 export const hasBeforeCloud = (storage: SaveStorage): boolean => read(storage) !== null;
+export const beforeCloudText = (storage: SaveStorage): string | null => read(storage)?.text ?? null;
 
 export type ReplaceResult = { ok: true } | { ok: false; message: string };
 type Import = (text: string) => { ok: boolean; message?: string };

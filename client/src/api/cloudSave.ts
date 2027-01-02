@@ -2,9 +2,9 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy. A shared base allows automatic uploads; competing changes need a choice.
 
-import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_BACKUP_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, restampSave, saveKey, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
+import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, HOUSE_RULES_KEY, SAVE_BACKUP_KEY, SAVE_VERSION, deviceSecretFromBytes, forgetHouseRules, isDeviceSecret, planSync, readSave, restampSave, saveKey, type PullAction, type SyncPlan } from '@pixel-hotel/shared';
 import { clearHotelPicture } from './hotelPicture.ts';
-import type { SaveStorage } from './saveStorage.ts';
+import { SAVE_TAB_KEY, type SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
 /** The savedAt both sides had after the last successful sync on this device (a device setting, not part of the game save). */
@@ -200,6 +200,12 @@ export function forgetCloudSync(storage: SaveStorage): void {
   for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_PROOF_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
 }
 
+/** This version reads the save, but leaves things out: the game here is then less than that save. */
+function readsInPart(text: string): boolean {
+  const r = readSave(text);
+  return r.ok && r.dropped > 0;
+}
+
 /** The game opened from this save text of an older version (before anything is written). The lowest one counts until the next sync. */
 export function noteOpenedVersion(storage: SaveStorage, text: string): void {
   if (storage.get(CLOUD_LASTSYNC_KEY) === null) return;
@@ -365,10 +371,12 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
 
   async function put(s: Session | null, text: string, { proof, remoteAt }: Pick<Meta, 'proof' | 'remoteAt'>): Promise<CloudResult> {
     const at = savedAtOf(text);
+    const same = sameGame();
     const marker = s?.guest ? String(at) : JSON.stringify({ savedAt: at, fingerprint: await fingerprint(text) });
     if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
+    if (!same()) return { ok: false, error: 'cloud_changed' }; // the fingerprint took a moment: from here to the request there is no wait
     const sentBefore = storage.get(CLOUD_SENT_KEY);
-    if (at !== null && s) storage.set(CLOUD_SENT_KEY, marker);
+    if (at !== null && s && !storage.set(CLOUD_SENT_KEY, marker)) return { ok: false, error: 'no_storage' };
     const path = `${API_PATHS.save}?base=${remoteAt ?? 0}` + (proof ? `&proof=${encodeURIComponent(proof)}` : '');
     const r = await call(path, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
     if (!r || r.status !== 200) {
@@ -382,6 +390,8 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     }
     const stored = proofOf(r.body);
     if (r.body.savedAt !== at || stored === null) return { ok: false, error: 'network' };
+    // A restore in this tab clears the pending marker even before the game reloads.
+    if (!same() || storage.get(CLOUD_SENT_KEY) !== marker) return { ok: false, error: 'cloud_changed' };
     if (at !== null) writeLast(at, s, stored);
     return { ok: true };
   }
@@ -394,13 +404,21 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       return null;
     }
   };
-  /** The same save as the cloud's (fetchCloud) text, whatever its spacing. */
+  /** The same save as the cloud's (fetchCloud) text, whatever its spacing. Never one that was read only in part: the game went on with less. */
   const sameText = (text: string | null, cloudText: string): boolean => {
     try {
-      return text !== null && JSON.stringify(JSON.parse(text)) === cloudText;
+      return text !== null && JSON.stringify(JSON.parse(text)) === cloudText && !readsInPart(cloudText);
     } catch {
       return false;
     }
+  };
+  /** Counts the cloud saves loaded here. */
+  let loads = 0;
+  /** Asked before a wait, called after it: false = a cloud save was loaded here meanwhile, or another tab took the game over. */
+  const sameGame = (): (() => boolean) => {
+    const before = loads;
+    const tab = storage.get(SAVE_TAB_KEY);
+    return () => before === loads && tab === storage.get(SAVE_TAB_KEY);
   };
   let fetched: { text: string; proof: string; session: Session | null } | undefined;
   async function fetchCloud(s: Session | null = readSession()): Promise<{ ok: true; text: string; savedAt: number; proof: string } | { ok: false; error: CloudError }> {
@@ -502,7 +520,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     lastSyncedAt: readLast,
     markLoaded(text) {
       const at = savedAtOf(text);
-      if (at !== null && fetched?.text === text) writeLast(at, fetched.session, fetched.proof);
+      if (at === null || fetched?.text !== text) return;
+      loads++;
+      if (readsInPart(text)) forgetSync(); // less than the cloud's: it asks before anything goes up
+      else writeLast(at, fetched.session, fetched.proof);
     },
     otherOwner: () => otherOwner(),
     sessionEnded: () => (readSession() ? null : storage.get(CLOUD_ENDED_KEY)),
@@ -536,8 +557,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
         if (seenAt !== undefined && (c.savedAt !== seenAt || c.proof !== seenProof)) return { ok: false, error: 'cloud_changed' };
         return { ok: true, action: 'download', text: c.text, savedAt: c.savedAt };
       }
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: false, error: 'cloud_changed' };
       if (meta.tooNew) return { ok: false, error: 'cloud_too_new' };
       if (seenAt !== undefined && (meta.remoteAt !== seenAt || (seenProof ?? 'empty') !== meta.proof)) return { ok: false, error: 'cloud_changed' };
       const remoteAt = meta.remoteAt ?? 0;
@@ -552,8 +575,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const s = readSession();
       const localAt = savedAtOf(localText);
       if (localText === null || localAt === null) return { ok: true, action: 'unchanged' };
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: true, action: 'behind' };
       if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
       const plan = planFor(s, localAt, meta);
       if (plan === 'none') {
@@ -566,7 +591,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (plan !== 'upload' || meta.tooNew) return { ok: true, action: 'behind' };
       const up = await put(s, localText, meta);
       if (up.ok) return { ok: true, action: 'uploaded' };
-      return up.error === 'newer_on_server' ? { ok: true, action: 'behind' } : up;
+      return up.error === 'newer_on_server' || up.error === 'cloud_changed' ? { ok: true, action: 'behind' } : up;
     },
     async checkCloud(localAt) {
       const s = readSession();
@@ -596,8 +621,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     async syncNow(localText) {
       const s = readSession();
       const localAt = savedAtOf(localText);
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: false, error: 'cloud_changed' };
       if (meta.tooNew) return { ok: false, error: 'cloud_too_new' };
       const { remoteAt } = meta;
       const action = planFor(s, localAt, meta);

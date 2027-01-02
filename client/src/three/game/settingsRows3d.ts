@@ -8,6 +8,7 @@ import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
 import { previewName } from '../../api/previewStorage.ts';
 import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
+import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -253,11 +254,11 @@ function addOldMoveRows(h: SettingsRows3dHooks): void {
  * frame stats, the save file rows, the WebGL context-loss card and the cave mine debug toggle. Returns the frame stats (the frame loop
  * feeds them).
  */
-export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, storage: SaveStorage, halt: () => void, toast: Toast): DebugStats3d {
+export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, api: LocalGameAPI, toast: Toast): DebugStats3d {
   audio3d.mountSettings(menu.group('Sound'), menu.group('Effects'));
   menu.addSetting(() => `Ambience: ${audio3d.ambienceOn() ? 'on' : 'off'}`, () => audio3d.setAmbienceOn(!audio3d.ambienceOn()), 'Tavern murmur and hearth, wind, birds and crickets outside', 'Sound');
   const stats = setupDebugStats3d(renderer, menu);
-  setupSaveFile3d(menu, storage, halt);
+  setupSaveFile3d(menu, api);
   // 2.1 STEP TIMINGS: when each guide step ticked and the first pour (this session, else the last one).
   // AD4: the last errors of this page (memory only) for the player to copy and send by hand; the game sends nothing.
   menu.addSetting(() => `Copy a problem report (${crashCount()} errors)`, () => {

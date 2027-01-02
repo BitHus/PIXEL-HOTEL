@@ -172,7 +172,10 @@ export const inputsKept = (inputs: Partial<Record<string, number>>, b: Bonuses |
 /** What a batch really used: its inputs without the kept ones (a refund gives back this much). */
 export const inputsSpent = <K extends string>(inputs: Partial<Record<K, number>>, kept: Partial<Record<K, number>> = {}): Partial<Record<K, number>> => {
   const out: Partial<Record<K, number>> = {};
-  for (const [id, n] of Object.entries(inputs) as [K, number][]) if (n > (kept[id] ?? 0)) out[id] = n - (kept[id] ?? 0);
+  for (const [id, n] of Object.entries(inputs) as [K, number][]) {
+    const back = Math.max(0, kept?.[id] ?? 0); // a damaged count in a save never makes the refund bigger than the recipe
+    if (n > back) out[id] = n - back;
+  }
   return out;
 };
 /** Green thumb: grow time. */

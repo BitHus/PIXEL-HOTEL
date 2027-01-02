@@ -25,6 +25,12 @@ async function skip(api: GameAPI, toast: Toast): Promise<void> {
   toast(OLD_HAND_TEXT.done);
 }
 
+/** 'Replay guide' (tryNext3d.ts): after a skip it is the same undo as the row in Settings, so that row tells the truth again. */
+export async function replayGuide(api: Pick<GameAPI, 'getPlayer' | 'setOldHand'>): Promise<void> {
+  if ((await api.getPlayer()).oldHand && !(await api.setOldHand(false))) return;
+  window.dispatchEvent(new CustomEvent('guide-replay'));
+}
+
 /** Settings > Controls: the undo of the old-hand start, or the same skip later (a staged save only). */
 export function addOldHandSetting(o: { api: GameAPI; menu: GameMenu; ui: HTMLElement; toast: Toast }): void {
   let state: 'staged' | 'skipped' | 'none' = 'none';
@@ -34,6 +40,7 @@ export function addOldHandSetting(o: { api: GameAPI; menu: GameMenu; ui: HTMLEle
     });
   };
   read();
+  window.addEventListener('guide-replay', read);
   o.menu.addSetting(
     () => (state === 'skipped' ? 'First-hour guide: skipped' : 'First-hour guide: on'),
     () => {
@@ -42,7 +49,6 @@ export function addOldHandSetting(o: { api: GameAPI; menu: GameMenu; ui: HTMLEle
           if (!ok) return;
           window.dispatchEvent(new CustomEvent('guide-replay'));
           o.toast(OLD_HAND_TEXT.undone);
-          read();
         });
         return;
       }

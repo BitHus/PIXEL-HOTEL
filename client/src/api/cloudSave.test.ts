@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSE_RULES_KEY, acceptHouseRules, needsHouseRules } from '@pixel-hotel/shared';
-import { CLOUD_DEVICE_KEY, CLOUD_PROOF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync, sessionToken } from './cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_PROOF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync, forgetCloudSync, sessionToken } from './cloudSave.ts';
 import { memoryStorage } from './saveStorage.ts';
 
 type Call = { url: string; method: string; auth: string | null; body: string | null };
@@ -214,6 +214,36 @@ describe('sync conflicts', () => {
     expect(await race.pushIfAhead(local(2000))).toEqual({ ok: true, action: 'behind' });
     const off = createCloudSave(cfg, memoryStorage({ ...session, ...synced(1500) }), fakeFetch({}).fn);
     expect(await off.pushIfAhead(local(2000))).toEqual({ ok: false, error: 'network' });
+  });
+
+  it('sends nothing if the pending upload cannot be recorded', async () => {
+    const storage = memoryStorage({ ...session, ...synced(1500) });
+    const set = storage.set;
+    storage.set = (key, value) => key !== CLOUD_SENT_KEY && set(key, value);
+    const f = fakeFetch(answers);
+    const cloud = createCloudSave(cfg, storage, f.fn);
+    expect(await cloud.pushIfAhead(local(2000))).toEqual({ ok: false, error: 'no_storage' });
+    expect(f.calls.some(x => x.method === 'PUT')).toBe(false);
+    expect(cloud.lastSyncedAt()).toBe(1500);
+  });
+
+  it('a PUT reply after a local restore cannot silently enable the next upload', async () => {
+    const storage = memoryStorage({ ...session, ...synced(1500) });
+    const meta = { ...answers['GET /api/save/meta'].body };
+    const f = fakeFetch({ ...answers, 'GET /api/save/meta': { status: 200, body: meta } });
+    const cloud = createCloudSave(cfg, storage, async (url, init) => {
+      const reply = await f.fn(url, init);
+      if (init?.method === 'PUT') {
+        Object.assign(meta, await reply.clone().json());
+        forgetCloudSync(storage); // restore in the same tab, before the upload reply arrives
+      }
+      return reply;
+    });
+    expect(await cloud.pushIfAhead(local(2000))).toMatchObject({ action: 'behind' });
+    expect(cloud.lastSyncedAt()).toBeNull();
+    expect(storage.get(CLOUD_PROOF_KEY)).toBeNull();
+    expect(await cloud.pushIfAhead(local(3000))).toMatchObject({ action: 'behind' });
+    expect(f.calls.filter(x => x.method === 'PUT')).toHaveLength(1);
   });
 
   it('a banned login reports banned; logout forgets the sync time', async () => {

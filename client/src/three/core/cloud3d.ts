@@ -159,6 +159,14 @@ export function loadCloudText(text: string, h: Pick<Cloud3dUi, 'importSave' | 's
   reload();
 }
 
+/** Swaps back to the game from before the cloud load. The game now is kept for the way back, so it must be on the device first. */
+export function swapBackCloud(h: Pick<Cloud3dUi, 'importSave' | 'saveNow'>, d: Pick<Cloud3dDeps, 'storage' | 'toast'>, reload: () => void = () => window.location.reload()): void {
+  if (h.saveNow() === false) return d.toast(NOT_STORED_TEXT);
+  const r = backBeforeCloud(d.storage, h.importSave);
+  if (r.ok) reload();
+  else d.toast(r.message);
+}
+
 /** The last changes go up before a log out. False = they could not (too slow, no network, a choice still open). */
 export async function lastSync(cloud: Pick<CloudSave, 'pushIfAhead'>, saveNow: () => boolean | void, text: () => string | null, wait: (ms: number) => Promise<void>): Promise<boolean> {
   const stored = saveNow() !== false; // not on the device = the push below lacks the last changes
@@ -267,10 +275,7 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
     () => 'Back to the game from before the cloud save',
     () => {
       if (!window.confirm('Swap this game with the one this device had before the cloud save was loaded? You can swap back. The cloud save stays as it is until you choose.')) return;
-      h.saveNow();
-      const r = backBeforeCloud(d.storage, h.importSave);
-      if (r.ok) window.location.reload();
-      else d.toast(r.message);
+      swapBackCloud(h, d);
     },
     'Loading a cloud save put your game of this device aside. This brings it back',
     'Account',
