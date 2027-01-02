@@ -17,6 +17,15 @@ function mine(kinds: (MineBlockId | '')[], cols = kinds.length, start = 0) {
 }
 
 describe('optional mine ore pair', () => {
+  it('points to the vein before its heart, even when the heart is closer', () => {
+    const run = mine(['', 'iron', 'iron']);
+    run.dig!.hearts = [{ kind: 'iron', cell: 1, vein: [1, 2], trail: [] }];
+    expect(nextProspect(run, new Set([1]))).toBeNull();
+    expect(nextProspect(run, new Set([1, 2]))).toBe(2);
+    run.dig!.kinds[2] = '';
+    expect(nextProspect(run, new Set([1]))).toBe(1);
+  });
+
   it('counts and highlights missing mithril only with a steel pick', () => {
     const run = mine(['', 'mithril']);
     run.bag = bag('coal');

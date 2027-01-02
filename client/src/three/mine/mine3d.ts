@@ -953,7 +953,7 @@ export function setupMine3d(h: Mine3dHooks) {
         toast(`Level ${e.level}!`);
         haptic('levelUp');
       }
-      else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
+      else if (e.t === 'drop_full') toast('Bag full. Climb out now to take loose loot with you.');
       else if (e.t === 'unstuck') toast('Back at the start of this floor.');
       else if (e.t === 'unstuck_no') toast('Not now: something is after you.');
       // rope_start: the bar under the beam says 'Climbing out... stand still' and fills; no second text (playtest 24 Dec).
@@ -1548,8 +1548,9 @@ export function setupMine3d(h: Mine3dHooks) {
       const live = thumbsOn && r.status === 'active';
       const next = aheadDig(r, shown, r.player, aim.facing);
       const meaning = live ? actionLabel(r, !netted() && next !== null) : null;
-      fight.meaning(meaning && meaning !== 'none' && meaning !== 'dig' ? meaning
-        : buttonDoes(netted(), nearBug(r, r.player, BUG_BUTTON_PX) !== null, () => next !== null) ?? (netted() ? 'catch' : 'dig'));
+      const action = meaning && meaning !== 'none' && meaning !== 'dig' ? meaning
+        : buttonDoes(netted(), nearBug(r, r.player, BUG_BUTTON_PX) !== null, () => next !== null) ?? (netted() ? 'catch' : 'dig');
+      fight.meaning(action);
       const atLadder = meaning === 'down' || meaning === 'exit';
       if (atLadder && !downSaid) {
         if (meaning === 'exit') teach('exit', 'Tap Exit to choose whether to leave with your bag.');
@@ -1558,10 +1559,10 @@ export function setupMine3d(h: Mine3dHooks) {
         else teach('down', 'The ladder: tap Down to climb deeper.');
       }
       downSaid = atLadder;
-      // 1 JAN: with the pickaxe the mark lies round the rock being dug, else the one Dig takes now.
+      // Mark the current swing first, then the target of the action button, including automatic tool switches.
       const dug = press?.kind === 'dig' ? (press.via ?? press.cell) : null;
-      const rock = netted() ? null : dug !== null && r.dig?.kinds[dug] ? dug : next;
-      ring.show(r.status === 'active' ? (rock !== null ? digMark(r, rock) : bugs.mark(r, BUG_BUTTON_PX)) : null, t, prefersReducedMotion());
+      const rock = dug !== null && r.dig?.kinds[dug] ? dug : action === 'dig' ? next : null;
+      ring.show(r.status === 'active' ? (rock !== null ? digMark(r, rock) : action === 'catch' ? bugs.mark(r, BUG_BUTTON_PX) : null) : null, t, prefersReducedMotion());
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).
       lantern.position.set(ax + g.x * 0.7, 2.3, az + g.z * 0.7);
       lantern.distance = (lightPx / U) * 1.35;

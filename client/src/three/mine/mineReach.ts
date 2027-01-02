@@ -73,7 +73,7 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
     const r = Math.floor((from.y + d.y * k * DUNGEON_BLOCK) / DUNGEON_BLOCK);
     if (c < 0 || r < 0 || c >= run.map.cols || r >= run.map.rows) continue;
     const cell = diggableCell(run, r * run.map.cols + c, seen);
-    if (cell !== null && (!held || canBreak(run, cell))) return cell;
+    if (cell !== null && (!held || (!heartGuarded(run.dig, cell) && canBreak(run, cell)))) return cell;
   }
   // Nothing straight ahead: the neighbour block (4 sides) that points most the way of the stick.
   const ac = Math.floor(from.x / DUNGEON_BLOCK);
@@ -103,7 +103,9 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
       if (far > DIG_STEP_PX) continue;
       const turn = 1 - (x * d.x + y * d.y) / (far || 1); // 0 = straight ahead, 2 = behind
       // VEIN HEARTS: taking the heart first is the player's own choice (face it or tap it): Dig picks anything else before it.
-      const key = (heartGuarded(run.dig, cell) ? 100 : 0) + (far <= DIG_REACH_PX ? turn : 10 + far / DUNGEON_BLOCK + turn * 0.5);
+      const guarded = heartGuarded(run.dig, cell);
+      if (held && guarded) continue;
+      const key = (guarded ? 100 : 0) + (far <= DIG_REACH_PX ? turn : 10 + far / DUNGEON_BLOCK + turn * 0.5);
       if (key < bestKey) {
         bestKey = key;
         best = cell;
