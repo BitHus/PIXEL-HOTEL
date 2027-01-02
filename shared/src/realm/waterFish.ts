@@ -11,7 +11,7 @@ import waterFishData from '../../data/waterFish.json';
 import { FISH_BITE_MS, FISH_REEL, FISH_REEL_FULL, FISH_REEL_START, FISH_WAIT_MAX_MS, FISH_WAIT_MIN_MS, RANK_WEIGHTS } from '../config.ts';
 import { BASE_CATCH_TYPES, CATCH_TYPES, type CatchType } from '../fish.ts';
 import { castHintOf, catchAllowed, catchFavoured, type FishConditions, type WaterBiome } from '../fishWhen.ts';
-import type { BaitPull } from '../fishBait.ts';
+import { baitMult, type BaitPull } from '../fishBait.ts';
 import { castLean, fishPowerOf, newFishSession, rollCm, type FishSession } from '../fishing.ts';
 import { ownedRod } from '../gear.ts';
 import { RANKS } from '../ranks.ts';
@@ -216,8 +216,7 @@ export function newBodySession(body: BodyFacts & { region: RegionName }, rng: Rn
   const s = newFishSession(rng, gear, skill);
   const front = frontOf(body.region, stocked, cond);
   const base = castPoolOf(cond, stocked);
-  const mult = castMult(gear, skill);
-  if (pull) for (const r of RANKS) mult[r] = (mult[r] ?? 1) * (pull.rankMultiplier[r] ?? 1);
+  const mult = baitMult(castMult(gear, skill), pull);
   // The fishmonger's bait lures every fish of THIS water, its own kinds too; a dish brings its family.
   const { type, rank } = rollWaterCatch(rng, tier, front, mult, pull ? base.filter((c) => c.kind === 'fish') : pool, base);
   const cm = rollCm(type, rng, castLean(gear, skill, pull));

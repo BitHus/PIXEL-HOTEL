@@ -4,6 +4,7 @@
 // with Taste: a sip that says how far it is. 24 Dec: NOW OR LATER, the two choices side by side in gems a mug; waiting is never a mistake, nor is taking it.
 // Collecting early gives fresh mugs. Words and numbers: ui/caskText.ts (tested). Classes are the artist's (ui.css, ART-K2).
 
+import { moneyText } from './moneyWord.ts';
 import { CASK_SLOTS, DRINK_TYPES, TIER_DRINK_TYPES, caskItem, type Bonuses, type DrinkId, getDrinkType, getMaterialType, isBaseDrinkId, type BaseDrinkId, type Cask, type MaterialId } from '@pixel-hotel/shared';
 import { CASK_HINT, CASK_RESERVE_LOCKED_TEXT, caskChoice, caskSlotViews, caskStatusText, caskWait, tierLabel, type CaskPick, type CaskSlotView } from './caskText.ts';
 import { el, textButton } from './dom.ts';
@@ -62,7 +63,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
     pay.append(gemImg(), el('b', '', String(p.each * mugs)));
     b.append(el('span', 'cask-when', p.inMs ? caskWait(p.inMs) : best ? 'At its best' : 'Now'), img, el('span', 'cask-stage', tierLabel(p.tier)), pay);
     b.setAttribute('role', 'img');
-    b.setAttribute('aria-label', `${p.inMs ? caskWait(p.inMs) : 'Now'}: ${tierLabel(p.tier)}, ${p.each * mugs} gems for ${mugs} mugs`);
+    b.setAttribute('aria-label', `${p.inMs ? caskWait(p.inMs) : 'Now'}: ${tierLabel(p.tier)}, ${moneyText(p.each * mugs)} for ${mugs} ${mugs === 1 ? 'mug' : 'mugs'}`);
     return b;
   };
   const choice = (drink: BaseDrinkId, startedAt: number, mugs: number, at: number, cap: CaskSlotView['cap'], skills?: Bonuses): HTMLElement => {

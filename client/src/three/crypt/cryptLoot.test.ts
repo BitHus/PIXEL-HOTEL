@@ -10,13 +10,15 @@ describe('crypt loot after the king', () => {
   it('scatters paid loot together and skips loot that was already on the ground', () => {
     const visualAt = { x: 2 * DUNGEON_BLOCK, y: 3 * DUNGEON_BLOCK };
     const spawn = vi.fn();
-    showPaidLoot(spawn, [
+    const money = vi.fn();
+    showPaidLoot(spawn, money, [
       { t: 'loot', item: 'bone', qty: 1 },
       { t: 'loot', item: 'crystal', qty: 2, rank: 'rare', visualAt },
       { t: 'gem_pickup', id: 1, qty: 6, visualAt },
       { t: 'gem_pickup', id: 2, qty: 10 },
     ]);
-    expect(spawn).toHaveBeenCalledExactlyOnceWith([{ itemId: 'crystal', qty: 2, rank: 'rare' }, { itemId: 'gem', qty: 6 }], { x: 2, y: 0, z: 3 });
+    expect(spawn).toHaveBeenCalledExactlyOnceWith([{ itemId: 'crystal', qty: 2, rank: 'rare' }], { x: 2, y: 0, z: 3 });
+    expect(money, 'money is no jewel').toHaveBeenCalledExactlyOnceWith(2, 3, 6);
   });
   it('names the shield only for a clean room', () => {
     expect(roomClearText(true)).toBe('Untouched! +Shield');
