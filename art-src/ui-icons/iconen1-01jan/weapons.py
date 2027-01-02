@@ -53,21 +53,6 @@ def moon(x,y):                                                # double-bladed pr
     if 39<=a<=41 and ad<8: return ST[2] if a==41 else ST[1] if a==40 else ST[0]
     if 46<=a<=48 and ad<=1: return ST[3] if d<0 else ST[2] if d==0 else ST[1]
     return haft(a,d,3,46,('262b44','3a4466','5a6988','8b9bb4'),('262b44','3e2731','68386c','9a4fd4'),8,22,ST)
-def cudgel(x,y):                                              # club YORCM1960.145.8: slim grip swelling to a heavy head
-    a,d=ad_(x,y); ad=abs(d)
-    h=2 if a<=5 else 1 if a<24 else 1+(a-24)/18*5 if a<42 else 6 if a<52 else 6-(a-51)**2*.12
-    if (a,ad) in((45,7),(45,8),(45,9),(44,7),(44,8),(54,6),(54,7),(53,7)): return FE[3] if d<0 else FE[2]    # iron nails sticking out at the sides
-    if not(3<=a<=56 and ad<=h): return
-    for i,j in((46,-2),(44,2)):                 # nail heads on the front, each with a small shadow
-        if (a,d)==(i,j): return 'ffffff'
-        if (a,d)==(i+1,j+1): return FE[2]
-        if (a,d) in((i-1,j+1),(i,j+2)): return FE[0]
-    t=d/max(h,1); k=3 if t<-.55 else 2 if t<.1 else 1 if t<.75 else 0
-    if 38<=a<=40 or 49<=a<=51: return ('733e39','be4a2f','d77643','e8b796')[k] if a not in(38,49) else CO[max(0,k-1)]
-    if a in(37,41,48,52): return OAK[0]
-    if 8<=a<=19: return EB[max(1,k-(a//2%2))]
-    if h>=3 and d in(-3,3) and a%12<7 and k: k-=1                     # long grain
-    return OAK[k]
 def flanged(x,y):                                             # Ottoman flanged mace, 16th c.: pointed ribs round a core, small finial
     a,d=ad_(x,y); ad=abs(d)
     h=min(7.6,2.2+(a-37)*.7,7.6-(a-51)*.95)
@@ -118,7 +103,7 @@ def spear(x,y):
         return FE[1]
 
 WEAPONS = dict(winged_spear=spear, boar_spear=boar, woodland_axe=woodland, bearded_axe=bearded,
-               gravemoon_axe=moon, oak_cudgel=cudgel, flanged_mace=flanged, thorn_mace=thorn)
+               gravemoon_axe=moon, flanged_mace=flanged, thorn_mace=thorn)
 
 
 if __name__ == '__main__':

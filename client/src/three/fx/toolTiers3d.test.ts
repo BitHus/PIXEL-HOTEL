@@ -104,7 +104,7 @@ describe('tool tiers', () => {
     const read = (file: string): PNG => PNG.sync.read(fs.readFileSync(path.resolve(import.meta.dirname, '../../assets', file)));
     const baked = new Set(bakeList({}).map((i) => i.out));
     for (const id of ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'tavern_sword', 'harbour_cutlass',
-      'winged_spear', 'boar_spear', 'woodland_axe', 'bearded_axe', 'gravemoon_axe', 'oak_cudgel', 'flanged_mace', 'thorn_mace']) {
+      'winged_spear', 'boar_spear', 'woodland_axe', 'bearded_axe', 'gravemoon_axe', 'flanged_mace', 'thorn_mace']) {
       const file = `sprites/icons/${id}.png`;
       expect(baked.has(file), id).toBe(false);
       const icon = read(file), large = read(`sprites/icons64/${id}.png`);

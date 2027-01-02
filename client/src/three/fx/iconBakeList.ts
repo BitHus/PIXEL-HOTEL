@@ -41,6 +41,8 @@ const STARTER = R(C.walnut, C.tan, C.cream);
 const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   // Axes and pickaxes are hand-drawn in iconen1-01jan/pickaxes.py. Keep them out of the model bake.
   // Swords: iconen1-01jan/swords.py. The other weapons in the hand: weapons.py.
+  // The oak cudgel keeps its baked picture (owner, 2 Jan).
+  ['oak_cudgel', 'weapon_oak_cudgel', METALS.iron!],
   ['starter_rod', 'rod_starter', STARTER],
   // Shovels too: iconen1-01jan/shovels.py.
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
