@@ -16,6 +16,7 @@ import { hex } from '../kit.ts';
 import { barGeometry, metalItem, metalMaterial, oreGeometry } from '../models/metals3d.ts';
 import { SEED_LOOK_ROWS, derivedSeedRow, seedLook } from './seedLooks.ts';
 import { fishLate, fishModel, onFishIn } from './fishModels3d.ts';
+import { lootModel } from './lootShapes.ts';
 import { mergedFishMesh } from './fishShowMerge.ts';
 import { buildFish3d, freeFish } from '../game/catchShow3d.ts';
 import { patternTexture, pipGeometry } from './seedPip3d.ts';
@@ -213,6 +214,13 @@ export function dropChunk(item: string, color: string): THREE.Group {
   const metal = metalItem(item);
   if (metal) {
     add(g, metal.form === 'bar' ? barGeometry(metal.metal) : oreGeometry(metal.metal), metalMaterial(metal.metal), 0, 0.03, 0);
+    return g;
+  }
+  // 2 JAN: the rough jewel, wood, cloth and bone are their own little models too (fx/lootShapes.ts).
+  const loot = lootModel(item);
+  if (loot) {
+    loot.position.y = 0.03;
+    g.add(loot);
     return g;
   }
   const main = dm(color);
