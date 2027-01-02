@@ -5,7 +5,7 @@ k(){ n=$1; shift; $B/.venv/Scripts/python -I $W/sheet-to-icons.py $SHEETS/iconen
 k zwaarden starter_sword copper_sword iron_sword mithril_sword tavern_sword harbour_cutlass
 k bijlen - - - - woodland_axe bearded_axe
 k houwelen - - - - oak_cudgel boar_spear
-k scheppen copper_shovel iron_shovel steel_shovel starter_net bucket bucket_full
+k scheppen - - - starter_net bucket bucket_full
 k wapens winged_spear flanged_mace thorn_mace gravemoon_axe health_potion cave_salt
 k harnas leather_armor iron_armor mithril_armor coal chest_hinge rusty_buckle
 EXTRA=(--ramp=mithril_armor:195-235:124e89,0099db,2ce8f5,ffffff)
@@ -13,4 +13,5 @@ k ronde2 - - - starter_net mithril_armor crystal
 J='290-345:450030>68386c,90005f>b55088,ff1090>ff0044,ffb0e0>f6757a,ffffff>ffffff'
 EXTRA=("--ramp=gold_nugget:20-62:b05000>d77643,f09800>feae34,ffd010>fee761,ffffff>ffffff" "--ramp=jewel_a:$J" "--ramp=jewel_b:$J" "--ramp=jewel_c:$J" "--ramp=jewel_d:$J" --ramp=crypt_shard:215-290:181425,262b44,68386c,b55088)
 "$B/.venv/Scripts/python" -I "$W/pickaxes.py" "$OUT" || exit 1
+"$B/.venv/Scripts/python" -I "$W/shovels.py" "$OUT" || exit 1
 k juweel jewel_a jewel_b jewel_c jewel_d crypt_shard gold_nugget

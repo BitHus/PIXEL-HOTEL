@@ -40,7 +40,7 @@ const STARTER = R(C.walnut, C.tan, C.cream);
 const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   // Axes and pickaxes are hand-drawn in iconen1-01jan/pickaxes.py. Keep them out of the model bake.
   ['starter_sword', 'sword_starter', STARTER], ['starter_rod', 'rod_starter', STARTER],
-  ['copper_shovel', 'shovel_copper', METALS.copper!], ['iron_shovel', 'shovel_iron', METALS.iron!], ['steel_shovel', 'shovel_steel', METALS.steel!],
+  // Shovels too: iconen1-01jan/shovels.py.
   ['copper_sword', 'sword_copper', METALS.copper!], ['iron_sword', 'sword_iron', METALS.iron!], ['mithril_sword', 'sword_mithril', METALS.mithril!],
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['merrow_rod', 'rod_merrow', METALS.mithril!], ['star_rod', 'rod_star', METALS.gold!], // the fishmonger's rods (29 Dec)
