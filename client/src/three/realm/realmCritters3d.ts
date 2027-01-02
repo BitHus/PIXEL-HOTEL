@@ -15,6 +15,7 @@ import { CROW_MAX, CROW_TRIS_MAX } from './fieldCrows.ts';
 import { LAND_DUCK_TRIS_MAX } from './landDucks.ts';
 import { noteCritterShown } from './critterSeenNow.ts';
 import { CRITTER_BASE, CRITTER_BUDGET, CRITTER_MAX, CRITTER_NEAR_R, CRITTER_REPICK_STEP, type Critter, type CritterLand, type CritterMood, critterLandOf, type CritterPose, critterPose, crittersOf, isRareCritter, newCritter, RARE_SOFT_TRIS_MAX, rareCritterSpot, stepCritter } from './critterPlan.ts';
+import { crabLegs } from '../fx/insectGait.ts';
 import { softMat } from '../models/softBake.ts';
 import { rareCritterGeometry, rareGlowIntensity, rareGlowMat } from './rareCritterModel.ts';
 
@@ -143,7 +144,7 @@ export class RealmCritters3d {
       // In the air the wings are open; a hopping rabbit or frog tips up as it leaves the ground, a crab's legs scurry.
       const open = kind === 'bird' && pose.flap !== 0 ? 1 : 0;
       const lean = run && (kind === 'rabbit' || kind === 'frog') ? -0.18 : kind === 'bird' && !open ? pose.head * 6 : 0;
-      this.herd.put(kind, pose.x, pose.y, pose.z, pose.yaw, { head: pose.head * NOD[kind], flap: pose.flap * 0.8, step: kind === 'crab' && run ? Math.sin(t / 28) * 0.7 : 0, tail: kind === 'crab' ? pose.claw : open }, 1, lean);
+      this.herd.put(kind, pose.x, pose.y, pose.z, pose.yaw, { head: pose.head * NOD[kind], flap: pose.flap * 0.8, step: kind === 'crab' && L.c.flee ? crabLegs(Math.hypot(pose.x - L.c.flee.fx, pose.z - L.c.flee.fz)) : 0, tail: kind === 'crab' ? pose.claw : open }, 1, lean);
     }
     const own = this.herd.count;
     this.extra?.(this.batch, this.herd);

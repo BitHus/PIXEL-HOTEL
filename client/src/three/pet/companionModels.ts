@@ -206,7 +206,12 @@ export function poseCompanion(p: CompanionParts, moving: number, t: number, stil
     p.body.position.y = p.hover + Math.sin(t * (p.kind === 'flutter' ? 2.1 : 1.6)) * 0.06 * k;
     p.body.rotation.x = 0.12 * moving;
   }
-  const flapSpeed = p.kind === 'flutter' ? 14 : 10;
+  // The moth: quick big beats, its body dips as the wings go up and weaves a little, as a real one does.
+  const flapSpeed = p.kind === 'flutter' ? 27 : 10;
+  if (p.kind === 'flutter') {
+    p.body.position.y += Math.cos(t * flapSpeed) * 0.022 * k;
+    p.body.position.x = (Math.sin(t * 1.9) * 0.05 + Math.sin(t * 4.3) * 0.02) * k;
+  }
   const flap = still ? 0.25 : Math.sin(t * flapSpeed) * (p.kind === 'flutter' ? 0.75 : 0.55) + 0.15;
   for (const w of p.wingsL) w.rotation.z = -flap; // the left wing points along -x: a negative turn lifts it
   for (const w of p.wingsR) w.rotation.z = flap;

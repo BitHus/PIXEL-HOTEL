@@ -153,11 +153,11 @@ export function lifePlan(homes: LifeHomes, wet: { water: readonly LifeHome[]; ba
 }
 
 /**
- * Draw calls and triangles a plan costs: wings (2 per flyer) and bodies share one instanced mesh each for butterflies AND dragonflies,
+ * Draw calls and triangles a plan costs: wings (2 per butterfly, 4 per dragonfly) and bodies share one instanced mesh each for butterflies AND dragonflies,
  * fireflies one more. Kinds of the other time of day are hidden (no call).
  */
 export function lifeCost(p: LifePlan): { calls: number; tris: number } {
   const flyers = p.butterflies.length + p.dragonflies.length;
   const calls = (flyers > 0 ? 2 : 0) + (p.fireflies.length > 0 ? 1 : 0);
-  return { calls, tris: flyers * (2 * LIFE_TRIS.wing + LIFE_TRIS.body) + p.fireflies.length * LIFE_TRIS.firefly };
+  return { calls, tris: (p.butterflies.length * 2 + p.dragonflies.length * 4) * LIFE_TRIS.wing + flyers * LIFE_TRIS.body + p.fireflies.length * LIFE_TRIS.firefly };
 }

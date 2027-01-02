@@ -1,0 +1,1 @@
+- 2 Jan (local). Insects move like themselves: legs step with the distance they walk (no more racing legs), the cave spider runs instead of bouncing, the cricket makes one real leap, moths and butterflies flutter and sit down, dragonflies hang still and dart, fireflies light up as they rise.

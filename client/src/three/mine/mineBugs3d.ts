@@ -1,7 +1,7 @@
 // THE CALM MINE (29 Dec): the insects on the cave floor (bugModels.ts), the bump of a worm that is under it, the rocks that rustle and the great
 // stone on the ladder. Draws only: where they are and what they do comes from the run (shared dungeon/mineBugs.ts).
 import * as THREE from 'three';
-import { bugOut, DUNGEON_BLOCK, getBug, greatStoneAt, nearBug, type DungeonRun, type MineBug } from '@pixel-hotel/shared';
+import { BUG_DASH_MS, bugOut, DUNGEON_BLOCK, DUNGEON_TICK_MS, getBug, greatStoneAt, nearBug, type DungeonRun, type MineBug } from '@pixel-hotel/shared';
 import { reducedMotion } from '../kit.ts';
 import { bugModel, type BugModel } from './bugModels.ts';
 import { boulderGeometry } from './rockShapes3d.ts';
@@ -12,6 +12,14 @@ const FLY_Y = 0.62;
 const BUG_K = 1.3;
 /** Seconds a netted insect takes into the net. */
 const CAUGHT_S = 0.32;
+/** The rule moves ten times a second: it is drawn on its way to the newest place at an even pace, for a hair longer than one tick. */
+const TICK_S = (DUNGEON_TICK_MS / 1000) * 1.1;
+/** A cricket's one leap: as long as its dash, this high; and how long it gives on landing (s). */
+const LEAP_S = BUG_DASH_MS / 1000;
+const LEAP_Y = 0.55;
+const LAND_S = 0.22;
+/** Turning on the spot takes steps too: this far per radian. */
+const TURN_STEP = 0.12;
 
 interface View {
   m: BugModel;
@@ -23,6 +31,14 @@ interface View {
   air: number;
   under: number;
   bug: MineBug;
+  /** Where the rule last had it, and how long the way there still takes (s). */
+  tx: number;
+  tz: number;
+  left: number;
+  /** A cricket's leap: how long ago it took off (s; -1 = none). */
+  leap: number;
+  /** How far the bump of a worm crept. */
+  crept: number;
 }
 
 const shadeGeo = new THREE.CircleGeometry(0.2, 14).rotateX(-Math.PI / 2);
@@ -58,6 +74,7 @@ export class MineBugs3d {
   private drop(v: View): void {
     this.group.remove(v.m.root, v.shade);
     if (v.bump) this.group.remove(v.bump);
+    v.m.free();
   }
 
   /** The net came down on it (`at` = when, s): it goes into the net. */
@@ -101,17 +118,16 @@ export class MineBugs3d {
     const still = reducedMotion();
     const cols = run.map.cols;
     const here = new Set<number>();
-    const k = 1 - Math.exp(-dtS * 14);
     for (const b of run.dig?.bugs ?? []) {
       if (b.node !== undefined) continue;
       here.add(b.id);
       const type = getBug(b.kind);
       let v = this.views.get(b.id);
       if (!v) {
-        const m = bugModel(b.kind, b.id);
+        const m = bugModel(b.kind, b.id, still);
         const shade = new THREE.Mesh(shadeGeo, shadeMat);
         const bump = type.move === 'burrow' ? new THREE.Mesh(bumpGeo, bumpMat) : null;
-        v = { m, shade, bump, x: b.x / U, z: b.y / U, air: type.move === 'fly' && b.act === 'go' ? 1 : 0, under: b.act === 'under' ? 1 : 0, bug: b };
+        v = { m, shade, bump, x: b.x / U, z: b.y / U, air: type.move === 'fly' && b.act === 'go' ? 1 : 0, under: b.act === 'under' ? 1 : 0, bug: b, tx: b.x / U, tz: b.y / U, left: 0, leap: -1, crept: 0 };
         m.root.rotation.y = Math.atan2(b.dx, b.dy);
         this.group.add(m.root, shade);
         if (bump) this.group.add(bump);
@@ -120,27 +136,42 @@ export class MineBugs3d {
       v.bug = b;
       const px = v.x;
       const pz = v.z;
-      v.x += (b.x / U - v.x) * k;
-      v.z += (b.y / U - v.z) * k;
-      const speed = dtS > 0 ? Math.hypot(v.x - px, v.z - pz) / dtS : 0;
+      if (b.x / U !== v.tx || b.y / U !== v.tz) {
+        v.tx = b.x / U;
+        v.tz = b.y / U;
+        v.left = TICK_S;
+      }
+      const way = v.left > dtS ? dtS / v.left : 1;
+      v.left = Math.max(0, v.left - dtS);
+      v.x += (v.tx - v.x) * way;
+      v.z += (v.tz - v.z) * way;
       v.air += ((type.move === 'fly' && !bugOut(b) ? 1 : 0) - v.air) * (1 - Math.exp(-dtS * 5));
       v.under += ((b.act === 'under' ? 1 : 0) - v.under) * (1 - Math.exp(-dtS * 9));
       const look = Math.atan2(b.dx, b.dy);
       const turn = Math.atan2(Math.sin(look - v.m.root.rotation.y), Math.cos(look - v.m.root.rotation.y));
-      v.m.root.rotation.y += turn * (1 - Math.exp(-dtS * 9));
+      const turned = turn * (1 - Math.exp(-dtS * 9));
+      v.m.root.rotation.y += turned;
+      const dist = Math.hypot(v.x - px, v.z - pz) + Math.abs(turned) * TURN_STEP;
       const seen = lit.has(Math.floor(b.y / U) * cols + Math.floor(b.x / U));
-      // A cricket and its like go in leaps; the worm goes down through the floor.
-      const hop = type.move === 'shy' && b.act === 'go' && b.kind !== 'golden_scarab' ? Math.abs(Math.sin(t * 13)) * 0.3 : 0;
-      const bob = v.air * (FLY_Y + (still ? 0 : Math.sin(t * 5 + b.id) * 0.05));
-      v.m.root.position.set(v.x, hop + bob - v.under * 0.42, v.z);
-      v.m.root.scale.setScalar(BUG_K);
+      // The cricket goes in one long leap; the spider and the scarab run. The worm goes down through the floor.
+      if (b.kind === 'frost_cricket') {
+        if (b.act === 'go' && v.leap < 0) v.leap = 0;
+        else if (v.leap >= 0) v.leap = v.leap + dtS < LEAP_S + LAND_S || b.act === 'go' ? v.leap + dtS : -1;
+      }
+      const leap = v.leap >= 0 && v.leap < LEAP_S ? v.leap / LEAP_S : undefined;
+      const hop = leap === undefined ? 0 : 4 * leap * (1 - leap) * LEAP_Y * (still ? 0.3 : 1);
+      const give = v.leap >= LEAP_S && !still ? Math.sin(Math.PI * Math.min(1, (v.leap - LEAP_S) / LAND_S)) * 0.22 : 0;
+      v.m.root.position.set(v.x, hop + v.air * FLY_Y - v.under * 0.42, v.z);
+      v.m.root.scale.set(BUG_K, BUG_K * (1 - give), BUG_K);
       v.m.root.visible = seen && v.under < 0.96;
       v.shade.visible = seen && v.air + hop > 0.05;
       v.shade.position.set(v.x, 0.015, v.z);
-      v.m.pose({ t, speed: Math.max(speed, hop > 0 ? 1 : 0), air: v.air });
+      v.m.pose({ t, dist, air: v.air, under: v.under, ...(leap === undefined ? {} : { leap }) });
       if (v.bump) {
         v.bump.visible = seen && v.under > 0.05;
-        v.bump.position.set(v.x, -0.06 + v.under * 0.04 + (still ? 0 : Math.sin(t * 9) * 0.012), v.z);
+        // The floor heaves as far as the worm pushes on, not by the clock.
+        v.crept += dist;
+        v.bump.position.set(v.x, -0.06 + v.under * 0.04 + (still ? 0 : Math.sin(v.crept * 22) * 0.015), v.z);
         v.bump.scale.setScalar(0.6 + 0.4 * v.under);
       }
     }
@@ -163,7 +194,7 @@ export class MineBugs3d {
       const y = c.v.m.root.position.y;
       c.v.m.root.position.set(c.v.x + (avatar.x - c.v.x) * e, q > 0 ? Math.max(y, 0.75 * e) : y, c.v.z + (avatar.z - c.v.z) * e);
       c.v.m.root.scale.setScalar(BUG_K * (1 - 0.75 * e));
-      c.v.m.pose({ t, speed: 2, air: 0 });
+      c.v.m.pose({ t, dist: 0, air: 0, kick: true });
     }
     this.drawStone(dtS, t, run, lit);
   }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BARK, canopy, type CrownShape, LEAF, leafTexture, type LeafTone, type Soup, soupGeo, stump, trunk } from '../nature/foliage.ts';
 import { box, cyl, hex, mat } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
+import { fireflyPose, flyerPose } from './flyerMotion.ts';
 
 
 /** A stable 0..1 hash of two integers (the same cell always gets the same tuft, flower, lily pad). */
@@ -92,23 +93,6 @@ export function flowerMesh(spots: readonly { x: number; z: number; k: number }[]
   return m;
 }
 
-/** A flyer's pose at time t around its home (Flyers; the realm's instanced meadow life, realm/realmLife3d.ts, uses the same motion). */
-export function flyerPose(t: number, phase: number, home: { x: number; y: number; z: number }, range: number): { x: number; y: number; z: number; yaw: number; flap: number } {
-  const a = t * 0.5 + phase;
-  return {
-    x: home.x + Math.sin(a) * range,
-    y: home.y + Math.sin(t * 2.3 + phase) * 0.15,
-    z: home.z + Math.sin(a * 1.3 + 1) * range * 0.7,
-    yaw: Math.atan2(Math.cos(a), Math.cos(a * 1.3 + 1) * 1.3),
-    flap: Math.sin(t * 18 + phase) * 0.9,
-  };
-}
-
-/** A firefly's offset from its spot and its glow scale at time t (Fireflies and realm/realmLife3d.ts). */
-export function fireflyPose(t: number, ph: number): { dx: number; dy: number; dz: number; glow: number } {
-  return { dx: Math.sin(t * 0.4 + ph) * 0.6, dy: 0.5 + Math.sin(t * 0.9 + ph) * 0.3, dz: Math.cos(t * 0.33 + ph) * 0.6, glow: Math.max(0.05, Math.sin(t * 1.7 + ph)) };
-}
-
 interface Flyer {
   root: THREE.Group;
   wings: THREE.Mesh[];
@@ -117,12 +101,12 @@ interface Flyer {
   range: number;
 }
 
-/** Butterflies (day) or dragonflies wandering around a home point; update(t) flaps and moves them. */
+/** Butterflies (day) or dragonflies round a home point; update(t) moves them (flyerMotion.ts). */
 export class Flyers {
   readonly group = new THREE.Group();
   private readonly list: Flyer[] = [];
 
-  constructor(homes: readonly { x: number; z: number }[], colours: readonly string[], range = 2, height = 0.8, kind: 'butterfly' | 'dragonfly' = 'butterfly') {
+  constructor(homes: readonly { x: number; z: number }[], colours: readonly string[], range = 2, height = 0.8, private readonly kind: 'butterfly' | 'dragonfly' = 'butterfly') {
     // LOOK 18 DEC (tester: park dragonflies read as flat teal rectangles floating in the air): the wing plane stood UPRIGHT (PlaneGeometry
     // is x-y) and the flap about z only spun it inside its own plane. Now it lies flat (x-z) so the flap lifts it; a dragonfly has a long
     // coloured body with two pairs of thin pale wings instead of two big coloured cards.
@@ -153,16 +137,16 @@ export class Flyers {
 
   update(t: number): void {
     for (const f of this.list) {
-      const p = flyerPose(t, f.phase, f.home, f.range);
+      const p = flyerPose(t, f.phase, f.home, f.range, this.kind);
       f.root.position.set(p.x, p.y, p.z);
       f.root.rotation.y = p.yaw;
       // The second wing of a pair is turned PI about y AFTER its flap (Euler XYZ), so the same angle lifts both tips together.
-      for (const wing of f.wings) wing.rotation.z = p.flap;
+      f.wings.forEach((wing, w) => (wing.rotation.z = w < 2 ? p.flap : p.hind));
     }
   }
 }
 
-/** Fireflies: small glowing dots that drift and blink (shown at night). */
+/** Fireflies: small glowing dots that light up as they swing upward (shown at night; flyerMotion.ts). */
 export class Fireflies {
   readonly group = new THREE.Group();
   private readonly dots: { x: number; z: number; ph: number }[] = [];

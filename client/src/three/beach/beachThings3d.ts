@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SOUTH_BEACH, type BeachEventId, type ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
+import { smooth } from '../fx/insectGait.ts';
 import { block, shade, type V3 } from '../square/stallKit3d.ts';
 import { boxFaces } from '../square/townPieces3d.ts';
 import { findLanding, findPhase, waterline, type Landing } from '../square/shoreWave.ts';
@@ -231,7 +232,7 @@ export function createBeachThings(parent: THREE.Object3D, eventId: BeachEventId)
         if (it.shake > 0) it.shake = Math.max(0, it.shake - dt / 0.24);
         it.model.rotation.z = still ? 0 : Math.sin(it.shake * Math.PI * 5) * 0.09 * it.shake;
         if (it.key === 'event' && it.state === 'new' && !still) {
-          if (eventId === 'crab') it.model.position.x = it.x + Math.sin(Math.floor(t * 0.8) * 1.9) * 0.25;
+          if (eventId === 'crab') it.model.position.x = it.x + Math.sin((Math.floor(t * 0.5) + smooth((t * 0.5 - Math.floor(t * 0.5)) * 3)) * 1.9) * 0.25; // a slow sidle, then a wait (it used to jump)
           if (eventId === 'seal') it.model.scale.y = 1 + 0.03 * Math.sin(t * 2.2);
           if (eventId === 'turtle') it.model.rotation.y = it.yaw + 0.08 * Math.sin(t * 2.6);
         }
