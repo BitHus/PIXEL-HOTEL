@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dropEarlyMaker, openEarlyMaker, takeEarlyMaker } from './earlyMaker3d.ts';
 
 const log: string[] = [];
-vi.mock('../title/title3d.ts', () => ({ titleGone: () => log.push('title gone'), titleWait: () => log.push('title back') }));
+vi.mock('../title/titleFlow.ts', () => ({ titleGone: () => log.push('title gone'), titleWait: () => log.push('title back') }));
 const parent = {} as HTMLElement;
 const choice = { name: 'Mo' } as NewPlayerChoice;
 

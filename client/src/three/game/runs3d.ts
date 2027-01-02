@@ -45,6 +45,8 @@ export interface Runs3dHooks {
   toast: Toast;
   popups: GainPopups;
   view: RoomView3d;
+  /** FIRST LOAD 7: builds the tavern a game that opened in a run held back, and frames it. */
+  buildHeld(): void;
   rig: CameraRig;
   places: Places3d;
   /** OWN WORLDS: the panel registry (the Your worlds panel is made here, next to the land it leads to). */
@@ -103,7 +105,9 @@ export function setupRuns3d(h: Runs3dHooks) {
   const done = async (): Promise<void> => {
     audio3d.setPlace(roomSound(view.room));
     h.barChanged?.();
-    places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name
+    // FIRST LOAD 7: a game that opened in this run has no tavern yet: it is built now, under the dusk cover.
+    if (view.held) await places.beat.through(async () => h.buildHeld(), () => places.titleNow());
+    else places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name
     await h.refresh();
   };
   /** The part is there (its code comes in under the dusk cover the first time); false = no line, the player stays where he is. */

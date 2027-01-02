@@ -4,7 +4,7 @@
 // and an 8 ms buzz (as faint as a hit) through the one haptics helper (Settings > Effects 'Vibration' respected; reduced motion: no spring, no tap buzz).
 import { SPRING_KEYS, SPRING_MS } from '../fx/feelPass.ts';
 import { haptic } from './haptics3d.ts';
-import { reducedMotion } from './particles3d.ts';
+import { reducedMotion } from './reducedMotion.ts';
 
 const SELECTOR = 'button, .btn, [role="button"]';
 let installed = false;

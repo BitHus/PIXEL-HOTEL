@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { runTitle3d, titleGone, titleWait } from './title3d.ts';
+import { runTitle3d, titleGone, titleWait } from './titleFlow.ts';
 
 it('an early Play skips renderer construction, waits for readiness once and covers the return from the maker', async () => {
   vi.useFakeTimers();

@@ -3,7 +3,7 @@
 // The 7 Dec pass: every satisfying moment calls haptic(kind) (serve, pay, harvest, break, hit, hurt, bite, catch, craft, buy, level up);
 // reduced motion drops the small frequent ones (haptics.ts HAPTIC_LIGHT).
 import { type HapticKind, hapticPattern, parseVibration, VIBRATION_KEY } from './haptics.ts';
-import { reducedMotion } from './particles3d.ts';
+import { reducedMotion } from './reducedMotion.ts';
 
 let on: boolean | null = null;
 let lastAt: number | null = null;

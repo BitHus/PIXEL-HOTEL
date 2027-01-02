@@ -19,7 +19,7 @@ const settle = () => new Promise((r) => setTimeout(r, 10));
 it('a photo that is ready after you closed photo mode does not wait there on the next open', async () => {
   const ui = new FakeEl();
   const photo = setupPhoto3d({
-    api: { getPlayer: async () => ({ innName: '', name: 'Robin' }) }, ui, panels: { close: vi.fn() }, toast: vi.fn(), renderer: {}, pixel: () => false, addToMenu: vi.fn(),
+    api: { getPlayer: async () => ({ innName: '', name: 'Robin' }) }, ui, panels: { close: vi.fn() }, toast: vi.fn(), renderer: {}, pixel: () => false,
   } as unknown as Photo3dHooks);
   const cardBack = ui.all().find((e) => e.children.some((c) => c instanceof FakeEl && c.className.includes('photo-card')))!;
   photo.open();

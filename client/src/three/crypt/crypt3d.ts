@@ -53,6 +53,7 @@ import { createSlashFx3d, FOE_BANDS, SLASH_LOOKS } from './slashFx3d.ts';
 import { canSee, nearestOnScreen } from './cryptLayout.ts';
 import { directCryptHit, solidUnder } from './cryptTap.ts';
 import { cryptPropsIn, loadCryptProps } from './cryptProps3d.ts';
+import { createLateKits } from './lateKits.ts';
 import { cryptWallsIn, loadCryptWalls } from './cryptWalls3d.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
@@ -480,16 +481,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.stop();
   }
 
+  const lateKits = createLateKits([{ load: loadCryptProps, isIn: cryptPropsIn }, { load: loadCryptWalls, isIn: cryptWallsIn }]);
+
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
     // THE STONE WATCHER: his file is fetched while you walk the first floors, or behind the Resume card of a trip saved on his own floor. Nothing
     // waits for it: until it is here the Bone King stands in, and he is drawn anew when it comes (cryptMobs3d.ts standIn).
     sweepSaid = false;
     if (r.watcher) void loadWatcher();
-    // The made props and wall pieces (cryptProps3d.ts, cryptWalls3d.ts): plain shapes stand in; when a file comes later than you, the floor is drawn again.
-    for (const [load, isIn] of [[loadCryptProps, cryptPropsIn], [loadCryptWalls, cryptWallsIn]] as const) {
-      const late = !isIn();
-      void load().then(() => { if (late && isIn() && active && run) map.setFloor(run); });
-    }
+    // The made props and wall pieces (cryptProps3d.ts, cryptWalls3d.ts): plain shapes stand in; when the files come later than you, the floor is drawn again, once for both (lateKits.ts).
+    lateKits(() => { if (active && run) map.setFloor(run); });
     // A saved run comes in at once, behind the title. A new one under the dusk cover: before, its hearts and buttons stood over the square
     // for 1 to 2.5 s while the graphics driver made the crypt's shaders (S27b-4). The run's clock waits until you see it.
     if (paused || !h.arrive) {

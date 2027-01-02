@@ -31,10 +31,11 @@ test('the page shows the title picture before any script has come in', async ({ 
   expect(colours.size).toBeGreaterThan(200);
 });
 
-test('Play before the game is in: the title stays in view, then the character maker opens', async ({ page }) => {
+test('Play before the game is in: the title stays in view, then the character maker opens', async ({ page, hasTouch }) => {
   let letIn: () => void = () => {};
   const held = new Promise<void>((ok) => (letIn = ok));
-  await page.route('**/assets/main-*.js', async (r) => {
+  // A new device waits only for the character maker (FIRST LOAD 6), a known one for the game: hold both.
+  await page.route(/\/assets\/(main|charMaker3d)-[^/]*\.js/, async (r) => {
     await held;
     await r.continue();
   });
@@ -42,7 +43,8 @@ test('Play before the game is in: the title stays in view, then the character ma
   await page.locator('.title3d-play').click({ force: true });
   await expect(page.getByText('Opening the door...')).toBeVisible();
   await page.waitForTimeout(2500);
-  await expect(page.locator('.title3d canvas')).toBeVisible();
+  // FIRST LOAD 7: with a mouse always the moving title; a phone may have the start picture as its title (title/titlePlan.ts).
+  await expect(page.locator(hasTouch ? '.title3d canvas, .title3d .start-pic' : '.title3d canvas').first()).toBeVisible();
   letIn();
   await expect(page.getByLabel('Display name')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.title3d')).toHaveCount(0);

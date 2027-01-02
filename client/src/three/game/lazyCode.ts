@@ -15,6 +15,8 @@ export const placeCode = {
   },
   mine: () => import('../mine/mine3d.ts'),
   crypt: () => import('../crypt/crypt3d.ts'),
+  /** The ground of the old farm room (only while plants still grow there, game/places3d.ts). */
+  farm: () => import('../outdoors/farmScene.ts'),
 } as const;
 
 /** A place waits this long at most for a quiet moment, so a player who never stands still gets everything too (ms). */

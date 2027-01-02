@@ -22023,6 +22023,16 @@ START-UP AUDIT (L9, 3 Dec, code reading): first load = main.ts start(): webgl ch
 - client/src/three/blocks/gemGallery.ts: dev-only gem gallery (client/three-gems.html); gemHearts.ts: the glowing heart of each jewel block.
 - client/src/three/game/runBackTo.ts: the place name on a run result button.
 - client/src/three/realm/landXray.ts: when the own doll shows its X-ray shape on the land; realmGems.ts: gem glow and shimmer on the land.
+## FIRST LOAD 7: THE GAME BEFORE THE MOVING TITLE (coder 2 Jan; no SAVE / GameAPI / rule change)
+- START SCRIPT WITHOUT THREE.JS: boot3d.ts asks for the game first; title/titleFlow.ts runs the title and brings title3d.ts (the live scene) only where it holds nothing up. Nothing the start script imports may pull in three or kit.ts (boot3d.test.ts); `reducedMotion()` is in core/reducedMotion.ts for that reason.
+- PHOTO OR LIVE TITLE (title/titlePlan.ts): mouse = live; touch with a slow line (effectiveType not 4g, or data saver) or a low tier = the start picture with the real Play; other touch = live if its code is in within LIVE_BY_MS of opening the page, else the picture. ?poster forces live. Play in the picture needs its own pointer-events: the picture itself takes none.
+- SAVED RUN: a game that opens in a mine or crypt run keeps the tavern `held`; buildHeld() (main.ts) builds and frames it under the dusk cover when the run ends, or at once when the run does not open.
+- PHOTO MODE and THE OLD FARM are files of their own: photo/photoTile.ts (Menu tile, code on the first tap), places3d.ts farmHere().
+- CRYPT: crypt/lateKits.ts waits for both model files and redraws the floor once.
+- IDLE LINE: once the game is in, boot3d.ts fetches the doll fabric and the guide frog (the moving title used to bring them): the phone is busy building the first room then and the line is free.
+- NUMBERS 2 Jan (load-bench --soft --cpu 4 --size 360x780, slow 4G, medians of 3 in turns, before -> after; NOT a real phone): Play on screen 3.9 -> 2.5 s, by then 609 -> 197 KB; character maker 6.7 -> 5.4 s; game code in 15.9 -> 13.6 s; returning player playing 22.8 -> 21.8 s. On a busy PC the last gain drowned in the noise: after the code is in, building the tavern (about 8 s here) decides. 'all KB' of load-bench counts a file taken from the browser's cache again (+429 KB here, no extra download).
+- RESUMED CRYPT RUN on the PC: the tavern step of the start 0.9 -> 0.03 s. Crypt floor with late models: 3 bursts of uploads -> 2 (the first is the way in).
+
 ## FIRST LOAD 6: MAKER FIRST, ONLY THE NEXT PLACE, LESS WORK A FRAME (coder 28 Dec; no SAVE / GameAPI / rule change)
 - MAKER FIRST: no trace of a save (core/freshDevice.ts, in doubt "no") = boot3d.ts gets the maker's code before main.ts and Play waits only for that. It is a guess for the order of loading: main.ts still takes the other tab over and reads the save itself. A game found there wins, the open maker goes (charMaker/earlyMaker3d.ts dropEarlyMaker). The maker writes nothing. Keep main.ts values out of charMaker3d.ts and what it imports, or it gets heavy again (now 21 KB gzip on top of the title).
 - AFTER THE MAKER the title's picture comes back ("Opening the door...") until the tavern stands (title3d.ts titleWait, titleGone).
