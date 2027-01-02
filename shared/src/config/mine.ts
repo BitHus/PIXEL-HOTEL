@@ -365,6 +365,15 @@ export const ORE_SIZES_ENABLED = true;
 export const ORE_SIZE_SMALL = { share: 0.45, hits: 0.6, gems: 2 / 3 } as const;
 export const ORE_SIZE_BIG = { share: 0.15, hits: 1.8, rolls: 2 } as const;
 
+// ---------- ORE NATURES (2 Jan, vault 'Diepte bos mijn crypte' idea 2; shared/src/dungeon/oreNature.ts). Held by the caveSim gate in oreNature.test.ts. ----------
+/** Kill switch: false = every ore digs the same. */
+export const ORE_NATURES_ENABLED = true;
+/** COPPER: every next copper swing within KEEP_MS of the last one comes this much sooner (a share of the pickaxe's cooldown: 50 ms, one game tick, so
+ *  every step is felt), up to MAX steps: 400, 350, 300, 250 ms. */
+export const COPPER_STREAK_STEP = 0.125;
+export const COPPER_STREAK_MAX = 3;
+export const COPPER_STREAK_KEEP_MS = 1600;
+
 // ---------- SILVER, GOLD, COBALT (24 Dec, owner: tiers between iron and mithril; shared/src/dungeon/mineMetals.ts) ----------
 /** This share of a cave floor's loose COAL veins is one of these metals instead. Only coal gives way: copper, iron and mithril stay as they were. */
 export const METAL_SHARE = 0.4;

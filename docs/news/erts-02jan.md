@@ -1,0 +1,1 @@
+- 2 Jan (local). Mine: every ore digs its own way. Keep hitting copper and you swing faster, silver sends sparks to the next vein, cobalt hisses: step back when it breaks.

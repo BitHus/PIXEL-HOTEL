@@ -3,19 +3,19 @@
 // them. A phone speaker hardly plays under 300 Hz, so whatever is low also has a part between 300 and 900 Hz.
 import type { CuePart, Rng } from './cues3d.ts';
 
-export type MineCue = 'lanternOn' | 'lanternOff' | 'chestLocked' | 'chestUnlock' | 'chestLoot' | 'cart' | 'ladder' | 'vault' | 'wall' | 'heart' | 'drink';
+export type MineCue = 'lanternOn' | 'lanternOff' | 'chestLocked' | 'chestUnlock' | 'chestLoot' | 'cart' | 'ladder' | 'vault' | 'wall' | 'heart' | 'drink' | 'copper' | 'silver' | 'cobalt';
 
 /** At least this long between two of the same (ms). */
-export const MINE_GAP_MS: Record<MineCue, number> = { lanternOn: 120, lanternOff: 120, chestLocked: 400, chestUnlock: 1000, chestLoot: 800, cart: 1500, ladder: 1000, vault: 1000, wall: 800, heart: 600, drink: 500 };
+export const MINE_GAP_MS: Record<MineCue, number> = { lanternOn: 120, lanternOff: 120, chestLocked: 400, chestUnlock: 1000, chestLoot: 800, cart: 1500, ladder: 1000, vault: 1000, wall: 800, heart: 600, drink: 500, copper: 120, silver: 600, cobalt: 200 };
 
 /** The words of the toast (mine3d.ts) that each cue speaks for; every other toast keeps its own sound. */
 export const MINE_TOAST: Record<MineCue, RegExp> = {
   lanternOn: /^(Lanterns guard|Each tap flips a lantern)/, lanternOff: /^(Lanterns guard|Each tap flips a lantern)/, chestLocked: /chest is locked/, chestUnlock: /^Every lantern burns/,
   chestLoot: /^The miners' chest: /, cart: /^Ore cart: /, ladder: /ladder/i, vault: /cracked wall gives way/, wall: /other way is shut/,
-  heart: /heart/i, drink: /^\+\d+ hp$/,
+  heart: /heart/i, drink: /^\+\d+ hp$/, copper: /^Copper /, silver: /^Silver /, cobalt: /^Cobalt /,
 };
 
-/** `share` 0..1 = how many lanterns burn now (only the lanterns use it: the puzzle climbs as you get closer). */
+/** `share` 0..1 = how many lanterns burn now (the puzzle climbs as you get closer), how far a copper streak is, how far cobalt is dug. */
 export function mineCue(kind: MineCue, rng: Rng, share = 0): CuePart[] {
   const v = 0.97 + rng() * 0.06;
   const k = 2 ** (Math.max(0, Math.min(1, share)) * (7 / 12));
@@ -85,6 +85,17 @@ export function mineCue(kind: MineCue, rng: Rng, share = 0): CuePart[] {
         { t: 'hiss', s: 0.08, g: 0.035, filter: 'highpass', freq: 3200 },
         ...[1047, 1319, 1568, 2093].map((f, i): CuePart => ({ t: 'tone', wave: 'triangle', f0: f * v, f1: f * v, s: i === 3 ? 0.45 : 0.14, g: 0.045, delay: i * 0.05 })),
       ];
+    case 'copper': // a copper streak: a small warm pan ring, a step higher with every swing
+      return [
+        { t: 'tone', wave: 'triangle', f0: 587 * k * v, f1: 587 * k * v, s: 0.14, g: 0.055 },
+        { t: 'tone', wave: 'sine', f0: 1480 * k * v, f1: 1480 * k * v, s: 0.09, g: 0.03 },
+      ];
+    case 'silver': // silver points the way: four thin bells running off
+      return [880, 1175, 1568, 2349].map((f, i): CuePart => ({ t: 'tone', wave: 'sine', f0: f * v, f1: f * v, s: i === 3 ? 0.5 : 0.16, g: 0.05 - i * 0.006, delay: i * 0.085 }));
+    case 'cobalt': { // pressure in the rock: a short hiss, sharper and louder the further it is dug (the burst has the long one, actionCues3d 'gas')
+      const near = Math.max(0, Math.min(1, share));
+      return [{ t: 'hiss', s: 0.2 + 0.16 * near, g: 0.05 + 0.035 * near, filter: 'bandpass', freq: 2900 + 1500 * near, a: 0.03 }];
+    }
     case 'drink': // two swallows and one warm note
       return [
         { t: 'tone', wave: 'sine', f0: 290 * v, f1: 460 * v, s: 0.08, g: 0.07 },
