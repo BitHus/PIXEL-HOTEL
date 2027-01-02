@@ -2,56 +2,17 @@
 // rough jewel, crystal, the crypt shard, wood, cloth and bone, after their bag pictures. Before, the jewel was the same eight-sided gem as crystal and the crypt shard, and
 // cloth and bone were a pebble. The jewel: ONE lopsided broken stone with a gold seam all round, still sitting in its dark mother rock. Crystal: a
 // bunch of clear six-sided points on a pale stone. Crypt shard: two dark broken blades with a cold chipped edge. Wood: three cut logs. Cloth: one folded length with a gold hem and a loose end. Bone: one smooth long bone.
+// The crypt drops, mine finds, forage and tickets are in fx/lootShapesMore.ts.
 // Made in code: every shape is a few cuts or one short formula, so it is there at once (no file to wait for). One geometry per item, in one shared
 // material (models/finish.ts): one draw call per kind on the ground. Floor y = 0, about 0.36 long. Draws only.
 import * as THREE from 'three';
+import { Bits, leaning, mix, type P } from './lootBits.ts';
+import { MORE_LOOT } from './lootShapesMore.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
-import { solidFaces, type Cut } from '../mobs/facets.ts';
+import type { Cut } from '../mobs/facets.ts';
 import { chip } from '../mobs/miteStone.ts';
-import { cloneFinished, finishHook, finishMaterialLean, finishParts, settleFinish, type FinishMat } from '../models/finish.ts';
-
-type P = readonly [number, number, number];
-
-/** Loose triangles of one material, each corner with its own colour; `n` = round (own normals), else flat faces. */
-class Bits {
-  private readonly pos: number[] = [];
-  private readonly col: number[] = [];
-  private readonly nor: number[] = [];
-  /** Where the next triangles go (a leaning crystal). */
-  move: THREE.Matrix4 | null = null;
-  constructor(readonly mat: FinishMat, readonly grain?: P) {}
-  tri(p: readonly [P, P, P], c: readonly THREE.Color[], n?: readonly P[]): void {
-    p.forEach((v, i) => {
-      this.pos.push(...(this.move ? new THREE.Vector3(...v).applyMatrix4(this.move).toArray() : v));
-      (c[i] ?? c[0]!).toArray(this.col, this.col.length);
-      if (n) this.nor.push(...n[i]!);
-    });
-  }
-  quad(a: P, b: P, c: P, d: P, k: THREE.Color): void {
-    this.tri([a, b, c], [k]);
-    this.tri([a, c, d], [k]);
-  }
-  /** A stone cut by planes, standing at `at`; `tone` = the colour of a face from its number and its outward direction. */
-  stone(cuts: readonly Cut[], at: P, tone: (i: number, n: THREE.Vector3) => THREE.Color): void {
-    solidFaces(cuts).forEach((f, i) => {
-      const w = f.map((p): P => [p[0] + at[0], p[1] + at[1], p[2] + at[2]]);
-      const [a, b, c] = [w[0]!, w[1]!, w[2]!].map((p) => new THREE.Vector3(...p)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
-      const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-      const k = tone(i, this.move ? n.transformDirection(this.move) : n);
-      for (let j = 2; j < w.length; j++) this.tri([w[0]!, w[j - 1]!, w[j]!], [k]);
-    });
-  }
-  part(): { geo: THREE.BufferGeometry; mat: FinishMat; grain?: P; vary: number } {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    if (this.nor.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    else geo.computeVertexNormals();
-    return { geo, mat: this.mat, ...(this.grain && { grain: this.grain }), vary: 0 };
-  }
-}
-const mix = (a: string, b: string, k: number): THREE.Color => new THREE.Color(a).lerp(new THREE.Color(b), Math.min(1, Math.max(0, k)));
+import { cloneFinished, finishHook, finishMaterialLean, finishParts, settleFinish } from '../models/finish.ts';
 
 // ---- the rough jewel ----
 /** No two faces alike: a broken side, a slanting top that is higher at the back left, never a point. */
@@ -85,12 +46,6 @@ function jewel(): Bits[] {
 }
 
 // ---- crystal ----
-/** Stands a thing at (x, y, z), leaning `lean` outwards to the side `az` (both in degrees, 0 = the front). */
-const leaning = (x: number, y: number, z: number, az: number, lean: number, turn = 0): THREE.Matrix4 => {
-  const a = (az * Math.PI) / 180;
-  const axis = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
-  return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(axis, (lean * Math.PI) / 180)).multiply(new THREE.Matrix4().makeRotationY((turn * Math.PI) / 180));
-};
 function crystal(): Bits[] {
   const body = new Bits('gem');
   const [deep, mid, pale] = ['#1688d8', '#2ed0f4', '#c0f8ff'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
@@ -330,7 +285,7 @@ function bone(royal: boolean): Bits[] {
   return [out, gold];
 }
 
-const MAKE: Readonly<Record<string, () => Bits[]>> = { gem: jewel, crystal, crypt_shard: cryptShard, wood, cloth, bone: () => bone(false), royal_bone: () => bone(true) };
+const MAKE: Readonly<Record<string, () => Bits[]>> = { gem: jewel, crystal, crypt_shard: cryptShard, wood, cloth, bone: () => bone(false), royal_bone: () => bone(true), ...MORE_LOOT };
 export const LOOT_MODEL_IDS: readonly string[] = Object.keys(MAKE);
 const made = new Map<string, THREE.BufferGeometry>();
 
@@ -359,6 +314,8 @@ export function lootModel(id: string): THREE.Mesh | null {
     finishParts(parts, { foot: 0, ao: 0, budget: 0, lean: true });
     settleFinish();
     g = mergeGeometries(parts.map((p) => p.geo));
+    g.computeBoundingBox();
+    g.translate(0, -g.boundingBox!.min.y, 0); // it rests on the floor: nothing floats or sinks
     g.computeBoundingBox();
     g.computeBoundingSphere();
     made.set(id, g);

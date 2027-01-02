@@ -1,16 +1,44 @@
 // GROUND DROPS BEFORE AND AFTER: per item its bag picture, old | new from four sides, without colour, and in the light of the tavern and the crypt; below it
 // the look-alikes in a row without colour, and all of them at phone size (1 px = 1 CSS px, shown 2x).
-//   node tools/drop-sheet.mjs <item> ... [--row=a,b,c] [--old=<commit>] [--out=<png>]
+//   node tools/drop-sheet.mjs <item> ... [--row=a,b,c] [--old=<commit>] [--out=<png>] [--compact=<columns>]
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { oldTree, outFile, png, readArgs, ROOT, run, shotsPage } from './shot-lib.mjs';
 
-const { flags, names } = readArgs(['old', 'out', 'row']);
+const { flags, names } = readArgs(['old', 'out', 'row', 'compact']);
 const S = 210;
 const HALF = 0.3;
 const PPU = 780 / 14;
+// --compact=<columns>: many items on one sheet; per item its bag picture, the old drop, the new one from three sides and at phone size in the tavern.
+const compact = async () => {
+  const C = 150;
+  const cols = Number(flags.compact) || 2;
+  const W1 = 70 + C * 4 + 110;
+  const H1 = C + 24;
+  const bits = [];
+  const text = (t, x, y, s = 16) => bits.push({ input: Buffer.from(`<svg width="300" height="${s + 8}"><text x="0" y="${s + 2}" font-family="Arial" font-size="${s}" fill="#222">${t}</text></svg>`), left: x, top: y });
+  const pages = [await shotsPage(oldTree(flags.old ?? 'HEAD')), await shotsPage()];
+  const shot = async (page, id, o) => png((await page.call('dropShot', { items: [id], yaw: 35, size: C, half: HALF, light: 'studio', ...o })).png);
+  const rows = Math.ceil(names.length / cols);
+  for (const [k, id] of names.entries()) {
+    const x = (k % cols) * W1;
+    const y = Math.floor(k / cols) * H1;
+    text(id, x + 8, y + 4);
+    bits.push({ input: await sharp(readFileSync(resolve(ROOT, `client/src/assets/sprites/icons/${id}.png`))).resize(64, 64, { kernel: 'nearest', fit: 'inside' }).png().toBuffer(), left: x + 4, top: y + 60 });
+    bits.push({ input: await shot(pages[0], id, {}), left: x + 70, top: y + 20 });
+    for (const [i, yaw] of [35, 155, 275].entries()) bits.push({ input: await shot(pages[1], id, { yaw }), left: x + 80 + C * (i + 1), top: y + 20 });
+    const small = await shot(pages[1], id, { light: 'tavern', size: 90, scale: 1.5, half: 45 / PPU });
+    bits.push({ input: await sharp(small).resize({ height: 100 }).png().toBuffer(), left: x + W1 - 104, top: y + 50 });
+  }
+  for (let c = 0; c < cols; c++) { text('OUD', c * W1 + 120, 4, 13); text('NIEUW', c * W1 + 250, 4, 13); }
+  if (pages[1].errors.length) console.log('page errors:', pages[1].errors.slice(0, 3));
+  const f = outFile(flags, 'drop-sheet.png');
+  await sharp({ create: { width: cols * W1, height: rows * H1, channels: 3, background: '#e6e6e6' } }).composite(bits).png().toFile(f);
+  console.log(f);
+};
 await run(async () => {
+  if (flags.compact) return compact();
   const shots = async (page) => {
     const one = async (o) => page.call('dropShot', { yaw: 0, size: S, half: HALF, light: 'studio', ...o });
     const out = { rows: [], tris: [] };
