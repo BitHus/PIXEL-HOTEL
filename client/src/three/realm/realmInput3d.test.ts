@@ -385,7 +385,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
 });
 
 /** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
-function sweepRow(ground: number[]) {
+function sweepRow(ground: number[], impact?: Promise<void>, ready = () => true) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -412,7 +412,11 @@ function sweepRow(ground: number[]) {
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
-    harvest: { now: () => 5, pick: async (c: RealmCell) => { picks.push(`${c.x}`); delete plants[`${c.x},${c.y},${c.z}`]; } },
+    harvest: { now: () => 5, ready, pick: async (c: RealmCell) => {
+      picks.push(`${c.x}`);
+      if (impact) await impact;
+      delete plants[`${c.x},${c.y},${c.z}`];
+    } },
     act: async (_kind: string, c: RealmCell) => { hits.push(`act ${c.x}`); return null; },
     // One beat breaks a block or picks a ripe crop (the API's punch).
     sweepHit: async (c: RealmCell) => {
@@ -428,6 +432,49 @@ function sweepRow(ground: number[]) {
   const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
   return { input, hits, picks, tick, px, ripe, grid, plants };
 }
+
+it.each(['ripe', 'gone', 'replanted', 'tool change', 'reset', 'same cell', 'action'])('keeps a second harvest tap through impact only for the original bed (%s)', async state => {
+  let finish!: () => void;
+  const impact = new Promise<void>(resolve => { finish = resolve; });
+  const { input, hits, picks, tick, px, ripe, plants } = sweepRow([], impact);
+  ripe(4);
+  ripe(5);
+  for (const x of [4, 5]) {
+    if (x === 5 && state === 'action') {
+      input.action(true);
+      input.action(false);
+      continue;
+    }
+    const point = { x: px(state === 'same cell' ? 4 : x), y: 320 };
+    input.press(point);
+    input.release(point, true);
+  }
+  expect(picks).toEqual(['4']);
+  if (state === 'gone') delete plants['5,3,4'];
+  if (state === 'replanted') plants['5,3,4']!.plantedAt = 2;
+  if (state === 'tool change') input.select('turnip_seed');
+  if (state === 'reset') input.reset();
+  finish();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  expect(picks).toEqual(state === 'ripe' || state === 'action' ? ['4', '5'] : ['4']);
+  expect(hits).toEqual([]);
+});
+
+it('waits out the punch cooldown even if the previous harvest already finished', () => {
+  const ready = vi.fn(() => false);
+  const { input, picks, tick, px, ripe } = sweepRow([], undefined, ready);
+  ripe(5);
+  const point = { x: px(5), y: 320 };
+  input.press(point);
+  input.release(point, true);
+  tick(20);
+  expect(picks).toEqual([]);
+  ready.mockReturnValue(true);
+  tick(REPEAT_MS);
+  expect(picks).toEqual(['5']);
+});
 
 it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
   const { input, hits, picks, tick, px, ripe } = sweepRow([]);
