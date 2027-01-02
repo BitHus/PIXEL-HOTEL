@@ -146,6 +146,23 @@ it.each(['the import opens', 'the import is broken later'])('an unreadable backu
   expect(st.get(SAVE_BACKUP_KEY)).toBe('{broken');
 });
 
+it('an import that cannot start leaves the only working copy and the failed import intact', () => {
+  const before = game(1000, { turnips: 50 });
+  const st = memoryStorage({ [saveKey()]: before });
+  damagedKeys().forEach((k) => st.set(k, k));
+  const file = JSON.parse(game(2000));
+  file.state.tavern.roomId = 999;
+  const broken = JSON.stringify(file);
+  expect(readSave(broken).ok).toBe(true);
+  expect(replaceSave(st, broken)).toBe(true);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { api } = LocalGameAPI.open(st, now);
+  api.confirmStarted();
+  expect(st.get(damagedKeys()[2]!)).toBe(before);
+  expect(api.save()).toBe(false);
+  expect(st.get(saveKey())).toBe(broken);
+});
+
 it('looking at the last copy does not take the recipe lists over', () => {
   const st = memoryStorage({ [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: game(900, { partial: true }) });
   damagedKeys().forEach((k) => st.set(k, game(1, { turnips: 3 })));

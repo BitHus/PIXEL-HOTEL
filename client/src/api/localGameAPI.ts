@@ -201,8 +201,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       }
     };
     const keep = (text: string): void => {
-      // The current key must be written over, so its copy may take the last place. The backup's may not when a game that works lies there.
-      if (!keepCopy(storage, text, text === current || !works(lastCopy(storage))) && text === current) locked = true;
+      // The last slot may hold the only working game after an import. Leave a failed import in place if it cannot be copied safely.
+      if (!keepCopy(storage, text, !works(lastCopy(storage))) && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       setRecipeViewer(() => api.state.player); // a trial start (works) may have taken the lists over

@@ -376,7 +376,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
     if (!same()) return { ok: false, error: 'cloud_changed' }; // the fingerprint took a moment: from here to the request there is no wait
     const sentBefore = storage.get(CLOUD_SENT_KEY);
-    if (at !== null && s) storage.set(CLOUD_SENT_KEY, marker);
+    if (at !== null && s && !storage.set(CLOUD_SENT_KEY, marker)) return { ok: false, error: 'no_storage' };
     const path = `${API_PATHS.save}?base=${remoteAt ?? 0}` + (proof ? `&proof=${encodeURIComponent(proof)}` : '');
     const r = await call(path, { method: 'PUT', auth: s, headers: { 'content-type': 'application/json' }, body: text });
     if (!r || r.status !== 200) {
@@ -390,6 +390,8 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     }
     const stored = proofOf(r.body);
     if (r.body.savedAt !== at || stored === null) return { ok: false, error: 'network' };
+    // A restore in this tab clears the pending marker even before the game reloads.
+    if (!same() || storage.get(CLOUD_SENT_KEY) !== marker) return { ok: false, error: 'cloud_changed' };
     if (at !== null) writeLast(at, s, stored);
     return { ok: true };
   }
