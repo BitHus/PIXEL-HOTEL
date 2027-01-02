@@ -140,7 +140,8 @@ export function stirOpen(cook: Cook, now: number, b?: Bonuses): boolean {
 export function stirCook(state: GameState, stoveUid: number, heldMs: number, at: number): { state: GameState; grade: StirGrade; savedMs: number } | null {
   const cook = cookOf(state.tavern.cooks, stoveUid);
   const b = bonusesOf(state.player);
-  if (!cook || !placedStove(state, stoveUid) || !stirOpen(cook, at, b)) return null;
+  // The spoon must be available on press. The hold can finish past the window, while the dish still cooks.
+  if (!cook || !placedStove(state, stoveUid) || cookReady(cook, at) || heldMs < 0 || !stirOpen(cook, at - heldMs, b)) return null;
   const grade = stirGrade(heldMs);
   if (grade !== 'good') return { state, grade, savedMs: 0 };
   const readyAt = Math.max(at, cook.readyAt - Math.round(cookMs(getFoodType(cook.food), b) * STIR_SAVES));

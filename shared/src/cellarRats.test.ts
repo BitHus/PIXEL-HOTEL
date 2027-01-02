@@ -18,7 +18,7 @@ function nightWithCellar(leftMs = NIGHT_MS - RATS_AFTER_NIGHT_MS - 1000): GameSt
     { rackUid: 9, slot: 0, drink: 'root_ale' as const, mugs: 3, startedAt: 0 },
     { rackUid: 9, slot: 1, drink: 'carrot_cider' as const, mugs: 1, startedAt: 0 },
   ];
-  return { ...s, player: { ...s.player, level: 2, cellarRoomId: farm.id }, tavern: { ...s.tavern, casks, night: { ...s.tavern.night!, leftMs } } };
+  return { ...s, currentRoomId: farm.id, player: { ...s.player, level: 2, cellarRoomId: farm.id }, tavern: { ...s.tavern, casks, night: { ...s.tavern.night!, leftMs } } };
 }
 
 describe('rollRats', () => {

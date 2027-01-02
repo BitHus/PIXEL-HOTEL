@@ -1,6 +1,6 @@
 // TF-7: the pure choices of the orders strip (which buttons show, which guest a tray icon serves). No DOM here.
 
-import { getDrinkType, getFoodType, isBaseDrinkId, isFoodId, isDrinkId, knowsRecipe, tapFor, type RecipeKnower, type Tap, type TavernView, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
+import { getDrinkType, getFoodType, guestsTrayCanServe, isBaseDrinkId, isFoodId, isDrinkId, knowsRecipe, tapFor, type RecipeKnower, type Tap, type TavernView, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 
 /** Keep the remaining Mixed round guests visible even under the two-card phone cap.
  * Fill spare slots by patience, retaining the original order for tray actions. */
@@ -40,6 +40,11 @@ export function grabAllSay(added: number, name: string, drink: boolean): string 
 /** Serve all shows when 2 or more orders have their mug ready on the tray. */
 export function showServeAll(chips: readonly OrderChip[]): boolean {
   return chips.filter((c) => c.state === 'ready').length >= 2;
+}
+
+/** A second tap during delivery is refused too. Only report a mismatch if the tray really has none. */
+export function serveAllRefusal(view: Pick<TavernView, 'guests' | 'tray'>): string | null {
+  return guestsTrayCanServe(view).length ? null : 'Nothing on the tray matches an open order.';
 }
 
 /** CALM SCREEN 30 DEC (owner, serving on the phone): ONE serving control at a time. Empty tray = the cards, and Grab all over them. Mugs on the
