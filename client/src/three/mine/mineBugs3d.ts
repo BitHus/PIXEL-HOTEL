@@ -97,7 +97,8 @@ export class MineBugs3d {
     for (const b of run.dig?.bugs ?? []) {
       const v = this.views.get(b.id);
       if (!v?.m.root.visible && !v?.bump?.visible) continue;
-      const s = toScreen(new THREE.Vector3(v.x, 0.2 + v.air * FLY_Y, v.z));
+      // Follow jumps and flight, but keep a burrowing worm's target at its mound.
+      const s = toScreen(new THREE.Vector3(v.x, 0.2 + Math.max(0, v.m.root.position.y), v.z));
       const far = Math.hypot(s.x - at.x, s.y - at.y);
       if (far < d) {
         d = far;
