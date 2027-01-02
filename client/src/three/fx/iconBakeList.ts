@@ -9,7 +9,7 @@
 import { CATCH_KEEPSAKES } from './catchKeepsakes.ts';
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
-import { CLOTHING, HAND_WEAPONS, EARNED_PET_IDS, FOOD_TYPES, ITEM_SETS, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
+import { CLOTHING, EARNED_PET_IDS, FOOD_TYPES, ITEM_SETS, MATERIAL_TYPES, SURPRISE_TIERS, getFurnitureType, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -31,15 +31,16 @@ const NO_RAMP: Ramp = { d: C.walnut, m: C.oak, l: C.sand };
 const R = (d: string, m: string, l: string): Ramp => ({ d, m, l });
 
 // ---- tools: the generic pictures are iron, the forged tiers carry their metal ----
+// The hammer is hand-drawn: iconen1-01jan/hammer.py.
 const TOOL_UI: readonly [string, string, Ramp][] = [
-  ['pickaxe', 'pickaxe', METALS.iron!], ['axe', 'axe', METALS.steel!], ['sword', 'sword', METALS.steel!], ['hammer', 'hammer', METALS.iron!],
+  ['pickaxe', 'pickaxe', METALS.iron!], ['axe', 'axe', METALS.steel!], ['sword', 'sword', METALS.steel!],
   ['rod', 'rod', METALS.copper!], ['shovel', 'shovel', METALS.steel!],
 ];
 // Starter equipment stays distinct from the first copper upgrade.
 const STARTER = R(C.walnut, C.tan, C.cream);
 const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   // Axes and pickaxes are hand-drawn in iconen1-01jan/pickaxes.py. Keep them out of the model bake.
-  // Swords: iconen1-01jan/swords.py.
+  // Swords: iconen1-01jan/swords.py. The other weapons in the hand: weapons.py.
   ['starter_rod', 'rod_starter', STARTER],
   // Shovels too: iconen1-01jan/shovels.py.
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
@@ -47,7 +48,6 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
   ['watering_can', 'watering_can', METALS.copper!], // FV7
   ['starter_net', 'net', STARTER], // the insect net (29 Dec)
-  ...HAND_WEAPONS.filter((w) => w.kind !== 'sword').map((w): [string, string, Ramp] => [w.id, `weapon_${w.id}`, METALS.iron!]), // WEAPONS IN THE HAND (fx/weaponParts.ts)
 ];
 // MATERIAL ICON FAMILY R10: ores are ONE rock (d = the rock, m / l = the metal, a = ONE accent lump), so copper (orange + a verdigris
 // lump), iron (silver on a dusk rock) and mithril (sky on a night rock) differ by more than a hue; coal = a dark heap with one ember.

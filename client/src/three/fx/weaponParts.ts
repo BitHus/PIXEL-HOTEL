@@ -188,9 +188,3 @@ const BUILD: Readonly<Record<WeaponId, () => ToolPart[]>> = {
 };
 
 export const weaponParts = (id: WeaponId): ToolPart[] => BUILD[id]();
-/** The bag picture: the same thing, with a few still motes round it where the hand has moving ones. */
-export const weaponIconParts = (id: WeaponId): ToolPart[] => [
-  ...weaponParts(id),
-  ...(WEAPON_AURA[id] ? ([[-0.85, -0.35, 0.1], [0.62, -0.62, 0.12], [-0.42, 2.02, 0.08]] as const).map(([x, y, s]) =>
-    p([C.white, '#ffffff'], col([[-s, 0.01, 0.01, 1], [0, s * 0.7, s * 0.7, 1.1], [s, 0.01, 0.01, 1.2]], ngon(4)), [x, y, 0])) : []),
-];
