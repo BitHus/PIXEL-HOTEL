@@ -1,0 +1,1 @@
+- 2 Jan (local). New sword pictures after real swords: a wooden practice sword, bronze, claymore, falchion, ship's cutlass and a steel sword on the attack button.

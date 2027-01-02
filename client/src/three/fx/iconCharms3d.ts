@@ -14,7 +14,7 @@ import { FIND_SHAPES } from './findCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
-import { axeParts, bucketParts, canParts, netParts, hammerParts, pickParts, rodIconParts, shovelParts, swordParts } from './toolTiers3d.ts';
+import { axeParts, bucketParts, canParts, netParts, hammerParts, pickParts, rodIconParts, shovelParts } from './toolTiers3d.ts';
 import { weaponIconParts } from './weaponParts.ts';
 import { HAND_WEAPONS } from '@pixel-hotel/shared';
 
@@ -83,9 +83,8 @@ const SHAPES: Record<string, Shape> = {
   hammer: { pose: 'face', parts: (k) => hammerParts(k) },
   rod: { pose: 'face', parts: () => rodIconParts('copper') },
   // Bouwlijst 67: the tiers, each its own outline (the generic charms above stay for buttons and tabs).
-  ...Object.fromEntries((['starter', 'copper', 'iron', 'mithril'] as const).map((t) => [`sword_${t}`, { pose: 'face', parts: () => swordParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'mithril', 'merrow', 'star'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
-  ...Object.fromEntries(HAND_WEAPONS.map((w) => [`weapon_${w.id}`, { pose: 'face', parts: () => weaponIconParts(w.id) } satisfies Shape])),
+  ...Object.fromEntries(HAND_WEAPONS.filter((w) => w.kind !== 'sword').map((w) => [`weapon_${w.id}`, { pose: 'face', parts: () => weaponIconParts(w.id) } satisfies Shape])),
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
   net: { pose: 'face', parts: () => netParts(true) },

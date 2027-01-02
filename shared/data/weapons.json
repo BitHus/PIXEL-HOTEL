@@ -1,6 +1,6 @@
 {
   "weapons": [
-    {"id": "tavern_sword", "name": "Old tavern sword", "kind": "sword", "needs": "copper_sword", "cost": {"copper_bar": 3, "cloth": 2}, "rank": "common", "line": "Red leather and a plain iron guard. It hung over many a bar.", "icon": {"shape": "sword", "colors": ["silver", "crimson"]}},
+    {"id": "tavern_sword", "name": "Old tavern sword", "kind": "sword", "needs": "copper_sword", "cost": {"copper_bar": 3, "cloth": 2}, "rank": "common", "line": "Red leather and a plain copper guard. It hung over many a bar.", "icon": {"shape": "sword", "colors": ["silver", "crimson"]}},
     {"id": "woodland_axe", "name": "Woodland axe", "kind": "axe", "needs": "copper_sword", "cost": {"copper_bar": 3, "wood": 4}, "rank": "common", "line": "A hunter's axe with a green grip.", "icon": {"shape": "axe", "colors": ["steel", "green"]}},
     {"id": "oak_cudgel", "name": "Oak cudgel", "kind": "mace", "needs": "copper_sword", "cost": {"copper_bar": 2, "wood": 6}, "rank": "common", "line": "A heavy oak head with copper bands. Simple and honest.", "icon": {"shape": "log", "colors": ["oak", "orange"]}},
     {"id": "boar_spear", "name": "Boar spear", "kind": "spear", "needs": "copper_sword", "cost": {"copper_bar": 3, "wood": 4}, "rank": "common", "line": "Two iron lugs under the blade keep trouble at a distance.", "icon": {"shape": "sword", "colors": ["steel", "green"]}},

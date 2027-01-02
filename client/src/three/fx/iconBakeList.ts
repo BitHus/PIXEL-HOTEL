@@ -39,15 +39,15 @@ const TOOL_UI: readonly [string, string, Ramp][] = [
 const STARTER = R(C.walnut, C.tan, C.cream);
 const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   // Axes and pickaxes are hand-drawn in iconen1-01jan/pickaxes.py. Keep them out of the model bake.
-  ['starter_sword', 'sword_starter', STARTER], ['starter_rod', 'rod_starter', STARTER],
+  // Swords: iconen1-01jan/swords.py.
+  ['starter_rod', 'rod_starter', STARTER],
   // Shovels too: iconen1-01jan/shovels.py.
-  ['copper_sword', 'sword_copper', METALS.copper!], ['iron_sword', 'sword_iron', METALS.iron!], ['mithril_sword', 'sword_mithril', METALS.mithril!],
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['merrow_rod', 'rod_merrow', METALS.mithril!], ['star_rod', 'rod_star', METALS.gold!], // the fishmonger's rods (29 Dec)
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
   ['watering_can', 'watering_can', METALS.copper!], // FV7
   ['starter_net', 'net', STARTER], // the insect net (29 Dec)
-  ...HAND_WEAPONS.map((w): [string, string, Ramp] => [w.id, `weapon_${w.id}`, METALS.iron!]), // WEAPONS IN THE HAND (fx/weaponParts.ts)
+  ...HAND_WEAPONS.filter((w) => w.kind !== 'sword').map((w): [string, string, Ramp] => [w.id, `weapon_${w.id}`, METALS.iron!]), // WEAPONS IN THE HAND (fx/weaponParts.ts)
 ];
 // MATERIAL ICON FAMILY R10: ores are ONE rock (d = the rock, m / l = the metal, a = ONE accent lump), so copper (orange + a verdigris
 // lump), iron (silver on a dusk rock) and mithril (sky on a night rock) differ by more than a hue; coal = a dark heap with one ember.

@@ -96,8 +96,22 @@ describe('tool tiers', () => {
     }
     expect([...shades].sort()).toEqual(['733e39,3a4466,5a6988', 'be4a2f,5a6988,8b9bb4', 'd77643,8b9bb4,c0cbdc', 'e8b796,c0cbdc,ffffff']);
   });
+  it('keeps the hand-drawn swords out of the model bake, with an exact 2x large copy', () => {
+    const read = (file: string): PNG => PNG.sync.read(fs.readFileSync(path.resolve(import.meta.dirname, '../../assets', file)));
+    const baked = new Set(bakeList({}).map((i) => i.out));
+    for (const id of ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'tavern_sword', 'harbour_cutlass']) {
+      const file = `sprites/icons/${id}.png`;
+      expect(baked.has(file), id).toBe(false);
+      const icon = read(file), large = read(`sprites/icons64/${id}.png`);
+      expect([icon.width, icon.height, large.width, large.height]).toEqual([32, 32, 64, 64]);
+      for (let i = 0; i < 64 * 64; i++) {
+        const small = Math.floor(i / 128) * 32 + Math.floor((i % 64) / 2);
+        if (large.data.readUInt32BE(i * 4) !== icon.data.readUInt32BE(small * 4)) throw new Error(`${id} pixel ${i}`);
+      }
+    }
+  });
   it('bakes other tools from their own shapes', () => {
-    const ids = ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'starter_rod', 'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod'];
+    const ids = ['starter_rod', 'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod'];
     const shapes = bakeList({}).filter((i) => ids.some((id) => i.out.endsWith(`icons/${id}.png`))).map((i) => i.shape);
     expect(new Set(shapes).size).toBe(ids.length);
   });
