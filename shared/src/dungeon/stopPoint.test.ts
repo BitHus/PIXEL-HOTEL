@@ -22,6 +22,22 @@ function fall(r: DungeonRun): { things: number; gems: number } {
 }
 
 describe('stop point', () => {
+  it('crypt stairs preview the same loose items and gems that leaving banks, even without a way down', () => {
+    const r = crypt({
+      status: 'exit_choice', bag: bag([['bone', 1]], 3),
+      drops: [{ id: 1, item: 'bone', qty: 2, rank: 'common', x: 300, y: 300, vx: 0, vy: 0, ageMs: 900, state: 'rest' }],
+      pickups: [{ id: 1, x: 300, y: 300, qty: 5 }],
+    });
+    const point = stopPoint(r);
+    expect(point.carry).toBe('3 items and 8 gems');
+    expect(point.risk?.text).toBe('You lose 3 items and 4 gems, keep 4 gems');
+    expect(r.bag).toEqual(bag([['bone', 1]], 3));
+    const left = step(r, [{ t: 'choose_exit', choice: 'leave' }], 0, seededRng(1));
+    expect(point.bag).toEqual(left.banked);
+    expect(stopPoint(r, true).bag).toEqual(left.banked);
+    expect(stopPoint({ ...r, floor: r.maxFloors }).bag).toEqual(left.banked);
+  });
+
   it('an empty bag has nothing to lose', () => {
     const s = stopPoint(crypt());
     expect(s.carry).toBe('Nothing yet');

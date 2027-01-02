@@ -1,12 +1,18 @@
-import { DUNGEON_BLOCK, newRun, step, type RunBag } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, firstSurprisePending, runChestLine, newRun, step, type RunBag } from '@pixel-hotel/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { tripCard } from '../core/tripCard3d.ts';
-import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText, stairHint, showPaidLoot } from './cryptLoot.ts';
+import { bossBankedText, cryptEntryPlayer, cryptLootLines, cryptTripBag, roomClearText, stairHint, showPaidLoot } from './cryptLoot.ts';
 
 const empty: RunBag = { slots: [], gold: 0, gems: 0 };
 const loot: RunBag = { slots: [{ kind: 'material', id: 'crystal', qty: 1 }], gold: 2, gems: 7 };
 
 describe('crypt loot after the king', () => {
+  it('shows ordinary stairs odds when the first crypt chest is still closed', () => {
+    const entry = cryptEntryPlayer({ wardrobe: {}, seen: {}, closedFinds: [{ id: 1, source: 'run_chest', tier: 'bronze', roll: 1, first: true }] });
+    const run = newRun({ seed: 1, round: 2, xp: 0, gear: [], potions: 0 });
+    expect(runChestLine(run, firstSurprisePending(entry, 'crypt'))).toContain('%');
+  });
+
   it('scatters paid loot together and skips loot that was already on the ground', () => {
     const visualAt = { x: 2 * DUNGEON_BLOCK, y: 3 * DUNGEON_BLOCK };
     const spawn = vi.fn();

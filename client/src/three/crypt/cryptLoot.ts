@@ -1,6 +1,10 @@
-import { DUNGEON_BLOCK, getMaterialType, isMaterialId, RANKS, type DungeonRun, type RunBag } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, getMaterialType, isMaterialId, RANKS, type DungeonRun, type Player, type RunBag } from '@pixel-hotel/shared';
 import { moneyText } from '../../ui/moneyWord.ts';
 import type { groundDrops, Reward } from '../fx/groundDrops3d.ts';
+
+export function cryptEntryPlayer(p: Pick<Player, 'wardrobe' | 'seen' | 'closedFinds'>) {
+  return { wardrobe: p.wardrobe, seen: p.seen, closedFinds: p.closedFinds ?? [] };
+}
 
 type Loot = Pick<DungeonRun, 'bag' | 'banked'>;
 
