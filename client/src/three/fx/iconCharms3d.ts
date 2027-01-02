@@ -84,7 +84,6 @@ const SHAPES: Record<string, Shape> = {
   rod: { pose: 'face', parts: () => rodIconParts('copper') },
   // Bouwlijst 67: the tiers, each its own outline (the generic charms above stay for buttons and tabs).
   ...Object.fromEntries((['starter', 'copper', 'iron', 'mithril'] as const).map((t) => [`sword_${t}`, { pose: 'face', parts: () => swordParts(t) } satisfies Shape])),
-  ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`pickaxe_${t}`, { pose: 'face', parts: () => pickParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`axe_${t}`, { pose: 'face', parts: () => axeParts(t) } satisfies Shape])),
   ...Object.fromEntries((['copper', 'iron', 'steel'] as const).map((t) => [`shovel_${t}`, { pose: 'face', parts: () => shovelParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'mithril', 'merrow', 'star'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
