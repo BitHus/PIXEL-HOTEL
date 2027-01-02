@@ -1,11 +1,33 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SWEEP_QUEUE_MAX, startSweep, sweepOver, sweepTarget, type SweepLook } from './sweepQueue.ts';
+import { SWEEP_QUEUE_MAX, redirectSweep, startSweep, sweepOver, sweepTarget, type SweepLook } from './sweepQueue.ts';
 
 const c = (x: number, y = 5, z = 0) => ({ x, y, z });
 const k = (p: { x: number; y: number; z: number }) => `${p.x},${p.y},${p.z}`;
 
 describe('hold and sweep queue', () => {
+  it.each(['block', 'ground'] as const)('after walking, a fresh pass can resume interrupted and queued %s cells', (look) => {
+    const q = startSweep(c(0), look);
+    sweepOver(q, c(1), look);
+    sweepOver(q, c(2), look);
+    redirectSweep(q, c(2), look);
+    expect(sweepOver(q, c(2), look)).toBe(false);
+    expect(sweepOver(q, c(1), look)).toBe(true);
+    expect(sweepOver(q, c(0), look)).toBe(true);
+    expect(sweepTarget(q, () => look)).toEqual(c(2));
+    expect(sweepTarget(q, p => p.x === 2 ? 'none' : look)).toEqual(c(1));
+    expect(sweepTarget(q, p => p.x === 1 ? 'none' : look)).toEqual(c(0));
+  });
+
+  it('walking into empty space drops the queue but keeps harvested crop hosts protected', () => {
+    const q = startSweep(c(0), 'ripe');
+    sweepOver(q, c(1), 'block');
+    redirectSweep(q, null, 'none');
+    expect(sweepTarget(q, () => 'block')).toBeNull();
+    expect(sweepOver(q, c(0), 'block')).toBe(false);
+    expect(sweepOver(q, c(1), 'block')).toBe(true);
+  });
+
   it('finishes the block in work first, then the swept ones in order', () => {
     const world = new Map<string, SweepLook>([[k(c(0)), 'block'], [k(c(1)), 'block'], [k(c(2)), 'block']]);
     const look = (p: { x: number; y: number; z: number }) => world.get(k(p)) ?? 'none';

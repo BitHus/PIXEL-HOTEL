@@ -63,6 +63,11 @@ export function sweepOver(q: SweepQueue, cell: RealmCell, look: SweepLook): bool
  * Null, precious or untakeable = nothing; the next slide goes on. Natural ground still needs a press that started on it.
  */
 export function redirectSweep(q: SweepQueue, cell: RealmCell | null, look: SweepLook): void {
+  // Only interrupted blocks may rejoin on a fresh pass. Keep crop hosts and finished cells protected.
+  if (q.current && (q.currentLook === 'block' || q.currentLook === 'ground')) q.seen.delete(key(q.current));
+  for (const pending of q.queue) {
+    if (pending.look === 'block' || pending.look === 'ground') q.seen.delete(key(pending.cell));
+  }
   q.current = null;
   q.currentLook = null;
   q.queue.length = 0;
