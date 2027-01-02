@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { dropModel, DROP_BLOCK_W, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
+import { dropModel, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
 import { itemColor } from '../core/itemColor.ts';
+import { DRINK_TYPES, FOOD_TYPES } from '@pixel-hotel/shared';
 import { CROP_MODEL_IDS } from '../blocks/cropModels3d.ts';
 
 describe('drop shapes (what a ground drop looks like)', () => {
@@ -33,23 +34,16 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(b.max.x - b.min.x, id).toBeLessThan(0.5);
     }
   });
-  it('B6: an ultra rare or legendary block drops as a cut stone (the chamfered cube in small), a common or rare one as the rounded mini block', () => {
-    const geos = (id: string): THREE.BufferGeometry[] => {
-      const out: THREE.BufferGeometry[] = [];
-      dropChunk(id, '#c0a060').traverse((o) => { if (o instanceof THREE.Mesh) out.push(o.geometry as THREE.BufferGeometry); });
-      return out;
-    };
-    for (const id of ['sunstone', 'obsidian', 'hearthstar', 'moonwell']) {
-      const [body, cap] = geos(id);
-      expect((body!.getIndex()?.count ?? 0) / 3, id).toBe(44);
-      expect(body, id).toBe(geos('cinder_block')[0]);
-      expect(cap, id).toBeDefined();
-      const b = new THREE.Box3().setFromObject(dropChunk(id, '#c0a060'));
-      expect(b.min.y, id).toBeGreaterThanOrEqual(0);
-      expect(b.max.y, id).toBeLessThan(0.45);
-      expect(b.max.x - b.min.x, id).toBeCloseTo(DROP_BLOCK_W, 3);
+  it('2 JAN: a drink or a dish falls as the one you serve, without its shadow helper', () => {
+    for (const { id } of [DRINK_TYPES[0]!, FOOD_TYPES[0]!]) {
+      const meshes: THREE.Mesh[] = [];
+      dropChunk(id, '#c0a060').traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o); });
+      expect(meshes.length, id).toBeGreaterThan(0);
+      expect(meshes.some((m) => m.userData.shadowProxy), id).toBe(false);
+      const again: THREE.Mesh[] = [];
+      dropChunk(id, '#c0a060').traverse((o) => { if (o instanceof THREE.Mesh) again.push(o); });
+      expect(again[0]!.geometry, id).toBe(meshes[0]!.geometry);
     }
-    for (const id of ['dirt', 'glass', 'amber_block']) expect(geos(id)[0], id).not.toBe(geos('sunstone')[0]);
   });
   it('B6: a fallen block seed is its pip in the seed look (shared geometry, one material per look); a food seed keeps the plain seed', () => {
     const first = (id: string): THREE.Mesh => {

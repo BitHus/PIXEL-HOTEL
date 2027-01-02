@@ -3,6 +3,7 @@ import {
   type RealmCell, type RealmGrid, type RealmState,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
+import { firstHint } from '../core/hintOnce.ts';
 import type { LandMark } from './guideMarkPlan.ts';
 import { stoneStair, type StoneMove } from './stoneStair.ts';
 
@@ -50,6 +51,7 @@ export function createStoneHunt(h: Hooks) {
   function offer() {
     if (offered || !h.site()) return;
     offered = true;
+    if (!firstHint('realm.findStone')) return; // once per device, not once per visit (owner 1 Jan: no repeating tips)
     const token = revision;
     h.toast('Dirt seed', {
       label: 'Find stone', keepDuringDoubleTap: true, run() {

@@ -401,13 +401,6 @@ export function gemShapeOf(id: string, open = true): GemShapeKind | null {
   if (open && SHAPES[id]) return SHAPES[id]!;
   return getBlockType(id).rank === 'legendary' && !formOf(id) ? 'framed' : null;
 }
-/** An ultra rare or legendary cube: its little drop on the ground is a cut stone. */
-export function isCutStone(id: string): boolean {
-  if (!isBlockId(id) || id === WORLD_LOCK_ID) return false;
-  const rank = getBlockType(id).rank;
-  return rank === 'ultra_rare' || rank === 'legendary';
-}
-
 const shapeCache = new Map<string, THREE.BufferGeometry>();
 /** The shared geometry of a gem shape (cached per kind and grow). */
 export function gemShapeCached(kind: GemShapeKind, grow = 0, projected = false): THREE.BufferGeometry {

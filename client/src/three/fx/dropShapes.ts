@@ -1,15 +1,18 @@
 // DROP SHAPES (artist 2 Dec, furniture round 3 part c): the little model of an item lying on the ground (room drops, realm drops, mine and
-// crypt drops). Before: every item was the same faceted chunk in the item colour. Now the shape says WHAT it is at phone size: a mini block
-// with a lighter top, a seed with a sprout, a crop = its harvested model in small (FV3; other crop-like items a leaf tuft), a log, an ore rock with nuggets, an ingot, a gem, a fish, a mug, a
-// plate, else a soft pebble. At most 3 meshes (the realm draws drops instanced: one bucket per mesh). dropModel adds the rank ring; the glow is NOT here
+// crypt drops). Before: every item was the same faceted chunk in the item colour. Now the shape says WHAT it is at phone size: the block itself
+// in small, a seed with a sprout, a crop = its harvested model in small (FV3; other crop-like items a leaf tuft), a log, an ore rock with nuggets, an ingot, a gem, a fish, the drink or dish you serve, else a soft pebble. At most 3 meshes (the realm draws drops instanced: one bucket per mesh). dropModel adds the rank ring; the glow is NOT here
 // (game/roomDrops3d.ts, realm/realmDrops3d.ts keep them unchanged). Draws only.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { PALETTE, RANK_COLORS, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type Rank } from '@pixel-hotel/shared';
-import { BLOCK_W } from '../blocks/blockLayout.ts';
-import { blockLook } from '../blocks/blockLooks.ts';
+import { PALETTE, RANK_COLORS, shapeOf as blockShapeOf, getBlockType, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { BLOCK_H, BLOCK_W, roomMeshKind, toyBox } from '../blocks/blockLayout.ts';
+import { blockLook, type BlockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
-import { gemShapeGeometry, isCutStone } from '../blocks/gemShapes.ts';
+import { findMaterial, findModel } from '../blocks/findModels3d.ts';
+import { gemShapeCached, gemShapeOf } from '../blocks/gemShapes.ts';
+import { shapeGeometry, type ShapeKind } from '../blocks/shapeGeo.ts';
+import { stairGeometry } from '../blocks/stairGeo.ts';
+import { toyBodyMaterial, toyFlameMaterial, toyModel } from '../blocks/toyModels3d.ts';
+import { bakedCarryModel } from '../tavern/carryModels3d.ts';
 import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
@@ -90,27 +93,70 @@ function cropDropMat(): THREE.MeshStandardMaterial {
   return (cropMat = m);
 }
 
-/** B6: the mini block of an ULTRA RARE or LEGENDARY block is a cut stone: the room's chamfered cube (blocks/gemShapes.ts 'bevel') in
- *  small, one shared geometry (drawn in one colour: a plain material ignores the six face groups). */
+/** 2 JAN (owner: you see the real model fall, in small): a fallen block IS the placed block, this wide: its own shape (stairs, slab, fence, the
+ *  legendary frame, a wild find, a toy) and its own faces. Two meshes: the sides with the bottom, and the top. */
 export const DROP_BLOCK_W = 0.26;
-let cutGeo: THREE.BufferGeometry | null = null;
-function cutBlockGeo(): THREE.BufferGeometry {
-  if (cutGeo) return cutGeo;
-  const g = gemShapeGeometry('bevel');
-  const s = DROP_BLOCK_W / BLOCK_W;
-  g.scale(s, s, s).translate(0, DROP_BLOCK_W / 2 + 0.01, 0);
-  g.clearGroups();
-  g.computeBoundingBox();
-  g.computeBoundingSphere();
-  return (cutGeo = g);
+const MINI = DROP_BLOCK_W / BLOCK_W;
+type MiniPart = readonly [THREE.BufferGeometry, THREE.Material];
+/** The triangles of a block geometry that wear the top face (`top`) or the other faces, small and standing on the ground. */
+function miniSkin(src: THREE.BufferGeometry, top: boolean): THREE.BufferGeometry {
+  const from = src.getIndex()!;
+  const index: number[] = [];
+  for (const g of src.groups) if ((g.materialIndex === 2) === top) for (let i = 0; i < g.count; i++) index.push(from.getX(g.start + i));
+  const out = src.clone();
+  out.clearGroups();
+  out.setIndex(index);
+  return out.scale(MINI, MINI, MINI).translate(0, DROP_BLOCK_W / 2 + 0.01, 0);
 }
-let capGeo: THREE.BufferGeometry | null = null;
-/** The cut stone's table: a low four-sided cap with sloped sides in the block's top colour. */
-function cutCapGeo(): THREE.BufferGeometry {
-  if (capGeo) return capGeo;
-  const g = new THREE.CylinderGeometry(0.09, 0.125, 0.035, 4);
-  g.rotateY(Math.PI / 4);
-  return (capGeo = g);
+const miniGeos = new Map<string, readonly [THREE.BufferGeometry, THREE.BufferGeometry]>();
+function miniGeo(id: string): readonly [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const shape = roomMeshKind(id, blockShapeOf(id));
+  const gem = shape ? null : gemShapeOf(id);
+  const key = shape ?? gem ?? 'cube';
+  let g = miniGeos.get(key);
+  if (!g) {
+    const src = shape === 'stairs' ? stairGeometry() : shape ? shapeGeometry(shape as ShapeKind) : gem ? gemShapeCached(gem) : new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W);
+    miniGeos.set(key, (g = [miniSkin(src, false), miniSkin(src, true)]));
+  }
+  return g;
+}
+const miniMats = new Map<string, readonly [THREE.Material, THREE.Material]>();
+/** The block's own two faces with the drops' soft own glow (a lamp block keeps its stronger light). */
+function miniMat(look: BlockLook): readonly [THREE.Material, THREE.Material] {
+  let m = miniMats.get(look.key);
+  if (!m) {
+    const f = lookFaces(look);
+    const make = (map: THREE.Texture, glow?: THREE.Texture): THREE.Material => new THREE.MeshStandardMaterial({
+      map, roughness: 1 - look.shine * 0.7, metalness: look.pattern === 'metal' ? 0.2 : 0, transparent: look.opacity < 1, opacity: look.opacity < 1 ? Math.max(0.6, look.opacity) : 1,
+      emissive: new THREE.Color('#ffffff'), emissiveMap: glow ?? map, emissiveIntensity: Math.max(0.3, look.glow),
+    });
+    miniMats.set(look.key, (m = [make(f.side, f.glowSide), make(f.top, f.glowTop)]));
+  }
+  return m;
+}
+const miniParts = new Map<string, readonly MiniPart[]>();
+/** The parts of a fallen block. Null = no canvas to paint faces on (Node tests) and no model of its own. */
+function miniBlock(id: string): readonly MiniPart[] | null {
+  const had = miniParts.get(id);
+  if (had) return had;
+  const use = getBlockType(id).use;
+  const toy = use === 'door' || use === 'ball' || use === 'campfire' ? use : null;
+  const find = toy ? null : findModel(id);
+  let parts: MiniPart[];
+  if (toy) {
+    const b = toyBox({ toy });
+    const m = toyModel(toy);
+    const small = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.clone().scale(b.sx * MINI, b.sy * MINI, b.sz * MINI).translate(0, (BLOCK_H * b.sy * MINI) / 2 + 0.01, 0);
+    parts = [[small(m.body), toyBodyMaterial()], ...(m.flame ? [[small(m.flame), toyFlameMaterial()] as const] : [])];
+  } else if (find) parts = [[find.clone().scale(MINI, MINI, MINI).translate(0, DROP_BLOCK_W / 2 + 0.01, 0), findMaterial(id)]];
+  else if (typeof document === 'undefined') return null;
+  else {
+    const geos = miniGeo(id);
+    const mats = miniMat(blockLook(id));
+    parts = [[geos[0], mats[0]], [geos[1], mats[1]]];
+  }
+  miniParts.set(id, parts);
+  return parts;
 }
 
 /** B6: a fallen block / splice seed IS its pip (fx/seedPip3d.ts): the same egg in the seed's two colours and pattern as the bag icon and
@@ -218,17 +264,9 @@ export function dropChunk(item: string, color: string): THREE.Group {
   const main = dm(color);
   switch (dropShapeOf(item)) {
     case 'block': {
-      // A mini block in the block's own two colours: sides = base, a lighter cap = top.
-      const look = isBlockId(item) ? blockLook(item) : null;
-      const side = look ? readableColor(hex(look.base)) : color;
-      const top = look ? readableColor(hex(look.top)) : color;
-      if (isCutStone(item)) {
-        add(g, cutBlockGeo(), dm(side, 0.4));
-        add(g, cutCapGeo(), dm(top, 0.5), 0, DROP_BLOCK_W + 0.02, 0);
-        break;
-      }
-      add(g, new RoundedBoxGeometry(0.24, 0.2, 0.24, 1, 0.03), dm(side), 0, 0.12, 0);
-      add(g, new RoundedBoxGeometry(0.25, 0.07, 0.25, 1, 0.03), dm(top), 0, 0.235, 0);
+      const parts = isBlockId(item) ? miniBlock(item) : null;
+      if (parts) for (const [geo, mat] of parts) add(g, geo, mat);
+      else add(g, new THREE.BoxGeometry(DROP_BLOCK_W, DROP_BLOCK_W, DROP_BLOCK_W), main, 0, DROP_BLOCK_W / 2 + 0.01, 0);
       break;
     }
     case 'seed': {
@@ -294,15 +332,19 @@ export function dropChunk(item: string, color: string): THREE.Group {
       });
       break;
     }
-    case 'mug': {
-      add(g, new THREE.CylinderGeometry(0.09, 0.1, 0.2, 10), dm(hex('oak')), 0, 0.11, 0);
-      add(g, new THREE.SphereGeometry(0.09, 8, 5), dm(hex('cream')), 0, 0.21, 0).scale.y = 0.55;
-      add(g, new THREE.TorusGeometry(0.055, 0.02, 5, 8), main, 0.11, 0.11, 0);
-      break;
-    }
+    case 'mug':
     case 'plate': {
-      add(g, new THREE.CylinderGeometry(0.15, 0.1, 0.04, 12), dm(hex('cream')), 0, 0.05, 0);
-      add(g, new THREE.SphereGeometry(0.1, 8, 5), main, 0, 0.09, 0).scale.y = 0.7;
+      // The same drink or dish you carry to a guest (its shadow helper stays home).
+      if (!isDrinkId(item) && !isFoodId(item)) {
+        add(g, new THREE.CylinderGeometry(0.15, 0.1, 0.04, 12), dm(hex('cream')), 0, 0.05, 0);
+        add(g, new THREE.SphereGeometry(0.1, 8, 5), main, 0, 0.09, 0).scale.y = 0.7;
+        break;
+      }
+      const m = bakedCarryModel(item as MaterialId);
+      for (const o of [...m.children]) if (o.userData.shadowProxy) m.remove(o);
+      m.scale.setScalar(0.8);
+      m.position.y = 0.01;
+      g.add(m);
       break;
     }
     case 'coin': {
