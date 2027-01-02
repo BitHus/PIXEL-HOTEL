@@ -3,7 +3,7 @@
 //   - the ROD BEND: a spring that follows the line's load (float, nibble twitch, bite yank, the strike whip, the fight's strain)
 //   - the LINE: slack sag while waiting, taut in the bite and the reel, a hum (a small standing wave) when the strain is high
 //   - the LEAPS: a fighting fish jumps clear of the water on a dash; the caught one flies out of the water to the angler
-import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, FISH_TICK_MS, type FishPhase, type GainList, type Rank } from '@pixel-hotel/shared';
+import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, FISH_TICK_MS, type FishInput, type FishPhase, type GainList, type Rank } from '@pixel-hotel/shared';
 
 /** One item already flew to the hand. A double hook still leaves a second fish to show. */
 export function catchExtras(gains: GainList, held: string): GainList {
@@ -231,6 +231,12 @@ export function castRecovery(sinceMs: number, still = false): { glow: number; sw
 export const LAND_GUARD_MS = 250;
 export function pressCounts(phase: FishPhase, landedMs: number | null): boolean {
   return phase !== 'wait' || (landedMs !== null && landedMs >= LAND_GUARD_MS);
+}
+/** The finger on the reel, queued for the next step. Down and up before the step could run would cancel each other out (the box never
+ *  moves): that pair is a tap. */
+export function queueHold(queue: FishInput[], on: boolean): void {
+  if (!on && queue[queue.length - 1]?.t === 'press') queue[queue.length - 1] = { t: 'tap' };
+  else queue.push({ t: on ? 'press' : 'release' });
 }
 /** And the fish waits for the bobber: a quick bite (a hot spot, a full streak) came while it was still flying. In the air the clock stops short of
  *  the first nibble; a normal wait loses nothing. */

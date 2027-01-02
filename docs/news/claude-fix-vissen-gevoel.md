@@ -1,0 +1,1 @@
+- Fishing: a quick tap moves the catch box, the rod wins over a player under your finger during a bite, and you can tap a tree on the way to the water. Blocked taps (no way, wall piece, waiting to plant, cancelled dart) now say why.

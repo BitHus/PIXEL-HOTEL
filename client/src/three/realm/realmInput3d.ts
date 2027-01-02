@@ -776,7 +776,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return;
     }
     const punch = kind === 'fist' || seedPunchOn(t);
-    if (kind === 'seed' && !punch && seedPunched && !rested) return; // still tapping Punch: the seeds stay in the hand
+    if (kind === 'seed' && !punch && seedPunched && !rested) {
+      if (!repeated) h.toast('Pause a moment, then plant.'); // still tapping Punch: the seeds stay in the hand
+      return;
+    }
     seedPunched = kind === 'seed' && punch;
     const b = body();
     if (b) kept = { t, x: b.x, z: b.z };

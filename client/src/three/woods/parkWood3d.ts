@@ -224,6 +224,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       const s = (await api.woodsFish(cast.bobber, me.pos, bait)) ?? (bait ? await api.woodsFish(cast.bobber, me.pos) : null);
       if (my !== castGen || !nodes || !s) return;
       if (bait) h.bagChanged();
+      if (bait && s.bait === undefined) toast('Out of bait: fishing without.');
       pond.castAt({ at: { x: cast.bobber.x / 32, y: RIVER_Y, z: cast.bobber.y / 32 }, baited: s.bait !== undefined, again: () => void fish(target) });
     };
     if (Math.hypot(me.pos.x - cast.spot.x, me.pos.y - cast.spot.y) < 20 && !me.c.walking) return go();

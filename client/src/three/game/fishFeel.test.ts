@@ -2,7 +2,7 @@ import { FISH_EARLY_LOCK_MS, FISH_NIBBLE_MS, fishRecastReady, fishStep, newFishS
 import { describe, expect, it } from 'vitest';
 import {
   catchExtras,
-  flightElapsed, LAND_GUARD_MS, pressCounts, BITE_DROP, castRecovery, FIGHT_MARK_MS, fightMark, READY_MS, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  flightElapsed, LAND_GUARD_MS, pressCounts, queueHold, BITE_DROP, castRecovery, FIGHT_MARK_MS, fightMark, READY_MS, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 it('keeps the held catch off the ground while showing bycatch, a second fish or the fish behind a star', () => {
@@ -13,6 +13,17 @@ it('keeps the held catch off the ground while showing bycatch, a second fish or 
   expect(catchExtras([pair, star], fish.itemId)).toEqual([fish, star]);
   expect(catchExtras([pair, star], star.itemId)).toEqual([pair]);
   expect(pair.count).toBe(2);
+});
+
+it('a finger down and up before the step runs still pushes the box (a tap), a longer hold stays press and release', () => {
+  const reel = { ...newFishSession(seededRng(1)), phase: 'reel' as const };
+  const quick: Parameters<typeof queueHold>[0] = [];
+  queueHold(quick, true);
+  queueHold(quick, false);
+  expect(quick).toEqual([{ t: 'tap' }]);
+  expect(fishStep(reel, quick, 0, seededRng(1)).boxVel).toBeGreaterThan(reel.boxVel);
+  queueHold(quick, false); // its press already went out with an earlier step
+  expect(quick).toEqual([{ t: 'tap' }, { t: 'release' }]);
 });
 
 const settle = (target: number, ms = 3000): RodSpring => {

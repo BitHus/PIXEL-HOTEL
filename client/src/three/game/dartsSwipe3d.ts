@@ -21,6 +21,8 @@ export interface DartsSwipe3dHooks {
   throwAimed(item: FurnitureItem, swipe: DartSwipe): void;
   /** No swipe: the old one-tap throw. */
   tapFallback(item: FurnitureItem): void;
+  /** Dragged and brought back: no throw. */
+  cancelled(): void;
 }
 
 export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
@@ -121,7 +123,8 @@ export function setupDartsSwipe3d(h: DartsSwipe3dHooks): void {
     clear();
     if (cancelled) return;
     if (swipe) h.throwAimed(hit, swipe);
-    else if (!dragged) h.tapFallback(hit);
+    else if (dragged) h.cancelled();
+    else h.tapFallback(hit);
   };
   addEventListener('pointerup', (e) => end(e, false), { capture: true });
   addEventListener('pointercancel', (e) => end(e, true), { capture: true });
