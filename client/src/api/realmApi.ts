@@ -20,6 +20,7 @@ import { mergeGains, takeDropsAlong,
   growGrass,
   REALM_GRASS_MS,
   discoverLandmarks,
+  SHOWPIECES_ON_OWN_LAND,
   discoverLanterns,
   visitMushroomRing,
   LANTERN_HUNT_COUNT,
@@ -459,7 +460,7 @@ export const realmApi = {
     else h.adopt(r.state);
     const gains = mergeGains(h.landed(), r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.land) : []);
     // WG12: a landmark the avatar stands at is found once (xp + its decor piece); the drops tick is the realm's steady poll.
-    const lm = h.inRealm ? discoverLandmarks(h.land, realmApi.grid(h), realmApi.body(h), now) : null;
+    const lm = h.inRealm && SHOWPIECES_ON_OWN_LAND.landmarks ? discoverLandmarks(h.land, realmApi.grid(h), realmApi.body(h), now) : null;
     if (lm && lm.found.length > 0) realmApi.commitRealm(h, lm.state);
     // DC15: the lantern hunt (cosmetic): found by walking close; the view carries the spots so the client can draw the glimmers.
     let lanterns: RealmDropsView['lanterns'];

@@ -1,7 +1,7 @@
 // Natural discoveries and their flower markers share a single batch. Their cards follow the
 // saved discovery state. Terrain changes clear the decoration without clearing the player's progress.
 import * as THREE from 'three';
-import { type GameAPI, LANDMARK_FIND_RADIUS, type RealmGrid, realmLandmarks, type RealmState, topSolid } from '@pixel-hotel/shared';
+import { type GameAPI, LANDMARK_FIND_RADIUS, type RealmGrid, realmLandmarks, type RealmState, SHOWPIECES_ON_OWN_LAND, topSolid } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import type { Screen } from '../core/input.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
@@ -153,7 +153,8 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
       live = [];
       return;
     }
-    live = planLandmarks(grid, realmLandmarks(grid.gen, grid.seed), h.realm?.()).map((e) => ({
+    const spots = SHOWPIECES_ON_OWN_LAND.landmarks ? realmLandmarks(grid.gen, grid.seed) : []; // off: only the piece cards (reeds) stay
+    live = planLandmarks(grid, spots, h.realm?.()).map((e) => ({
       e,
       box: new THREE.Box3(new THREE.Vector3(e.box.x0, e.box.y0, e.box.z0), new THREE.Vector3(e.box.x1, e.box.y1, e.box.z1)),
       visible: false,
@@ -248,7 +249,7 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
         grid = g;
         found = {};
         plan();
-        void loadFound();
+        if (live.length > 0) void loadFound();
       }
       if (!grid) return;
       const now = performance.now();

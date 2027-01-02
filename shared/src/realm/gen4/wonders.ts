@@ -3,6 +3,7 @@
 // stands as long as most of its landmark's blocks do (dig them away and the wonder is gone). Its low parts are solid for the WALK through
 // the trunk hook (walk.ts setRealmTrunks), so the grid's cells, the codec and the golden hash stay as they are.
 // Coordinates: the origin is the landmark's middle column at (x, z) corner, y = the first level over its ground.
+import { SHOWPIECES_ON_OWN_LAND } from '../../config/showpieces.ts';
 import { getCell, R_AIR, type RealmCell, type RealmGrid } from '../grid.ts';
 import type { WorldKind } from './config.ts';
 import { world4 } from './world.ts';
@@ -96,9 +97,9 @@ export const WONDER_SOLIDS: Readonly<Record<WonderId, readonly RealmCell[]>> = (
   };
 })();
 
-/** The walk's solid cells with the standing wonder's in ("x,y,z"; walk.ts setRealmTrunks). Any other land: `cells` itself. */
-export function withWonder(cells: ReadonlySet<string> | null, g: RealmGrid): ReadonlySet<string> | null {
-  if (g.gen !== 4) return cells;
+/** The walk's solid cells with the standing wonder's in ("x,y,z"; walk.ts setRealmTrunks). Any other land, or wonders off (`on`): `cells` itself. */
+export function withWonder(cells: ReadonlySet<string> | null, g: RealmGrid, on = SHOWPIECES_ON_OWN_LAND.wonders): ReadonlySet<string> | null {
+  if (!on || g.gen !== 4) return cells;
   const w = standingWonder(g);
   if (!w) return cells;
   const out = new Set(cells ?? []);

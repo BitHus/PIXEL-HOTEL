@@ -1,6 +1,6 @@
 // THE BLOCK REALM through the GameAPI (B1 S2): enter, punch (a drop pops), pick it up, place, plant, harvest, reload keeps it.
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, SEED_GROW_MS, applyChange, createNewPlayer, decodeRealm, kindOf, newRealm, saveKey, seededRng, toSaveText, type GameState, type RealmCell } from '@pixel-hotel/shared';
+import { BLOCK_HIT_COOLDOWN_MS, SEED_GROW_MS, applyChange, createNewPlayer, decodeRealm, kindOf, landmarksAt, naturalLand, newRealm, realmLandmarks, saveKey, standable, topSolid, seededRng, toSaveText, type GameState, type RealmCell } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -62,6 +62,25 @@ describe('the realm through the GameAPI', () => {
     expect(entered.body).toEqual(preview.body);
     expect(api.snapshot().player.seen['land:open-coast']?.firstSeenAt).toBe(t);
     expect((await api.getRealm()).realm).toEqual(entered.realm);
+  });
+
+  it('owner 2 Jan 2027: standing at an old landmark gives nothing, and what was found before stays saved', async () => {
+    t = 1000;
+    const land = { ...naturalLand(newRealm(3, undefined, 2)), landmarks: { old_well: 5 } };
+    const g = decodeRealm(land);
+    const spot = realmLandmarks(2, 3).filter((l) => l.def.id !== 'old_well' && l.def.spot !== 'path')
+      .flatMap(({ plot }) => [-1, 0, 1, 2].flatMap((dx) => [-1, 0, 1, 2].map((dz) => ({ x: plot.x0 + dx, z: plot.z0 + dz }))))
+      .map((c) => ({ ...c, y: topSolid(g, c.x, c.z) + 1 }))
+      .find((c) => standable(g, c.x, c.y, c.z) && landmarksAt(g, {}, c.x, c.z).length > 0)!;
+    const state = { ...createNewPlayer(undefined, 0), playerCreated: true, realm: { ...land, spawn: spot } };
+    const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(state, 0) }), clock, seededRng(7));
+    const at = (await api.enterRealm())!.body;
+    expect(landmarksAt(g, {}, Math.floor(at.x), Math.floor(at.z)).length).toBeGreaterThan(0);
+    const { xp } = api.snapshot().player;
+    expect((await api.realmDropsStep(100)).landmarks).toBeUndefined();
+    expect(api.snapshot().player.xp).toBe(xp);
+    expect(api.snapshot().items).toEqual(state.items);
+    expect(api.snapshot().realm.landmarks).toEqual({ old_well: 5 });
   });
 
   it('refuses actions before entering; enter puts the body on the saved spawn', async () => {

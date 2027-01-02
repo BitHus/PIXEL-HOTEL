@@ -27,6 +27,7 @@ export * from './config/tavernTidy.ts';
 export * from './config/realm.ts';
 export * from './config/realmForage.ts';
 export * from './config/realmLife.ts';
+export * from './config/showpieces.ts';
 export * from './config/realmWild.ts';
 export * from './config/realmTrees.ts';
 export * from './config/realmWater.ts';

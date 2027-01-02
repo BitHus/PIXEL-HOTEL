@@ -1,7 +1,7 @@
 // The wonders: budgets of the near and far models, colours and normals in range, gears that mesh, walk solids that leave the way free.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { decodeRealm, findRealmPath, findSpawn, getCell, newRealm, R_AIR, setRealmTrunks, standable, standingWonder, trunkAt, WONDER_OF, WONDER_SOLIDS, type WonderId, wonderOf, world4, worldKindOf } from '@pixel-hotel/shared';
+import { decodeRealm, findRealmPath, findSpawn, getCell, newRealm, R_AIR, setRealmTrunks, standable, standingWonder, trunkAt, type TrunkGrid, withWonder, WONDER_OF, WONDER_SOLIDS, type WonderId, wonderOf, world4, worldKindOf } from '@pixel-hotel/shared';
 import { buildWonder } from './wonder3d.ts';
 import { GEAR_MOD, GEAR_TRAIN, trainMotion } from './waterClock.ts';
 
@@ -34,6 +34,9 @@ it('the gears of the water clock touch at their pitch circles and turn at the sp
   }
 });
 
+/** The walk with the wonder placed (switched on), as a later place would do it. */
+const place = (g: TrunkGrid): void => void (g.trunks = withWonder(null, g, true) ?? undefined);
+
 describe('wonders on the wild worlds', () => {
   const seeds = Array.from({ length: 60 }, (_, i) => i * 7919 + 3);
   it('adds no wonder or walk obstacles on the heights', () => {
@@ -45,7 +48,14 @@ describe('wonders on the wild worlds', () => {
     expect(g).toHaveProperty('trunks', new Set(['1,2,3']));
   });
 
-  it('stand on two kinds; the arrival, the landmark and the find stay in reach; nothing saved', () => {
+  it('block nothing in the worlds of the player: switched off there (owner 2 Jan 2027)', () => {
+    for (const s of seeds) {
+      const g = decodeRealm(newRealm(s, undefined, 4));
+      expect(setRealmTrunks(g, null)).not.toHaveProperty('trunks.size');
+    }
+  });
+
+  it('when placed: stand on two kinds; the arrival, the landmark and the find stay in reach; nothing saved', () => {
     expect(WONDER_OF).toEqual({ island: 'keg_wyrm', valley: 'water_clock' });
     for (const s of seeds) {
       const kind = worldKindOf(s);
@@ -55,7 +65,7 @@ describe('wonders on the wild worlds', () => {
       const st = standingWonder(g);
       expect(st?.id ?? null, `${kind} ${s}`).toBe(WONDER_OF[kind] ?? null);
       if (!st) continue;
-      setRealmTrunks(g, null);
+      place(g);
       const sp = findSpawn(g);
       expect(standable(g, sp.x, sp.y, sp.z)).toBe(true);
       const c = WONDER_SOLIDS[st.id][0]!;
@@ -75,6 +85,7 @@ describe('wonders on the wild worlds', () => {
       expect(getCell(g, c.x, c.y, c.z)).toBe(R_AIR);
     });
     expect(standingWonder(g)).toBeNull();
-    expect(setRealmTrunks(g, null)).not.toHaveProperty('trunks.size');
+    place(g);
+    expect(g).not.toHaveProperty('trunks.size');
   });
 });

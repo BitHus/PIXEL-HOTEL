@@ -2,7 +2,7 @@
 // pine (hills of +3 or more, or the pine region), stones, mill, or null (the plain outdoor bed). The land comes in as a small sampler
 // (AreaLand) so the maths is testable without a world; areaLandOf builds one from the gen 2 world (surface map, ground heights, regions,
 // landmarks). ZoneHold keeps a zone from flapping on an edge. Nothing here plays sound: audio3d.ts does.
-import { baseCell, footprintOf, groundAt, islandGen, R_WATER, REALM_GROUND_Y, REALM_ISLAND_SEA, REALM_ISLAND_WOBBLE, realmLandmarks, regionAt } from '@pixel-hotel/shared';
+import { baseCell, footprintOf, groundAt, islandGen, R_WATER, REALM_GROUND_Y, REALM_ISLAND_SEA, REALM_ISLAND_WOBBLE, realmLandmarks, SHOWPIECES_ON_OWN_LAND, regionAt } from '@pixel-hotel/shared';
 import type { SoundZone } from '../../audio/ambienceMix.ts';
 
 export type { SoundZone };
@@ -117,7 +117,7 @@ export function areaLandOf(gen: number, seed: number): AreaLand | null {
   const { w, d } = footprintOf(gen);
   const surf = surfaceMap(gen, sd, w, d);
   const marks: AreaMark[] = [];
-  for (const m of realmLandmarks(gen, sd)) {
+  for (const m of SHOWPIECES_ON_OWN_LAND.landmarks ? realmLandmarks(gen, sd) : []) {
     const kind = m.def.spot === 'standing_stones' ? 'stones' : gen !== 2 && m.def.spot === 'ruined_mill' ? 'mill' : null;
     if (kind) marks.push({ kind, x0: m.plot.x0, z0: m.plot.z0, x1: m.plot.x0 + m.plot.w - 1, z1: m.plot.z0 + m.plot.d - 1 });
   }

@@ -81,6 +81,7 @@ import {
   getMaterialType,
   midwinterLanternSpots,
   realmLandmarks,
+  SHOWPIECES_ON_OWN_LAND,
   tavernPlot,
   type RealmState,
   type RealmTerrain,
@@ -435,7 +436,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const wayLamp = createLandLamp3d(scene, () => h.stage.quality.tier !== 'low');
   let lampAt: { x: number; y: number; z: number } | null = null;
   const setPieces = (g: RealmGrid, r: RealmState): void => {
-    lampAt = lampSpot(g, [...midwinterLanternSpots(g), ...realmLandmarks(g.gen, g.seed).flatMap((l) => [{ x: l.plot.x0 + (l.plot.w >> 1), z: l.plot.z0 + (l.plot.d >> 1) }])]);
+    lampAt = !SHOWPIECES_ON_OWN_LAND.wayLantern ? null : lampSpot(g, [...midwinterLanternSpots(g), ...realmLandmarks(g.gen, g.seed).flatMap((l) => [{ x: l.plot.x0 + (l.plot.w >> 1), z: l.plot.z0 + (l.plot.d >> 1) }])]);
     const at = lampAt;
     pieces.set(g, r, at ? [{ x: at.x - 1, z: at.z - 1 }, { x: at.x, z: at.z - 1 }, { x: at.x - 1, z: at.z }, { x: at.x, z: at.z }] : []);
     const door = tavernPlot(g).door;
@@ -599,7 +600,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
   });
   // WONDERS (24 Dec): the giant by the landmark of a wild world (gen 4 only; wonders/wonder3d.ts follows the grid by itself).
-  const wonder = createWonder3d(scene, { grid: () => (active ? grid : null), cut: () => chunks?.cut ?? null });
+  const wonder = createWonder3d(scene, { grid: () => (active && SHOWPIECES_ON_OWN_LAND.wonders ? grid : null), cut: () => chunks?.cut ?? null });
   // LAND MARKS: the guide's mark on the land while a "Your land" step is open (game/guideLand.ts says which; guideMarkPlan.ts picks the
   // block, drop or plant; guideMark3d.ts draws the I2a glow on it). Searched every LAND_MARK.everyMs, not every frame.
   const landMark = createLandMark3d(scene);
@@ -1229,7 +1230,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const feet = new THREE.Vector3(from.x + 0.5, from.y + 0.8, from.z + 0.5);
     const see = [feet, ...world4(g.seed).landmark.cells.map((c) => new THREE.Vector3(c.x + 0.5, c.y + 0.5, c.z + 0.5))];
     // The wonder by the landmark (island, heights, valley) is the first thing to see: all of it, high carp and long tail too.
-    const giant = standingWonder(g);
+    const giant = SHOWPIECES_ON_OWN_LAND.wonders ? standingWonder(g) : null;
     if (giant) {
       const b = BOUNDS[giant.id];
       for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) see.push(new THREE.Vector3(giant.at.x + x, giant.at.y + y, giant.at.z + z));

@@ -22,7 +22,7 @@ type Standing = ReturnType<typeof realmPiecesStanding>[number];
 export function pieceCard(kind: string): { title: string; line: string; hint: string; y: number } | null {
   switch (kind) {
     case 'lantern_post':
-      return { title: 'Lantern post', line: 'This roadside light is decoration. You cannot light or collect it.', hint: 'For Path pride, pave from the island centre to the red poppies.', y: 1.3 };
+      return { title: 'Lantern post', line: 'This roadside light is decoration. You cannot light or collect it.', hint: 'Craft a lantern post for a light of your own.', y: 1.3 };
     case 'woodpile':
       return { title: 'Woodpile', line: 'These stacked logs are decoration. You cannot take them.', hint: 'Chop a tree for your own wood.', y: 0.4 };
     case 'reeds':

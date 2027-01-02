@@ -256,6 +256,7 @@
       "metal": "bronze",
       "trophy": "trophy_landmarks",
       "open": true,
+      "retired": true,
       "flag": "life",
       "rule": {
         "kind": "landmark"
