@@ -1,3 +1,4 @@
+- 2 Jan (local). Dropped things look like themselves: the rough jewel lies there as a broken pink stone with a gold seam in dark rock, crystal as a bunch of clear points, the crypt shard as a dark broken blade, wood as three logs, cloth as a folded length with a gold hem, and bones as real bones.
 - Vissen hebben rondere lijven en herkenbare vinnen, van de platte snoekensnuit tot de kronkelende aal. Ook opgeviste voorwerpen zie je nu in je handen.
 - 2 Jan (local). Blocks, drinks and dishes now fall as the real thing in small, the little pick-up cards are brown like the item cards, and the Find stone offer comes only once.
 - 2 Jan (local). Your save is safer: an export holds your last moment, a failed import changes nothing, a partly read save never goes over your online save, and a game played in an older version can be loaded from Settings. The first guide steps count short walks and only real drinks.
