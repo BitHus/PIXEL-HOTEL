@@ -1,0 +1,2 @@
+- De scheppen zijn weer een echte brede spade; de eiken knuppel is weer de oude.
+- Het handvat van wapens en gereedschap zit weer helemaal om de steel.
