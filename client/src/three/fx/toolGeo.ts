@@ -155,6 +155,18 @@ export function wrap(y0: number, y1: number, r: number, turns = 3, slant = 0.35)
   return col(rings, ngon(6), { hollow: true, mod: (p, _i, k) => { if (k > 0 && k < turns * 2) p[1] += p[0] * slant; } });
 }
 
+/** A grip wound round a shaft: like wrap(), but in the shaft's own cross-section and `half(y, ridge)` wide, so it can be kept proud of the
+ *  shaft all the way round (2 Jan: a six-sided wrap round a square shaft let its corners through). */
+export function sleeve(y0: number, y1: number, sec: readonly P2[], turns: number, half: (y: number, ridge: boolean) => number, slant = 0.35): THREE.BufferGeometry {
+  const step = (y1 - y0) / (turns * 2);
+  const rings = Array.from({ length: turns * 2 + 1 }, (_, i) => {
+    const y = y0 + i * step;
+    const r = half(y, i % 2 === 1);
+    return [y, r, r, i % 2 ? 1.12 : 0.6] as const;
+  });
+  return col(rings, sec, { hollow: true, mod: (p, _i, k) => { if (k > 0 && k < turns * 2) p[1] += p[0] * slant; } });
+}
+
 /** A thin blade: columns of points [x, y, half thickness, shade], the same number in every column; front and back are mirrored and the
  *  outer rim is closed (a rim with thickness 0 is a sharp edge). A fifth number = its own back (a scoop). `open` = column sides that lie against a neighbour. */
 export function leaf(cols: readonly (readonly (readonly [number, number, number, number?, number?])[])[], open: '' | 'l' | 'r' | 'lr' = '', o: { readonly crease?: number; readonly trace?: (col: number, row: number) => Trace } = {}): THREE.BufferGeometry {

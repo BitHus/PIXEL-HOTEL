@@ -13,6 +13,8 @@ import { bar, block, col, CUT, cutSq, horn, leaf, ngon, SQ, wrap, type Trace } f
 /** A part of a tool; glow = its own light in the 3D world (the icon stays flat): up to 0.5 a lift in the dark, above that a lamp. */
 export interface ToolPart extends Part {
   readonly glow?: number;
+  /** A hand grip and the shaft it is wound on (grips3d.test.ts holds the one proud of the other). */
+  readonly on?: 'grip' | 'shaft';
   /** Its colour in the 3D world, where that is another than the palette colour of the icon. */
   readonly world?: string;
 }
@@ -61,15 +63,15 @@ const TURN = Math.PI / 4;
 function haft(y1: number, plain = false, thin = 1): ToolPart[] {
   const r = (px: number, half: number, deep = half): readonly [number, number, number, number] => [Y(px), half * K * thin, deep * K * thin, 1];
   return [
-    put(col([[Y(640), 34 * K * thin, 31 * K * thin, 0.95], [y1, 36 * K * thin, 31.5 * K * thin, 1]], HAFT_SEC, {
+    { ...put(col([[Y(640), 34 * K * thin, 31 * K * thin, 0.95], [y1, 36 * K * thin, 31.5 * K * thin, 1]], HAFT_SEC, {
       hollow: true, crease: ROUND, across: [[0.8, 0.98], [1, 0.94], [0.98, 0.8], [0.88, 0.88]],
       trace: (i) => { const [a, b] = [i * 24, i * 24 + 24]; const top = 713 - (y1 + 1.12) / K; return [[a, 640, -1, 0], [b, 640, -1, 0], [b, top, -1, 0], [a, top, -1, 0]]; },
-    }), C.oak),
-    { ...put(col([r(640, 41.5), r(607, 42.5), r(602, 38.5), r(595, 43), r(550, 43), r(541, 38.5), r(536, 42.5), r(504, 42), r(500, 34, 30.5)], HAFT_SEC, {
+    }), C.oak), on: 'shaft' },
+    { ...put(col([r(640, 41.5), r(607, 42.5), r(602, 38.5), r(595, 43), r(550, 43), r(541, 38.5), r(536, 42.5), r(504, 42), r(500, 38.5, 35)], HAFT_SEC, {
       hollow: true, crease: ROUND,
       along: [[0.95, 1.12], [1, 0.45], [0.45, 0.95], [0.97, 1.05], [1, 0.45], [0.5, 1], [0.98, 1.12], [1.25, 0.95]],
       trace: (i, k) => { if (k !== 3) return null; const [a, b] = [(i - 5.5) * TURN, (i - 4.5) * TURN]; return [[a, 595, -2, 0], [b, 595, -2, 0], [b, 550, -2, 0], [a, 550, -2, 0]]; },
-    }), plain ? C.walnut : LEATHER), world: plain ? C.walnut : GRIP_RED },
+    }), plain ? C.walnut : LEATHER), world: plain ? C.walnut : GRIP_RED, on: 'grip' },
     { ...put(col([r(713, 33, 32), r(694, 47, 45), r(651, 47, 45), r(640, 38, 37)], cutSq(0.58), {
       hollow: 'last', along: [[0.62, 0.72], [0.95, 1.05], [1.4, 1.2]], across: CORNER, trace: rim(1, 27, 21.5),
     }), IRON), world: BUTT_NAVY },
