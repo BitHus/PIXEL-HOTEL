@@ -108,15 +108,17 @@ function beeSkep(g: THREE.Group): void {
   ring(g, 0.325, 0.022, iron('gold'), 0, 0.4, 0, 14); // the gilded band
   dot(g, 0.06, 'walnut', 0, 0.44, 0.3).scale.set(1.3, 0.8, 0.5); // the door
   sph(g, 0.05, straw(), 0, 1.0, 0);
-  // Three bees circling (live spin) and a slow glint.
-  const B = live(g, 0, 0.7, 0, { spin: 1.4 });
+  // Three bees circling head first, dipping as they go (live), and a slow glint.
+  const B = live(g, 0, 0.7, 0, { spin: 1.4, bob: [0.035, 0.63] });
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     const x = Math.cos(a) * 0.4;
     const z = Math.sin(a) * 0.4;
     const y = (i - 1) * 0.08;
-    sph(B, 0.035, 'butter', x, y, z).scale.set(1.3, 1, 1);
-    dot(B, 0.022, 'dusk', x + 0.02, y, z);
+    const bee = sph(B, 0.035, 'butter', x, y, z);
+    bee.scale.set(1.3, 1, 1);
+    bee.rotation.y = Math.PI / 2 - a; // along the way it flies
+    dot(B, 0.022, 'dusk', x + 0.03 * Math.sin(a), y, z - 0.03 * Math.cos(a));
     dot(B, 0.025, glass('white', 0.6), x, y + 0.035, z);
   }
   const G = live(g, 0, 0.62, 0.32, { glint: [0.2, 4.2] });

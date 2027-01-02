@@ -16,5 +16,6 @@ const dollShot = async (...a: Parameters<Awaited<ReturnType<typeof doll>>['dollS
 const dollCost = async (...a: Parameters<Awaited<ReturnType<typeof doll>>['dollCost']>) => (await doll()).dollCost(...a);
 
 const dropShot = async (...a: Parameters<typeof import('./dropSheet.ts')['dropShot']>) => (await import('./dropSheet.ts')).dropShot(...a);
+const bugFilm = async (...a: Parameters<Awaited<typeof import('./bugFilm.ts')>['bugFilm']>) => (await import('./bugFilm.ts')).bugFilm(...a);
 
-Object.assign(globalThis, { __shots: { modelBuild, modelTrace, modelFrame, modelOld, modelSheet, animSheet, animFilm, gripSheet, swingSheet, scaleSheet, reviewOld, reviewSheet, dollShot, dollCost, dropShot } });
+Object.assign(globalThis, { __shots: { modelBuild, modelTrace, modelFrame, modelOld, modelSheet, animSheet, animFilm, gripSheet, swingSheet, scaleSheet, reviewOld, reviewSheet, dollShot, dollCost, dropShot, bugFilm } });

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { AnimalHerd } from '../animals/animalHerd.ts';
 import { animalGeometry, type AnimalKind } from '../animals/animals3d.ts';
 import { box, cyl } from '../kit.ts';
+import { crabLegs } from '../fx/insectGait.ts';
 import { softMat } from '../models/softBake.ts';
 import { shade } from '../square/stallKit3d.ts';
 import { bake, bakedGlow, bakedPlain, freeTemplate } from '../square/squareBake.ts';
@@ -82,6 +83,8 @@ export function createBeachLife(root: THREE.Group, snow: boolean) {
   // Smoke that stands still when nothing may move.
   SMOKE.forEach(([x, y, z], i) => [0, 1, 2].forEach((k) => puffs.setMatrixAt(i * 3 + k, m4.makeScale(1 + k * 0.3, 1 + k * 0.3, 1 + k * 0.3).setPosition(x + k * 0.14, y + 0.3 + k * 0.5, z))));
 
+  /** Where each crab was: its legs go with the sand it covers. */
+  const legsAt: number[] = [];
   let last = 0;
   return {
     update(t: number, px: number, pz: number) {
@@ -100,8 +103,10 @@ export function createBeachLife(root: THREE.Group, snow: boolean) {
         const x = cx + CRAB_SWAY * Math.sin((Math.floor(c) + Math.min(1, (c % 1) * 2.2)) * 1.7);
         const was = crabs[i]!;
         const now = (crabs[i] = stepCrab(was, x, cz, { x: px, z: pz }, dt));
-        const run = (c % 1) < 0.45 || now.run !== was.run;
-        herd.put('crab', x + now.run, (run ? Math.abs(Math.sin(t * 30)) * 0.012 : 0) - now.hide * 0.17, crabZ(x + now.run, cz), 0, { step: run ? Math.sin(t * 34) * 0.7 : 0, tail: Math.abs(Math.sin(t * 2.6 + i)) * 0.35 });
+        const gone = x + now.run;
+        const run = Math.abs(gone - (legsAt[i] ?? gone)) > 1e-5;
+        legsAt[i] = gone;
+        herd.put('crab', gone, (run ? Math.abs(crabLegs(gone)) * 0.015 : 0) - now.hide * 0.17, crabZ(gone, cz), 0, { step: run ? crabLegs(gone) : 0, tail: Math.abs(Math.sin(t * 2.6 + i)) * 0.35 });
       });
       SMOKE.forEach(([x, y, z], i) => [0, 1, 2].forEach((k) => {
         const age = (t * 0.3 + k / 3) % 1;

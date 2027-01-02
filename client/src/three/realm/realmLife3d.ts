@@ -1,6 +1,6 @@
 // LW1 MEADOW LIFE in the realm (3D; docs/PLAN-LIVELY-WORLDS-4DEC.md): butterflies at the flower patches and dragonflies over the reeds
 // and water by day, fireflies over the reeds and banks by night, only near the avatar (realmLifePlan.ts picks them). The motion is the
-// farm / lakeside Flyers and Fireflies of outdoors/outdoorKit.ts (flyerPose, fireflyPose), but drawn INSTANCED: ONE mesh for every wing,
+// farm / woods Flyers and Fireflies (outdoors/flyerMotion.ts), but drawn INSTANCED: ONE mesh for every wing,
 // ONE for every body, ONE for the fireflies = at most 2 draw calls at a time (day or night) and under 400 triangles (LIFE_BUDGET).
 // Culled per column chunk with the realm's one view test; Low quality hides it; reduced motion = they hang still. Draw only.
 // Behind REALM_LIFE_ENABLED (shared config/realmLife.ts) or `?life=1` / `?life=0` for one page.
@@ -9,7 +9,7 @@ import { hex, mat } from '../kit.ts';
 import { lifeFlagsOf, REALM_CHUNK, type RealmGrid, realmPiecesStanding } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
-import { fireflyPose, flyerPose } from '../outdoors/outdoorKit.ts';
+import { fireflyPose, flyerPose } from '../outdoors/flyerMotion.ts';
 import { LIFE_MAX, LIFE_REPICK_STEP, type LifeHome, type LifeHomes, lifeHomes, type LifePlan, lifePlan, waterHomes } from './realmLifePlan.ts';
 
 /**
@@ -20,14 +20,20 @@ export function realmLifeOn(search?: string): boolean {
   return search === undefined ? lifeFlags().life : lifeFlagsOf(new URLSearchParams(search).get('life')).life;
 }
 
-/** The look of each kind (wing colours, wing scale x / y, range around the home, height over it). */
+/** The look of each kind (wing colours, wing length / width, range around the home, height over it). */
 export const LIFE_LOOK = {
   butterfly: { colours: ['butter', 'white', 'orchid', 'sky'] as const, wing: [1, 1] as const, range: 1.6, height: 0.8 },
-  dragonfly: { colours: ['sky', 'cyan'] as const, wing: [1.5, 0.45] as const, range: 2.2, height: 0.55 },
+  dragonfly: { colours: ['sky', 'cyan'] as const, wing: [1.35, 0.5] as const, range: 2.2, height: 0.55 },
 } as const;
+
+/** How high over its patch a butterfly sits; where a dragonfly's two pairs of wings are on its body (the front one first). */
+const PERCH = 0.08;
+const ONE_PAIR = [0] as const;
+const DRAGON_PAIRS = [0.035, -0.03] as const;
 
 const WING_GEO = (() => {
   const g = new THREE.PlaneGeometry(0.14, 0.1); // the Flyers wing
+  g.rotateX(-Math.PI / 2); // it lies flat, so the flap lifts it (2 Jan: it stood upright and only spun)
   g.translate(0.07, 0, 0);
   return g;
 })();
@@ -75,7 +81,7 @@ export class RealmLife3d {
     this.group.name = 'realmLife';
     const flyMax = LIFE_MAX.butterflies + LIFE_MAX.dragonflies;
     const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 });
-    this.wings = new THREE.InstancedMesh(WING_GEO, wingMat, flyMax * 2);
+    this.wings = new THREE.InstancedMesh(WING_GEO, wingMat, (LIFE_MAX.butterflies + LIFE_MAX.dragonflies * 2) * 2);
     this.bodies = new THREE.InstancedMesh(BODY_GEO, mat('outline'), flyMax);
     this.dots = new THREE.InstancedMesh(DOT_GEO, mat('butter', 3), LIFE_MAX.fireflies);
     for (const m of [this.wings, this.bodies, this.dots]) {
@@ -120,18 +126,21 @@ export class RealmLife3d {
     for (const f of this.flyers) {
       if (needs && !needs(f.box, false)) continue;
       const look = LIFE_LOOK[f.kind];
-      const p = flyerPose(tt, f.phase, { x: f.home.x, y: f.home.y + look.height, z: f.home.z }, look.range);
-      const flap = still ? 0.5 : p.flap;
+      const p = flyerPose(tt, f.phase, { x: f.home.x, y: f.home.y + look.height, z: f.home.z }, look.range, f.kind, f.home.y + PERCH);
       e.set(0, p.yaw, 0);
       m4.compose(pos.set(p.x, p.y, p.z), q.setFromEuler(e), sc.set(1, 1, 1));
       this.bodies.setMatrixAt(b++, m4);
-      for (const side of [0, 1]) {
-        // The Flyers wing: turned PI for the second, flapped about z, stretched per kind.
-        e.set(0, side ? Math.PI : 0, side ? -flap : flap);
-        wingM.compose(pos.set(0, 0, 0), q.setFromEuler(e), sc.set(look.wing[0], look.wing[1], 1));
-        this.wings.setMatrixAt(w, wingM.premultiply(m4));
-        this.wings.setColorAt(w, f.colour);
-        w++;
+      // One pair for a butterfly, a front and a back pair for a dragonfly.
+      for (const pair of f.kind === 'dragonfly' ? DRAGON_PAIRS : ONE_PAIR) {
+        const flap = still ? 0.5 : pair < 0 ? p.hind : p.flap;
+        for (const side of [0, 1]) {
+          // The second wing is turned PI after its flap (Euler XYZ), so the same angle lifts both tips.
+          e.set(0, side ? Math.PI : 0, flap);
+          wingM.compose(pos.set(0, 0.015, pair), q.setFromEuler(e), sc.set(look.wing[0], 1, look.wing[1]));
+          this.wings.setMatrixAt(w, wingM.premultiply(m4));
+          this.wings.setColorAt(w, f.colour);
+          w++;
+        }
       }
     }
     let d = 0;

@@ -177,7 +177,7 @@ function jarThings(item: FurnitureItem): THREE.Group {
   m.root.position.set(at.x, at.y, at.z);
   m.root.scale.setScalar(JAR_BUG);
   m.root.rotation.y = 0.5;
-  m.pose({ t: 0, speed: 0, air: 0 });
+  m.pose({ t: 0, dist: 0, air: 0 });
   g.add(m.root);
   g.userData.bug = m;
   return g;
@@ -185,6 +185,7 @@ function jarThings(item: FurnitureItem): THREE.Group {
 
 /** Frees what a group made for itself (the plate text); shared geometry, fish parts and icon materials stay cached. */
 function dropOwn(g: THREE.Object3D): void {
+  (g.userData.bug as BugModel | undefined)?.free();
   g.traverse((o) => {
     const m = o as THREE.Mesh;
     if (o.userData.ownShape) m.geometry.dispose();
@@ -318,7 +319,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           c.updateMatrix();
         }
       }
-      if (!still && p.g.visible) (p.g.userData.bug as BugModel | undefined)?.pose({ t, speed: 0, air: 0 });
+      if (!still && p.g.visible) (p.g.userData.bug as BugModel | undefined)?.pose({ t, dist: 0, air: 0 });
       p.g.visible = model?.visible === true;
       if (model && p.g.visible) {
         model.updateWorldMatrix(true, false);
