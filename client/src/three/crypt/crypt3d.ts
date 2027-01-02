@@ -13,7 +13,7 @@ import { worldCovered, worldResting } from '../drawn/cover.ts';
 import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, runChestLine, type ClosedFind, type RunFind, SURPRISE_TIER_RANK, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, isRangedKind, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, wieldedWeapon, stopPoint, firstSurprisePending, runChestLine, type ClosedFind, type RunFind, SURPRISE_TIER_RANK, slashLookOf, type SlashLook, floorLandmark, landmarkNear, landmarkWhisper, attackTarget, isRangedKind, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -21,7 +21,7 @@ import { ActionRing3d } from './actionRing3d.ts';
 import { BellWing3d } from './bellWing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
 import { wispFloorNote } from './wispScore.ts';
-import { bossBankedText, cryptLootLines, cryptTripBag, roomClearText, showPaidLoot } from './cryptLoot.ts';
+import { bossBankedText, cryptEntryPlayer, cryptLootLines, cryptTripBag, roomClearText, showPaidLoot } from './cryptLoot.ts';
 import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -328,7 +328,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let abandoned = false;
   /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
   let trip: TripCard | null = null;
-  let entryPlayer: Pick<Player, 'wardrobe' | 'seen'> | null = null;
+  let entryPlayer: ReturnType<typeof cryptEntryPlayer> | null = null;
   /** CRYPT 10 DEC LANDMARK WAKE (shared landmarkWake.ts): this floor's landmark and whether it woke (memory only, per floor). */
   let landmark: DecorProp | null = null;
   let woken = false;
@@ -569,7 +569,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (!active || !p) return;
       const w = wieldedWeapon(p); // the weapon you chose, else the sword you forged (its shape: Character.setToolShapes)
       if (r.fight2) me.c.hold(w ? `fight_${w.id}` : 'sword');
-      entryPlayer = { wardrobe: p.wardrobe, seen: p.seen };
+      entryPlayer = cryptEntryPlayer(p);
       wearSlash(slashLookOf(p.seen));
       trip = tripCard(p, 'crypt');
       if (run) trip.hudUpdate(cryptTripBag(run), hud.trip);
@@ -1113,14 +1113,24 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     gate.clear();
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
-    const bagLines = cryptLootLines(r);
-    const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines) ?? [];
+    const sealed = runesSealed(r);
+    const point = stopPoint(r, sealed, bossLookOf(r).name);
+    const { bag } = point;
+    const loot = { bag, banked: r.banked };
+    const safe = !!cryptLootLines(loot);
+    const total = cryptTripBag(loot);
+    const notes = trip?.exitNotes(total, safe) ?? [];
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
     // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
-    const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
+    const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer, 'crypt'), r.floor < r.maxFloors && !sealed);
     if (chest) notes.push(chest);
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, card: { bag: r.bag, safe: !!bagLines, goal: trip?.goal(cryptTripBag(r)) ?? null }, stop: { point: stopPoint(r, runesSealed(r), bossLookOf(r).name), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
+    void showExitChoice(h.ui, {
+      floor: r.floor, maxFloors: r.maxFloors, slots: bag.slots.length, gold: bag.gold + bag.gems, notes,
+      card: { bag, safe, goal: trip?.goal(total) ?? null },
+      stop: { point, hp: r.player.hp, maxHp: r.player.maxHp },
+      ...(sealed && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}),
+    }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;

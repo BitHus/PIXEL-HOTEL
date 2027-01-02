@@ -102,7 +102,7 @@ export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | '
 
 /** Preview the floor sweep without releasing a pack if the player chooses to stay.
  * Overflow comes down too, as ground loot at the player's feet. */
-function downstairs(r: DungeonRun): DungeonRun {
+function previewSweep(r: DungeonRun): DungeonRun {
   const loot = [...(r.drops ?? [])];
   let gems = r.bag.gems + r.pickups.reduce((sum, g) => sum + g.qty, 0);
   for (const { held } of r.packs ?? []) {
@@ -115,12 +115,13 @@ function downstairs(r: DungeonRun): DungeonRun {
 }
 
 /** The three lines for the card at the exit now. `sealed` = the stairs down are still shut (rune keys missing). */
-export function stopPoint(r: DungeonRun, sealed = false, boss?: string): StopPoint {
+export function stopPoint(r: DungeonRun, sealed = false, boss?: string): StopPoint & { bag: RunBag } {
   const more = r.floor < r.maxFloors && !sealed;
   const next = r.floor + 1;
-  if (more) r = downstairs(r);
+  if (more || r.place === 'crypt') r = previewSweep(r);
   const p = r.player;
   return {
+    bag: r.bag,
     heal: more ? Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r))) : 0,
     carry: carryText(r),
     risk: more ? riskText(r) : null,
