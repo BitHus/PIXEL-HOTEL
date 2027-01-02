@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { DOLL_LIGHT } from '../core/dollLight.ts';
 import { frameDue } from '../core/framePace.ts';
+import { QUALITY } from '../core/quality3d.ts';
+import { activeQuality } from '../core/qualityStage3d.ts';
 import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { hex } from '../kit.ts';
@@ -45,9 +47,11 @@ export interface LookPreview {
 export function createLookPreview(cls: string, look: AvatarLook, zoom = 1, fit = false): LookPreview {
   const host = document.createElement('div');
   host.className = `cm3d-preview ${cls}`.trim();
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  // The game's own quality (core/quality3d.ts); High, and the maker before the game stands, as it always was.
+  const q = activeQuality()?.settings ?? QUALITY.high;
+  const renderer = new THREE.WebGLRenderer({ antialias: q.antialias, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q.maxPixelRatio));
+  renderer.shadowMap.enabled = q.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -61,7 +65,7 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1, fit =
   const key = new THREE.DirectionalLight(DOLL_LIGHT.key, 2.6);
   key.position.set(-2.2, 4, 3);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.setScalar(Math.min(1024, q.shadowMapSize));
   Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1, near: 0.5, far: 12 });
   key.shadow.bias = -0.0008;
   key.shadow.normalBias = 0.02;

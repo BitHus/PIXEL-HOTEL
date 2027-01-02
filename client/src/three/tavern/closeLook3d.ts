@@ -36,6 +36,13 @@ void main() {
 export const shader = (uniforms: Record<string, THREE.IUniform>, frag: string, o: THREE.ShaderMaterialParameters = {}): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({ uniforms: { uTilt: { value: 0 }, uH: { value: 1 }, ...uniforms }, vertexShader: VERT, fragmentShader: `varying vec3 vN; varying vec3 vP; varying vec2 vUv;\n${frag}`, ...o });
 
+/** What can be seen, and every lamp in it. Hidden parts are skipped whole; a lamp the light pool hid (core/lightPool3d.ts) still counts: its stand-in copies it. */
+export function seenOrLight(o: THREE.Object3D, f: (o: THREE.Object3D) => void): void {
+  if (!o.visible && !(o as THREE.Light).isLight) return;
+  f(o);
+  for (const c of o.children) seenOrLight(c, f);
+}
+
 export class CloseLook3d {
   readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
   readonly root = new THREE.Group();
@@ -89,10 +96,10 @@ export class CloseLook3d {
     const e = easeGlide(this.k);
     const was: [THREE.Light, number, THREE.Color][] = [];
     const signs: THREE.Object3D[] = [];
-    scene.traverse((o) => {
+    seenOrLight(scene, (o) => {
       // The words on the doors hang for the room's view: so near they would be half a word behind the cask.
       if (o.visible && this.away(o)) signs.push(o);
-      if (!(o instanceof THREE.Light) || o.intensity === 0) return;
+      if (!(o instanceof THREE.PointLight || o instanceof THREE.HemisphereLight) || o.intensity === 0) return;
       was.push([o, o.intensity, o.color.clone()]);
       if (o instanceof THREE.PointLight) {
         o.color.lerp(CANDLE, this.mood.white * e);

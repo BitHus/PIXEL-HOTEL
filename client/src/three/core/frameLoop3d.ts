@@ -129,6 +129,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
     h.stats.frame(now);
     setWorldResting(rest(now, panels.open));
+    if (worldResting() || worldCovered()) stage.quality.probeSkip();
     if (++frames === 2) {
       api.confirmStarted();
       markStarted();

@@ -1,11 +1,13 @@
 // QUALITY CONTROL (ROADMAP 2.9; decisions in core/quality3d.ts): reads the device pref (localStorage ph3d:quality, or ?quality= in the
-// URL for a test run), the device hints and the startup probe, and tells the stage (core/stage.ts) what to apply. One per page; the
+// URL for a test run) and the startup probe, and tells the stage (core/stage.ts) what to apply. One per page; the
 // Settings row (game/settingsRows3d.ts) reaches it through activeQuality(). Device setting only, never in the save. No game rules.
 import {
+  BEAT_FRAMES,
+  bestRound,
   type DeviceHints,
-  lowerTier,
   PROBE_FRAMES,
   PROBE_GAP_MS,
+  PROBE_ROUNDS,
   PROBE_SKIP,
   QUALITY,
   QUALITY_AUTO_ENABLED,
@@ -15,6 +17,7 @@ import {
   parseQualityPref,
   rememberedText,
   rememberedTier,
+  screenHeld,
   settingsFor,
   startTier,
   tierAfterProbe,
@@ -36,10 +39,12 @@ export interface QualityControl {
   onChange(f: (s: QualitySettings, tier: QualityTier) => void): void;
   /** The game is in and quiet: the probe may begin (main.ts). Nothing is measured before. */
   startProbe(): void;
-  /** The world is covered (core/unseenSwap3d.ts): a lower tier the probe found is put on now, so nobody sees the lights change. */
-  applyFound(): void;
-  /** Every drawn room frame: the probe (Auto only) measures PROBE_FRAMES frames and may find a lower tier, once. */
+  /** The world is covered and not drawn (core/unseenSwap3d.ts): a lower tier the probe found is put on now, so nobody sees the lights change. */
+  applyFound(): Promise<void>;
+  /** Every drawn room frame: the probe (Auto only) measures frames and may find a lower tier. Only ever down: High, Medium, Low, never back. */
   probeFrame(now: number): void;
+  /** A frame the game left undrawn on purpose (a full panel, a cover): the time over it is no frame time. */
+  probeSkip(): void;
 }
 
 export function readHints(): DeviceHints {
@@ -77,16 +82,34 @@ function readFound(): QualityTier | null {
   }
 }
 
-export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityControl {
-  // Test runs (?e2e) stay on High and never probe: a software-rendered headless browser is slow, and a test wants the same tier every run.
-  const auto = autoOn && !new URLSearchParams(pageSearch()).has('e2e');
-  const found = auto ? readFound() : null;
-  const tierOf = (p: QualityPref): QualityTier => {
-    const t = startTier(p, readHints(), auto);
-    return p === 'auto' && found ? lowerTier(t, found) : t;
-  };
-  let { pref } = readPref();
-  let tier = tierOf(pref);
+/** How long the screen's own beat may take to count (ms): a hidden tab beats not at all. */
+const BEAT_MAX_MS = 900;
+/** The screen's own beat while nothing is drawn: the gaps between animation frames (few or none when it takes too long). */
+export function screenBeat(): Promise<number[]> {
+  return new Promise((done) => {
+    const gaps: number[] = [];
+    let last = 0;
+    const timer = setTimeout(() => done(gaps), BEAT_MAX_MS);
+    const beat = (now: number): void => {
+      if (last) gaps.push(now - last);
+      last = now;
+      if (gaps.length < BEAT_FRAMES) return void requestAnimationFrame(beat);
+      clearTimeout(timer);
+      done(gaps);
+    };
+    requestAnimationFrame(beat);
+  });
+}
+
+export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED, beat = screenBeat): QualityControl {
+  const asked = readPref();
+  let pref = asked.pref;
+  // Test runs (?e2e, a browser driven by a tool) stay on High and never probe: a software-rendered headless browser is slow, and a test wants the same
+  // tier every run. ?quality=auto asks for the measuring itself.
+  const tool = navigator.webdriver === true && !(asked.fromUrl && pref === 'auto');
+  const auto = autoOn && !tool && !new URLSearchParams(pageSearch()).has('e2e');
+  let found = auto ? readFound() : null;
+  let tier = startTier(pref, found);
   const { touch } = readHints();
   const contextAntialias = QUALITY[tier].antialias;
   const hooks: ((s: QualitySettings, t: QualityTier) => void)[] = [];
@@ -97,12 +120,20 @@ export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityCont
   };
   // The probe: from startProbe() on, skip PROBE_SKIP frames, then collect PROBE_FRAMES deltas; the gaps of a hidden tab or a full panel are left out.
   // What it finds waits for the next covered moment (applyFound), or for the next start.
-  let probeDone = !auto || pref !== 'auto' || found !== null;
+  let probeDone = !auto || pref !== 'auto' || found === 'high' || found === 'low';
   let started = false;
   let waiting: QualityTier | null = null;
   let seen = 0;
   let last = 0;
-  const deltas: number[] = [];
+  let rounds: number[][] = [[]];
+  const keep = (t: QualityTier): void => {
+    found = t;
+    try {
+      localStorage.setItem(FOUND_KEY, rememberedText(t, Date.now()));
+    } catch {
+      // Not remembered: measured again at the next start.
+    }
+  };
   const control: QualityControl = {
     get pref() {
       return pref;
@@ -123,7 +154,7 @@ export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityCont
       }
       probeDone = true; // a player's choice is never overruled by the probe
       waiting = null;
-      set(tierOf(p));
+      set(startTier(p, found));
     },
     onChange(f) {
       hooks.push(f);
@@ -133,24 +164,36 @@ export function createQualityControl(autoOn = QUALITY_AUTO_ENABLED): QualityCont
       seen = 0;
       last = 0;
     },
-    applyFound() {
+    async applyFound() {
+      if (waiting === 'medium') {
+        // Around 30 pictures a second: too slow, or only held there by a battery saver? The bare screen tells.
+        const gaps = await beat();
+        if (gaps.length < BEAT_FRAMES || waiting !== 'medium') return; // not sure, or the player chose meanwhile
+        if (screenHeld(gaps)) return void (waiting = null); // not remembered: the next start measures again
+        keep('medium');
+        probeDone = false; // Medium may still prove too heavy: measured once more, in the lighter picture
+        rounds = [[]];
+        seen = 0;
+      }
       if (waiting) set(waiting);
       waiting = null;
+    },
+    probeSkip() {
+      last = 0;
     },
     probeFrame(now) {
       if (probeDone || !started) return;
       const d = last ? now - last : 0;
       last = now;
       if (++seen <= PROBE_SKIP || d <= 0 || d > PROBE_GAP_MS || document.hidden) return;
-      deltas.push(d);
-      if (deltas.length < PROBE_FRAMES) return;
+      const round = rounds[rounds.length - 1]!;
+      round.push(d);
+      if (round.length < PROBE_FRAMES) return;
+      if (rounds.length < PROBE_ROUNDS) return void rounds.push([]);
       probeDone = true;
-      waiting = tierAfterProbe(tier, deltas);
-      try {
-        localStorage.setItem(FOUND_KEY, rememberedText(waiting, Date.now()));
-      } catch {
-        // Not remembered: measured again at the next start.
-      }
+      const next = tierAfterProbe(tier, bestRound(rounds));
+      if (next !== tier) waiting = next;
+      if (next !== 'medium') keep(next); // Medium is only sure after applyFound
     },
   };
   active = control;

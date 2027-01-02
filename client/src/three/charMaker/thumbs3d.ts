@@ -52,6 +52,11 @@ function setup(): NonNullable<typeof r> {
   return r;
 }
 
+const keyOf = (l: Look, crop: Crop, yaw: number, px: number): string => `${lookKey(l)}#${crop}${yaw === THUMB_YAW ? '' : `@${yaw.toFixed(2)}`}${px === SIZE ? '' : `*${px}`}`;
+
+/** The picture if it was made before (nothing is drawn). */
+export const madeThumb = (look: AvatarLook, crop: Crop, yaw = THUMB_YAW, px = SIZE): string | undefined => cache.get(keyOf(lookOf(look), crop, yaw, px));
+
 /** A data URL of the look seen from the front-left, cropped to the part that matters for the choice (`px` = the picture's side). */
 export function thumbOf(look: AvatarLook, crop: Crop, yaw = THUMB_YAW, px = SIZE): string {
   return thumbOfLook(lookOf(look), crop, yaw, px);
@@ -59,7 +64,7 @@ export function thumbOf(look: AvatarLook, crop: Crop, yaw = THUMB_YAW, px = SIZE
 
 /** The same picture for a ready 3D look (an NPC role: the castle square's seller portraits). */
 export function thumbOfLook(l: Look, crop: Crop, yaw = THUMB_YAW, px = SIZE): string {
-  const k = `${lookKey(l)}#${crop}${yaw === THUMB_YAW ? '' : `@${yaw.toFixed(2)}`}${px === SIZE ? '' : `*${px}`}`;
+  const k = keyOf(l, crop, yaw, px);
   const hit = cache.get(k);
   if (hit) return hit;
   const { renderer, scene, camera } = setup();
@@ -83,6 +88,32 @@ export function thumbOfLook(l: Look, crop: Crop, yaw = THUMB_YAW, px = SIZE): st
   c.dispose();
   cache.set(k, url);
   return url;
+}
+
+/** Makes doll pictures one a frame: a page full of them never holds the game still. */
+export class ThumbQueue {
+  private jobs: { img: HTMLImageElement; make: () => string }[] = [];
+  private frame = 0;
+  /** `idle`: everything asked for is made. */
+  constructor(private readonly idle: () => void = () => {}) {}
+
+  add(img: HTMLImageElement, make: () => string): void {
+    this.jobs.push({ img, make });
+    this.frame ||= requestAnimationFrame(this.step);
+  }
+
+  /** What is still waiting is no longer wanted. */
+  clear(): void {
+    this.jobs = [];
+  }
+
+  private readonly step = (): void => {
+    this.frame = 0;
+    const job = this.jobs.shift();
+    if (!job) return this.idle();
+    if (job.img.isConnected) job.img.src = job.make();
+    this.frame = requestAnimationFrame(this.step);
+  };
 }
 
 /** Frees the offscreen renderer (the pictures stay cached). */

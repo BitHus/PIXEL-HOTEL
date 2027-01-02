@@ -40,6 +40,7 @@ export function createAvatarPanel3d(parent: HTMLElement, onChange: (look: Avatar
     closed() {
       preview?.dispose();
       preview = null;
+      pickers.stop();
       disposeThumbs();
     },
   };
