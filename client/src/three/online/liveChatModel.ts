@@ -54,6 +54,8 @@ export interface SaidLine {
 
 /** At most this many 'left a moment ago' rows. */
 const LEFT_LIST_MAX = 10;
+/** Same non-empty visit limit as server/src/ws/chat.ts. */
+const LEFT_ROOMS_KEEP = 5;
 
 /** The chat state of the joined space. */
 export class LiveChatModel {
@@ -67,25 +69,38 @@ export class LiveChatModel {
   /** AU-3: members who left this space lately (still reportable / mutable for LIVE_REPORT_LEFT_MS; the server checks again). */
   private readonly gone = new Map<number, { name: string; lineId: number | undefined; at: number }>();
 
-  /** SAFETY (28 Dec): who was in the visited room I left (or was put out of) lately; stays through the next space, the server keeps them too. */
-  private lastRoom: { sid: number; name: string; lineId: number | undefined; at: number }[] = [];
+  /** Newest first. Each visit has its own report deadline, even when we meet someone twice. */
+  private leftRooms: { at: number; people: Map<number, { name: string; lineId: number | undefined }> }[] = [];
+
+  private expireRooms(now: number): void {
+    this.leftRooms = this.leftRooms.filter((room) => now - room.at <= LIVE_REPORT_LEFT_MS);
+  }
 
   /** Call BEFORE clear() when a visited room ends: the others there now, and who left it lately, stay reportable. */
   noteRoomLeft(others: readonly { sid: number; name: string }[], now: number): void {
-    const here = others.map((o) => ({ sid: o.sid, name: o.name, lineId: this.lastLineId(o.sid), at: now }));
-    const before = this.leftLately(now).filter((g) => !here.some((h) => h.sid === g.sid));
-    const met = [...here, ...before.map((g) => ({ ...g, lineId: this.lastLineId(g.sid), at: now }))];
-    if (met.length > 0) this.lastRoom = met;
+    this.expireRooms(now);
+    const people = new Map<number, { name: string; lineId: number | undefined }>();
+    for (const { sid, name } of [...others, ...this.leftLately(now)]) {
+      if (!people.has(sid)) people.set(sid, { name, lineId: this.said.get(sid)?.lineId ?? this.gone.get(sid)?.lineId });
+    }
+    if (!people.size) return;
+    this.leftRooms.unshift({ at: now, people });
+    if (this.leftRooms.length > LEFT_ROOMS_KEEP) this.leftRooms.pop();
   }
 
-  /** The people of that room, for Mute / Report. */
+  /** One row per contact for Mute / Report, with their most recent name. */
   metLately(now: number): { sid: number; name: string }[] {
-    return this.lastRoom.filter((p) => now - p.at <= LIVE_REPORT_LEFT_MS).map(({ sid, name }) => ({ sid, name }));
+    this.expireRooms(now);
+    const names = new Map<number, string>();
+    for (const { people } of this.leftRooms) {
+      for (const [sid, { name }] of people) if (!names.has(sid)) names.set(sid, name);
+    }
+    return [...names].map(([sid, name]) => ({ sid, name }));
   }
 
   /** Another account signs in, or out: nobody of the room before. */
   forgetRoom(): void {
-    this.lastRoom = [];
+    this.leftRooms = [];
   }
 
   /** Remember the leaver before dropping the last line. */
@@ -116,7 +131,7 @@ export class LiveChatModel {
         // The server sends the own mutes again after each join.
         this.muted.clear();
         this.reportedSids.clear();
-        this.lastRoom = [];
+        this.forgetRoom();
         return null;
       case 'space_state':
         this.said.clear();
@@ -163,7 +178,13 @@ export class LiveChatModel {
 
   /** The last line of a member (for a report), or undefined. */
   lastLineId(sid: number): number | undefined {
-    return this.said.get(sid)?.lineId ?? this.gone.get(sid)?.lineId ?? this.lastRoom.find((p) => p.sid === sid)?.lineId;
+    const current = this.said.get(sid)?.lineId ?? this.gone.get(sid)?.lineId;
+    if (current !== undefined) return current;
+    for (const { people } of this.leftRooms) {
+      const lineId = people.get(sid)?.lineId;
+      if (lineId !== undefined) return lineId;
+    }
+    return undefined;
   }
 
   isMuted(sid: number): boolean {

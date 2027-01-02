@@ -19,13 +19,24 @@ const says = (lineId: number, text: string): LiveServerMessage => ({ t: 'chat', 
 function card() {
   const ui = new Part();
   const report = vi.fn();
+  const toast = vi.fn();
   let hear = (_: LiveServerMessage): void => {};
   const c = createPlayerCard3d({
-    ui: asEl(ui), store: { avatars: () => [bo] }, pick: () => 7, inSpace: () => true, wave() {}, toast() {},
-    socket: { ready: true, profile() {}, mute() {}, report, onMessage: (fn: typeof hear) => void (hear = fn) },
+    ui: asEl(ui), store: { avatars: () => [bo] }, pick: () => 7, inSpace: () => true, wave() {}, toast,
+    socket: { ready: true, profile() {}, mute: () => false, report, onMessage: (fn: typeof hear) => void (hear = fn) },
   } as unknown as PlayerCardDeps);
-  return { ui, report, c, hear: (m: LiveServerMessage) => hear(m) };
+  return { ui, report, toast, c, hear: (m: LiveServerMessage) => hear(m) };
 }
+
+it('player card warns when unmute cannot be sent and keeps the confirmed state', () => {
+  const t = card();
+  t.hear({ t: 'mute_state', sid: 7, on: true });
+  t.c.open(7);
+  t.ui.button('Unmute')!.click();
+  expect(t.toast).toHaveBeenCalledWith(expect.stringContaining('Unmute not sent'));
+  expect(t.ui.button('Unmute')).toBeDefined();
+  t.c.close();
+});
 
 it('player card: the line from before Report opened goes along', () => {
   const t = card();

@@ -30,7 +30,7 @@ import { FINAL_ERRORS, LiveSocket, type SocketLike } from './liveSocket.ts';
 import { onlineConfig, type OnlineEnv } from './onlineConfig.ts';
 import {
   emoteIdFromLabel, heldFixedSeats, liveSpaceForRoom, onFixedSeat, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, parkOnByHealth, quietInRoom, REMOTE_DRAW_MAX,
-  REMOTE_DRAW_MAX_PHONE, seatUidAt, WalkThrottle,
+  refusalAction, REMOTE_DRAW_MAX_PHONE, seatUidAt, WalkThrottle,
 } from './onlineSpace.ts';
 import { parkOn } from '../square/parkFlag.ts';
 import { createPlayerCard3d, type PlayerCard3d } from './playerCard3d.ts';
@@ -163,6 +163,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     url: cfg.wsUrl,
     token: () => sessionToken(d.storage),
     makeSocket: (url) => new WebSocket(url) as unknown as SocketLike,
+    muteUnconfirmed: () => d.toast('Mute change not confirmed. Check the player list and try again.'),
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (id) => window.clearTimeout(id as number),
     random: Math.random, // O3 full jitter: a server restart does not bring everyone back in the same second
@@ -396,6 +397,9 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       const others = m.members.filter((x) => x.sid !== store.you).length;
       if (others > 0) d.toast(`Online: ${others} other player${others === 1 ? '' : 's'} here`);
     } else if (m.t === 'error') {
+      const action = refusalAction(joined, visit?.key ?? null, m);
+      // lakePlay3d releases the bench and steps back to the floor when the doll stands.
+      if (action === 'stand' && joined === liveSpaceNow() && d.me.c.seated) d.me.c.seated = false;
       // A final refusal holds this session: no reconnect loop and no join until the session changes (or a name is claimed).
       // 'idle' (30 min with only pings) is final for the socket too, but the next own action (walk, sit, emote, chat) comes back.
       if (m.code === 'idle') idleOut = true;
@@ -412,9 +416,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
           nameOffered = true;
           nameCard.open();
         }
-      } else if (m.code === 'door_closed') {
-        d.toast(onlineErrorText(m.code));
+      } else if (action === 'leave') {
+        d.toast(onlineErrorText('door_closed'));
         void visit?.leave();
+      } else if (m.code === 'door_closed') {
+        return; // The visit changed before the next space tick.
       } else if (m.code === 'idle') {
         leaveSpace();
       } else if (m.code === 'space_closed' && joined === 'park') {

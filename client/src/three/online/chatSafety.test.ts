@@ -11,29 +11,34 @@ async function setup() {
   const bus = createChatBus(() => 0);
   const store = new PresenceStore();
   const send = vi.fn();
+  const toast = vi.fn();
   const ui = new Part();
   const ensure = vi.fn(async () => true);
   const chat = createLiveChat3d({
-    ui: asEl(ui), socket: { ready: true, chat: send, mute: vi.fn(), report: vi.fn() },
+    ui: asEl(ui), socket: { ready: true, chat: send, mute: () => false, report: vi.fn() },
     store, bus, remote: { headOf: () => ({ x: 1, y: 2, z: 3 }) }, toScreen: () => ({ x: 0, y: 0 }),
     health: async () => ({ flags: ['PB_CHAT'] }), inSpace: () => !!store.space,
-    toast: vi.fn(), rules: { ensure }, changed: vi.fn(),
+    toast, rules: { ensure }, changed: vi.fn(),
   });
   const receive = (m: LiveServerMessage) => { store.apply(m, 0); chat.apply(m, 0); };
   receive({ t: 'hello', v: 1, you: 1 });
   receive({ t: 'space_state', space: 'square', members: [], at: 0 });
   await Promise.resolve();
-  return { bus, receive, send, ensure, chat, ui, store };
+  return { bus, receive, send, ensure, chat, ui, store, toast };
 }
 
-it('removes speech bubbles when presence expires', async () => {
+it('warns on a failed mute and removes speech when presence expires', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Part(tag) });
-  const { receive, chat, ui, store } = await setup();
+  const { receive, chat, ui, store, toast } = await setup();
   const member: LiveMember = { sid: 2, name: 'Bee', look: { ...START_LOOK }, path: [{ x: 0, y: 0 }], at: 0, facing: 'down', seat: null };
   receive({ t: 'space_state', space: 'park', members: [member], at: 0 });
   receive({ t: 'chat', name: 'Bee', sid: 2, lineId: 7, text: 'hello', at: 0 });
   chat.tick(1);
   expect(ui.textContent).toBe('hello');
+  const box = new Part();
+  chat.renderPeople(asEl(box), 1);
+  box.button('Mute')!.click();
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Mute not sent'));
   store.clear();
   chat.tick(2);
   expect(ui.children).toHaveLength(0);

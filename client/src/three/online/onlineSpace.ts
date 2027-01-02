@@ -39,6 +39,18 @@ export function visitErrorText(error: string): string {
   return 'No room by that name';
 }
 
+/** Only undo local actions in the space that is still on screen. */
+export function refusalAction(space: LiveSpaceId | null, visitKey: string | null, error: { code: LiveErrorCode; joinThrottled?: true }): 'leave' | 'stand' | null {
+  // The host's own furniture may be newer than the server's saved layout.
+  if (space && (error.code === 'seat_taken' || error.code === 'no_seat')) {
+    if (space.startsWith('room:') && (visitKey ? space !== `room:${visitKey}` : error.code === 'no_seat')) return null;
+    return 'stand';
+  }
+  if (visitKey && space === `room:${visitKey}` &&
+      (error.code === 'door_closed' || (error.code === 'no_space' && !error.joinThrottled))) return 'leave';
+  return null;
+}
+
 /** S2: errors that are quiet inside a room space (the host's own walks are planned on the live room, the server knows the saved one; no_space = the own suite has no cloud save yet). */
 export function quietInRoom(code: LiveErrorCode): boolean {
   return code === 'bad_path' || code === 'no_seat' || code === 'seat_taken' || code === 'no_space';

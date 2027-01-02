@@ -1,5 +1,5 @@
 import { parseClientMessage, START_LOOK, type LiveServerMessage } from '@pixel-hotel/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LiveSocket, type SocketLike } from './liveSocket.ts';
 import { onlineConfig } from './onlineConfig.ts';
 import { PresenceStore } from './presence.ts';
@@ -50,7 +50,9 @@ function rig(token: string | null = 'tok') {
   const sockets: FakeSocket[] = [];
   const timers: { fn: () => void; ms: number; id: number }[] = [];
   let id = 0;
+  const muteUnconfirmed = vi.fn();
   const live = new LiveSocket({
+    muteUnconfirmed,
     url: 'wss://x/ws',
     token: () => token,
     makeSocket: () => {
@@ -73,7 +75,7 @@ function rig(token: string | null = 'tok') {
     timers.splice(timers.indexOf(t), 1);
     t.fn();
   };
-  return { live, sockets, timers, fire };
+  return { live, sockets, timers, fire, muteUnconfirmed };
 }
 
 describe('LiveSocket', () => {
@@ -265,13 +267,128 @@ describe('27 DEC bug hunt: the connection', () => {
     expect([r.live.status, r.live.lastError, heard]).toEqual(['stopped', 'unauthorized', ['unauthorized']]);
     expect(r.timers).toHaveLength(0);
   });
+  it('only a refusal for the latest outstanding seat can stand the player up', () => {
+    const r = rig();
+    const s = online(r);
+    const errors: string[] = [];
+    r.live.onMessage((m) => { if (m.t === 'error') errors.push(m.code); });
+    r.live.sit(1, 0);
+    r.live.sit(1, 1);
+    s.server({ t: 'error', code: 'seat_taken' });
+    expect(errors).toEqual([]);
+    s.server({ t: 'error', code: 'no_seat' });
+    expect(errors).toEqual(['no_seat']);
+    r.live.sit(1, 0);
+    s.server({ t: 'sat', sid: 1, uid: 1, index: 0, x: 0, y: 0, facing: 'down' });
+    r.live.sit(1, 1);
+    s.server({ t: 'error', code: 'seat_taken' });
+    r.live.sit(1, 0);
+    r.live.leave();
+    s.server({ t: 'error', code: 'no_seat' });
+    expect(errors).toEqual(['no_seat', 'seat_taken']);
+  });
+  it('reports whether a mute or unmute could actually be sent', () => {
+    const r = rig();
+    expect(r.live.mute(2, true)).toBe(false);
+    const s = online(r);
+    expect(r.live.mute(2, true)).toBe(true);
+    expect(s.sent.at(-1)).toEqual({ t: 'mute', sid: 2, on: true });
+    s.send = () => { throw new Error('connection lost'); };
+    expect(r.live.mute(3, false)).toBe(false);
+    s.readyState = 2;
+    expect(r.live.mute(2, false)).toBe(false);
+    s.drop();
+    expect(r.live.mute(2, true)).toBe(false);
+  });
+  it('warns only if the connection drops before the matching mute confirmation', () => {
+    for (const confirmed of [false, true]) {
+      const r = rig();
+      const s = online(r);
+      r.live.mute(2, false);
+      s.server({ t: 'mute_state', sid: 3, on: false });
+      s.server({ t: 'mute_state', sid: 2, on: true });
+      if (confirmed) s.server({ t: 'mute_state', sid: 2, on: false });
+      s.drop();
+      expect(r.muteUnconfirmed).toHaveBeenCalledTimes(confirmed ? 0 : 1);
+    }
+  });
+  it('warns once if a mute is never confirmed, and cancels pending warnings on logout', () => {
+    const r = rig();
+    const s = online(r);
+    r.live.mute(2, true);
+    r.fire(10_000);
+    expect(r.muteUnconfirmed).toHaveBeenCalledOnce();
+    r.live.mute(3, true);
+    r.live.stop();
+    s.drop();
+    expect(r.timers).toHaveLength(0);
+    expect(r.muteUnconfirmed).toHaveBeenCalledOnce();
+  });
+  it('ignores a late refusal from the previous room but delivers the current refusal', () => {
+    const r = rig();
+    r.live.join('room:bee', look);
+    const s = r.sockets[0]!;
+    s.open();
+    s.server({ t: 'hello', you: 1, v: 1 });
+    r.live.leave();
+    r.live.join('room:cat', look);
+    const heard: LiveServerMessage[] = [];
+    r.live.onMessage((m) => heard.push(m));
+    s.server({ t: 'error', code: 'no_space' });
+    expect(heard).toEqual([]);
+    expect(r.live.joinRefused).toBeNull();
+    expect(r.timers.some((t) => t.ms === 20_000)).toBe(false);
+    s.server({ t: 'error', code: 'no_space' });
+    expect(heard).toEqual([{ t: 'error', code: 'no_space' }]);
+  });
+  it('rechecks the current room on a fresh socket if a missing join reply hid its refusal', () => {
+    const r = rig();
+    const s = online(r); // square join silently dropped
+    r.live.leave();
+    r.live.join('room:cat', look);
+    const heard: string[] = [];
+    r.live.onMessage((m) => { if (m.t === 'error') heard.push(m.code); });
+    s.server({ t: 'error', code: 'no_space' });
+    s.server({ t: 'pong', at: 1 });
+    expect(heard).toEqual([]);
+    r.fire(10_000);
+    r.fire(1_000);
+    const next = r.sockets[1]!;
+    next.open();
+    next.server({ t: 'hello', you: 2, v: 1 });
+    expect(next.sent.at(-1)).toMatchObject({ t: 'join', space: 'room:cat' });
+    next.server({ t: 'error', code: 'no_space' });
+    expect(heard).toEqual(['no_space']);
+    expect(r.timers.some((t) => t.ms === 10_000)).toBe(false);
+  });
+  it('only the confirmed new room can close the door on its visitor', () => {
+    const r = rig();
+    r.live.join('room:bee', look);
+    const s = r.sockets[0]!;
+    s.open();
+    s.server({ t: 'hello', you: 1, v: 1 });
+    r.live.leave();
+    r.live.join('room:cat', look);
+    const heard: LiveServerMessage[] = [];
+    r.live.onMessage((m) => heard.push(m));
+    s.server({ t: 'space_state', space: 'room:bee', members: [], at: 1 });
+    s.server({ t: 'error', code: 'door_closed' });
+    expect(heard).toEqual([]);
+    s.server({ t: 'space_state', space: 'room:cat', members: [], at: 2 });
+    expect(r.timers.some((t) => t.ms === 10_000)).toBe(false);
+    s.server({ t: 'error', code: 'door_closed' });
+    expect(heard.map((m) => m.t)).toEqual(['space_state', 'error']);
+  });
   it('only a throttled join retries after 3 seconds', () => {
     const r = rig();
     const s = online(r);
+    const heard: boolean[] = [];
+    r.live.onMessage((m) => { if (m.t === 'error') heard.push(!!m.joinThrottled); });
     s.server({ t: 'error', code: 'no_space', joinThrottled: true });
     r.fire(3_000);
     expect(s.sent.at(-1)).toMatchObject({ t: 'join', space: 'square' });
     s.server({ t: 'error', code: 'no_space' });
+    expect(heard).toEqual([true, false]);
     expect(r.timers.some((t) => t.ms === 3_000)).toBe(false);
     r.fire(20_000);
     expect(s.sent.filter((m) => (m as { t: string }).t === 'join')).toHaveLength(3);

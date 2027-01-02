@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LIVE_REPORT_LEFT_MS } from '@pixel-hotel/shared';
 import { chatOnFromHealth, chatRefusalText, LiveChatModel, REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 
 const line = (sid: number, lineId: number, text: string) => ({ t: 'chat' as const, sid, lineId, name: `P${sid}`, text, at: 0 });
@@ -73,6 +74,35 @@ describe('live chat model (S3 client)', () => {
     expect(m.leftLately(1_000 + 5 * 60_000 + 1)).toEqual([{ sid: 5, name: 'Quiet One' }]);
     m.apply({ t: 'space_state', space: 'square', members: [], at: 0 } as never, 1, 4_000);
     expect(m.leftLately(4_000)).toEqual([]);
+  });
+
+  it('keeps earlier visits and their report lines until each visit expires, listing repeat contacts once', () => {
+    const m = new LiveChatModel();
+    m.apply(line(4, 40, 'nasty'), 1, 0);
+    m.noteLeft(5, 'Quiet One', 0);
+    m.noteRoomLeft([{ sid: 4, name: 'P4' }], 10);
+    m.clear();
+    const recent = [{ sid: 6, name: 'P6' }, { sid: 4, name: 'New name' }];
+    m.noteRoomLeft(recent, 20);
+    m.clear();
+    expect(m.metLately(10 + LIVE_REPORT_LEFT_MS)).toEqual([...recent, { sid: 5, name: 'Quiet One' }]);
+    expect(m.lastLineId(4)).toBe(40);
+    expect(m.metLately(11 + LIVE_REPORT_LEFT_MS)).toEqual(recent);
+    expect(m.lastLineId(4)).toBeUndefined();
+    m.apply({ t: 'hello', you: 9, v: 1 }, null, 12 + LIVE_REPORT_LEFT_MS);
+    expect(m.metLately(12 + LIVE_REPORT_LEFT_MS)).toEqual([]);
+  });
+
+  it('matches the server limit of five non-empty visits and forgets them on sign-out', () => {
+    const m = new LiveChatModel();
+    for (let sid = 2; sid <= 7; sid++) {
+      m.noteRoomLeft([{ sid, name: `P${sid}` }], sid);
+      m.clear();
+    }
+    m.noteRoomLeft([], 8);
+    expect(m.metLately(9).map((p) => p.sid)).toEqual([7, 6, 5, 4, 3]);
+    m.forgetRoom();
+    expect(m.metLately(10)).toEqual([]);
   });
 
   it('the people of a visited room stay reportable for 5 minutes after it closed, also in the next space', () => {
