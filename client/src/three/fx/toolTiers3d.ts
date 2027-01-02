@@ -23,6 +23,9 @@ export type ShovelTier = 'copper' | 'iron' | 'steel';
 export type RodTier = 'starter' | 'copper' | 'mithril' | 'merrow' | 'star';
 
 const LEATHER = C.wine;
+/** The tools' grip and butt in the world, as on their icons (2 Jan): a clear red and a navy iron. */
+const GRIP_RED = '#c4303c';
+const BUTT_NAVY = '#46537a';
 const IRON = C.slate;
 export const put = (geo: THREE.BufferGeometry, c: string, p?: V3, r?: V3, glow?: number): ToolPart => ({ geo, c, ...(p ? { p } : {}), ...(r ? { r } : {}), ...(glow ? { glow } : {}) });
 
@@ -62,14 +65,14 @@ function haft(y1: number, plain = false, thin = 1): ToolPart[] {
       hollow: true, crease: ROUND, across: [[0.8, 0.98], [1, 0.94], [0.98, 0.8], [0.88, 0.88]],
       trace: (i) => { const [a, b] = [i * 24, i * 24 + 24]; const top = 713 - (y1 + 1.12) / K; return [[a, 640, -1, 0], [b, 640, -1, 0], [b, top, -1, 0], [a, top, -1, 0]]; },
     }), C.oak),
-    put(col([r(640, 41.5), r(607, 42.5), r(602, 38.5), r(595, 43), r(550, 43), r(541, 38.5), r(536, 42.5), r(504, 42), r(500, 34, 30.5)], HAFT_SEC, {
+    { ...put(col([r(640, 41.5), r(607, 42.5), r(602, 38.5), r(595, 43), r(550, 43), r(541, 38.5), r(536, 42.5), r(504, 42), r(500, 34, 30.5)], HAFT_SEC, {
       hollow: true, crease: ROUND,
       along: [[0.95, 1.12], [1, 0.45], [0.45, 0.95], [0.97, 1.05], [1, 0.45], [0.5, 1], [0.98, 1.12], [1.25, 0.95]],
       trace: (i, k) => { if (k !== 3) return null; const [a, b] = [(i - 5.5) * TURN, (i - 4.5) * TURN]; return [[a, 595, -2, 0], [b, 595, -2, 0], [b, 550, -2, 0], [a, 550, -2, 0]]; },
-    }), plain ? C.walnut : LEATHER),
-    put(col([r(713, 33, 32), r(694, 47, 45), r(651, 47, 45), r(640, 38, 37)], cutSq(0.58), {
+    }), plain ? C.walnut : LEATHER), world: plain ? C.walnut : GRIP_RED },
+    { ...put(col([r(713, 33, 32), r(694, 47, 45), r(651, 47, 45), r(640, 38, 37)], cutSq(0.58), {
       hollow: 'last', along: [[0.62, 0.72], [0.95, 1.05], [1.4, 1.2]], across: CORNER, trace: rim(1, 27, 21.5),
-    }), IRON),
+    }), IRON), world: BUTT_NAVY },
   ];
 }
 /** A cut corner of forged iron runs light to the face it borders. */
@@ -101,7 +104,7 @@ const PICK_SIZE: Readonly<Record<PickTier, readonly [number, number, number]>> =
 export function pickParts(tier: PickTier): ToolPart[] {
   const k = TOOL_METAL[tier];
   const [reach, droop, eye] = PICK_SIZE[tier];
-  const arm = (s: number): ToolPart => metal(tier, put(horn(POINT.map(([tx, ty, lx, ly, d], i) => {
+  const arm = (s: number): ToolPart => truly(put(horn(POINT.map(([tx, ty, lx, ly, d], i) => {
     const x = (v: number): number => s * (44 + (v - 44) * reach) * K;
     const y = (v: number): number => Y(199 + (v - 199) * (i ? droop : 1));
     return [x(tx), y(ty), x(lx), y(ly), d * K, [0.72, 0.95, 1, 1.02, 1.05, 1.08, 1.12, 1.16][i]!] as const;
@@ -119,23 +122,19 @@ export function pickParts(tier: PickTier): ToolPart[] {
   const [w, d] = [53 * K * eye, 45.5 * K * eye];
   return [
     ...haft(Y(290)), capped(Y(188)), arm(-1), arm(1),
-    metal(tier, put(forged(300, 188, w, d, 37), k.d)),
+    truly(put(forged(300, 188, w, d, 37), k.d)),
   ];
 }
 
-/** The metal of a tier in the icon (the world has HEAD_METAL): d = eye and collar, m = the cheek, l = the ground edge. */
+/** The metal of a tier, the same colours on its icon and in the world (2 Jan, art-src/ui-icons/iconen1-01jan/pickaxes.py): d = eye and collar,
+ *  m = the cheek, l = the ground edge. The starter's is pale wood-brown, copper is red-brown and never yellow. */
 export const TOOL_METAL: Readonly<Record<AxeTier, Ramp>> = {
-  starter: { d: C.slate, m: C.steel, l: C.silver },
+  starter: { d: C.oak, m: C.sand, l: C.cream },
   copper: { d: C.rust, m: C.clay, l: C.peach },
-  iron: { d: C.dusk, m: C.slate, l: C.silver },
+  iron: { d: C.slate, m: C.steel, l: C.silver },
   steel: { d: C.steel, m: C.silver, l: C.white },
 };
-/** The head's metal in the world, read off the sheet: the grey of the drawn pickaxe, then its row of metals. */
-const HEAD_METAL: Readonly<Record<AxeTier, string>> = { starter: '#8b8792', copper: '#c66f45', iron: '#6d7182', steel: '#b3b7c4' };
-/** The same metal where it is ground bright. */
-const GROUND_METAL: Readonly<Record<AxeTier, string>> = { starter: '#b0acb6', copper: '#e09768', iron: '#a7a9b6', steel: '#dfe3ea' };
-const metal = (tier: AxeTier, q: ToolPart): ToolPart => ({ ...q, world: HEAD_METAL[tier] });
-const ground = (tier: AxeTier, q: ToolPart): ToolPart => ({ ...q, world: GROUND_METAL[tier] });
+const truly = (q: ToolPart): ToolPart => ({ ...q, world: q.c });
 /** How much each metal pulls the drawn blade: reach, and height. */
 const AXE_SIZE: Readonly<Record<AxeTier, readonly [number, number]>> = { starter: [0.94, 0.92], copper: [0.98, 0.97], iron: [1.02, 1.02], steel: [1.06, 1.1] };
 /** The drawn axe blade from the beard up, px of the sheet: x and y at the eye, twice between, where the grind starts, and at the edge. */
@@ -152,35 +151,37 @@ export function axeParts(tier: AxeTier): ToolPart[] {
     AXE_ROWS.map((r, j) => [(26 + (r[i] - 26) * sx) * K, Y(250 + (r[(i + 1) as 1] - 250) * (i ? sy : 1)), half * K, low + ((s - low) * j) / 5] as const);
   return [
     ...haft(Y(290)), capped(Y(194)),
-    metal(tier, put(leaf([at(0, 33, 0.72), at(2, 30, 0.95, 0.88), at(4, 27, 1.02, 0.92), at(6, 24, 1.08, 0.95)], 'lr', { crease: 0.6 }), k.m)),
+    truly(put(leaf([at(0, 33, 0.72), at(2, 30, 0.95, 0.88), at(4, 27, 1.02, 0.92), at(6, 24, 1.08, 0.95)], 'lr', { crease: 0.6 }), k.m)),
     // the grind: a light line where it starts, a blunt bright edge
-    ground(tier, put(leaf([at(6, 24, 1), at(8, 9, 1.1, 1)], 'l', { crease: 0.5, trace: (c) => (c ? [0, 0, 50, 1e3] : [50, 0, 50, 1e3]) }), k.l)),
-    metal(tier, put(forged(309, 187, 58 * K, 43 * K, 41, true), k.d, [-19 * K, 0, 0])),
+    truly(put(leaf([at(6, 24, 1), at(8, 9, 1.1, 1)], 'l', { crease: 0.5, trace: (c) => (c ? [0, 0, 50, 1e3] : [50, 0, 50, 1e3]) }), k.l)),
+    truly(put(forged(309, 187, 58 * K, 43 * K, 41, true), k.d, [-19 * K, 0, 0])),
   ];
 }
 
 /** How much each metal pulls the drawn shovel blade: width, and length. */
 const SHOVEL_SIZE: Readonly<Record<ShovelTier, readonly [number, number]>> = { copper: [0.94, 0.95], iron: [1, 1], steel: [1.04, 1.06] };
-/** The drawn blade from the shoulders to the point, px of the sheet: half width and height of the rim outside and inside, and the fold's height. */
+/** The blade from the shoulders to the point (2 Jan, the new icon: a pointed spade with a raised ridge), px of the sheet: half width and height
+ *  of the rim outside and inside, and the ridge's height. */
 const SHOVEL_ROWS: readonly (readonly [number, number, number, number, number])[] = [
-  [110, 328, 92, 331, 338], [112, 317, 94, 310, 314], [112, 197, 94, 203, 205], [93, 169, 79, 181, 181], [64, 141, 54, 157, 160], [32, 121, 27, 137, 141], [0, 109, 0, 125, 125],
+  [56, 322, 42, 324, 332], [108, 292, 88, 288, 294], [98, 222, 80, 222, 224], [80, 180, 64, 184, 186], [52, 148, 40, 156, 160], [24, 118, 17, 130, 134], [0, 82, 0, 104, 104],
 ];
-/** The drawn shovel, blade up: a folded scoop with a bright rim, a pointed socket with a collar. */
+/** The shovel, blade up: lit on one side of the ridge, shaded on the other, a ground rim, a pointed socket running up the ridge. */
 export function shovelParts(tier: ShovelTier): ToolPart[] {
   const k = TOOL_METAL[tier];
   const [sx, sy] = SHOVEL_SIZE[tier];
   type P = readonly [number, number, number, number, number];
   const y = (px: number): number => Y(338 + (px - 338) * sy);
   const side = (s: number, i: 0 | 2, front: number, back: number, shade: number): P[] => SHOVEL_ROWS.map((r) => [s * r[i] * sx * K, y(r[(i + 1) as 1]), front * K, shade, back * K] as const);
-  const fold: P[] = SHOVEL_ROWS.map((r, i) => [0, y(r[4]), (i === 6 ? 9 : i === 5 ? 2 : -7) * K, i ? 0.82 : 1.3, -(37 - i * 4) * K] as const);
+  const fold: P[] = SHOVEL_ROWS.map((r, i) => [0, y(r[4]), (26 - i * 3) * K, 1.08, -(30 - i * 3) * K] as const);
   const rimLine = (inner: number) => (c: number): Trace => (c === inner ? [18, 0, 18, 1e3] : [0, 0, 18, 1e3]);
   return [
     ...haft(Y(360), false, 0.92),
-    metal(tier, put(leaf([side(-1, 2, 10, -16, 1.02), fold, side(1, 2, 10, -16, 1.02)], 'lr', { crease: 0.3 }), k.m)),
-    ground(tier, put(leaf([side(-1, 0, 14, -11, 1), side(-1, 2, 10, -16, 0.92)], 'r', { trace: rimLine(1) }), k.l)),
-    ground(tier, put(leaf([side(1, 2, 10, -16, 0.92), side(1, 0, 14, -11, 1)], 'l', { trace: rimLine(0) }), k.l)),
-    metal(tier, put(col([[Y(386), 33 * K, 29 * K], [Y(382), 36 * K, 32 * K], [Y(347), 36 * K, 32 * K], [Y(343), 32 * K, 29 * K], [Y(303), 33 * K, 29 * K], [Y(270), 21 * K, 21 * K], [Y(241), 1 * K, 5 * K]], HAFT_SEC, {
-      hollow: true, crease: 0.9, mod: (p, _i, n) => { if (n > 3) p[2] += [6, 10, 5][n - 4]! * K; }, // the point lies on the front of the blade
+    truly(put(leaf([side(-1, 2, 10, -16, 1.04), fold], 'lr', { crease: 0.3 }), k.m)),
+    truly(put(leaf([fold, side(1, 2, 10, -16, 0.96)], 'lr', { crease: 0.3 }), k.d)),
+    truly(put(leaf([side(-1, 0, 14, -11, 1), side(-1, 2, 10, -16, 0.92)], 'r', { trace: rimLine(1) }), k.l)),
+    truly(put(leaf([side(1, 2, 10, -16, 0.92), side(1, 0, 14, -11, 1)], 'l', { trace: rimLine(0) }), k.m)),
+    truly(put(col([[Y(386), 33 * K, 29 * K], [Y(382), 36 * K, 32 * K], [Y(347), 36 * K, 32 * K], [Y(343), 32 * K, 29 * K], [Y(303), 26 * K, 24 * K], [Y(240), 11 * K, 13 * K], [Y(170), 1 * K, 5 * K]], HAFT_SEC, {
+      hollow: true, crease: 0.9, mod: (p, _i, n) => { if (n > 3) p[2] += [10, 18, 18][n - 4]! * K; }, // the ridge lies on the front of the blade
       along: [[0.6, 0.85], [0.95, 1.1], [1.5, 0.75], [0.75, 1.05], [1.05, 1.15], [1.15, 1.3]],
     }), k.m)),
   ];

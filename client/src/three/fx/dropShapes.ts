@@ -3,7 +3,7 @@
 // in small, a seed with a sprout, a crop = its harvested model in small (FV3; other crop-like items a leaf tuft), a log, an ore rock with nuggets, an ingot, a gem, a fish, the drink or dish you serve, else a soft pebble. At most 3 meshes (the realm draws drops instanced: one bucket per mesh). dropModel adds the rank ring; the glow is NOT here
 // (game/roomDrops3d.ts, realm/realmDrops3d.ts keep them unchanged). Draws only.
 import * as THREE from 'three';
-import { PALETTE, RANK_COLORS, shapeOf as blockShapeOf, getBlockType, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { HAND_WEAPONS, PALETTE, RANK_COLORS, shapeOf as blockShapeOf, getBlockType, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type MaterialId, type Rank } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W, roomMeshKind, toyBox } from '../blocks/blockLayout.ts';
 import { blockLook, type BlockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
@@ -256,23 +256,30 @@ function accent(item: string, fallback: string): string {
   return c ? readableColor(paletteColor(c)) : fallback;
 }
 
-const groundSwords = new Map<string, HeldId>([
+/** Weapons and tools lie on the ground as the very model you hold (2 Jan): item id -> the held shape. */
+const groundHeld = new Map<string, HeldId>([
   ['starter_sword', 'fight_sword'], ['copper_sword', 'fight_sword_copper'],
   ['iron_sword', 'fight_sword_iron'], ['mithril_sword', 'fight_sword_mithril'],
-  ['tavern_sword', 'fight_tavern_sword'], ['harbour_cutlass', 'fight_harbour_cutlass'],
+  ...HAND_WEAPONS.map((w): [string, HeldId] => [w.id, `fight_${w.id}`]),
+  ['starter_pickaxe', 'pickaxe'], ['copper_pickaxe', 'pickaxe_copper'], ['iron_pickaxe', 'pickaxe_iron'], ['steel_pickaxe', 'pickaxe_steel'],
+  ['starter_axe', 'axe'], ['copper_axe', 'axe_copper'], ['iron_axe', 'axe_iron'], ['steel_axe', 'axe_steel'],
+  ['copper_shovel', 'shovel_copper'], ['iron_shovel', 'shovel'], ['steel_shovel', 'shovel_steel'],
 ]);
 
 /** The spinning part of a ground drop, named 'chunk' (the drawers turn it). `color` = the item's readable main colour. About 0.3 wide, base near y 0. */
 export function dropChunk(item: string, color: string): THREE.Group {
   const g = new THREE.Group();
   g.name = 'chunk';
-  const sword = groundSwords.get(item);
-  if (sword) {
+  const held = groundHeld.get(item);
+  if (held) {
     // Transform only the clone. The geometry is shared with the doll.
-    const model = heldModel(sword);
+    const model = heldModel(held);
     model.rotation.set(0, 0, -Math.PI / 4);
     model.position.setScalar(0);
-    model.scale.setScalar(0.35);
+    // A spear is longer than a sword: it lies no longer than one.
+    model.scale.setScalar(1);
+    const long = new THREE.Box3().setFromObject(model, true).getSize(new THREE.Vector3());
+    model.scale.setScalar(Math.min(0.35, 0.46 / Math.max(long.x, long.y)));
     const box = new THREE.Box3().setFromObject(model, true);
     box.getCenter(model.position).negate();
     model.position.y = 0.03 - box.min.y;

@@ -1,0 +1,1 @@
+- Wapens, houwelen, bijlen en scheppen in de hand en op de grond hebben nu dezelfde vorm en kleuren als hun nieuwe iconen.
