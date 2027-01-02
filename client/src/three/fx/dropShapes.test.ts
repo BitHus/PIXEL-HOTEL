@@ -50,7 +50,17 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(volume, id).toBeGreaterThan(0.0005);
     }
     expect(geos.size).toBe(LOOT_MODEL_IDS.length);
-    for (const id of ['raw_kroket', 'pet_fox', 'no_such_item']) expect(lootModel(id), id).toBeNull();
+    for (const id of ['pet_fox', 'no_such_item']) expect(lootModel(id), id).toBeNull();
+  });
+  it('uses the dedicated treasure and kitchen meshes for actual drops', () => {
+    for (const id of [
+      'throne_piece', 'gilded_lock', 'greedy_heart', 'king_seal', 'crown_shard', 'kings_heart',
+      'midwinter_stamp_2026', 'old_one_scale', 'sunward_setting', 'moonward_setting', 'dowsing_lantern',
+      'flour', 'sugar', 'dough', 'raw_kroket',
+    ]) {
+      const mesh = dropModel(id, 'common').getObjectByName('chunk')!.children[0] as THREE.Mesh;
+      expect(mesh.geometry, id).toBe(lootModel(id)!.geometry);
+    }
   });
   it('every model is a group named chunk with at most 4 small meshes, above the ground', () => {
     for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'bone', 'royal_bone', 'crystal', 'crypt_shard', 'stripe_pike', 'pebble_perch', 'no_such_item']) {

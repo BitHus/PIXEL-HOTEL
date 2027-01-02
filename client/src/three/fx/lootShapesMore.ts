@@ -8,11 +8,11 @@ import type { FinishMat } from '../models/finish.ts';
 import { Bits, mix, type P } from './lootBits.ts';
 
 type Name = Parameters<typeof hex>[0];
-const col = (n: Name): THREE.Color => new THREE.Color(hex(n));
+export const col = (n: Name): THREE.Color => new THREE.Color(hex(n));
 type Tone = THREE.Color | ((k: number, i: number) => THREE.Color);
 const pick = (t: Tone, k: number, i: number): THREE.Color => (typeof t === 'function' ? t(k, i) : t);
 /** A lean by `deg` about the x (pitch) and z (roll) axes, then moved to (x, y, z). */
-const tip = (x: number, y: number, z: number, pitch = 0, yaw = 0, roll = 0): THREE.Matrix4 =>
+export const tip = (x: number, y: number, z: number, pitch = 0, yaw = 0, roll = 0): THREE.Matrix4 =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((pitch * Math.PI) / 180, (yaw * Math.PI) / 180, (roll * Math.PI) / 180, 'YXZ')), new THREE.Vector3(1, 1, 1));
 
 /** A round triangle; a corner whose round normal strays from the face (a sharp edge) takes the face's own, so edges stay crisp. */
@@ -24,7 +24,7 @@ function soft(b: Bits, p: readonly [P, P, P], c: THREE.Color, n: readonly [P, P,
   b.tri(p, [c], n.map((k) => (face.x * k[0] + face.y * k[1] + face.z * k[2] < 0.6 ? (face.toArray() as P) : k)));
 }
 /** Turned on a wheel: [radius, height] from the bottom up; round, with an optional wobble. */
-function turn(b: Bits, prof: readonly (readonly [number, number])[], tone: Tone, at: P = [0, 0, 0], sides = 12, wobble = 0): void {
+export function turn(b: Bits, prof: readonly (readonly [number, number])[], tone: Tone, at: P = [0, 0, 0], sides = 12, wobble = 0): void {
   const nor2 = prof.map((_, k): [number, number] => {
     const [a, c] = [prof[Math.max(0, k - 1)]!, prof[Math.min(prof.length - 1, k + 1)]!];
     const [dr, dy] = [c[0] - a[0], c[1] - a[1]];
@@ -45,11 +45,11 @@ function turn(b: Bits, prof: readonly (readonly [number, number])[], tone: Tone,
   }
 }
 /** A round ball, squashed by `sy`. */
-function ball(b: Bits, at: P, r: number, tone: Tone, sy = 1, sides = 10): void {
+export function ball(b: Bits, at: P, r: number, tone: Tone, sy = 1, sides = 10): void {
   turn(b, (r < 0.04 ? [-90, -45, 0, 45, 90] : [-90, -60, -30, 0, 30, 60, 90]).map((d): [number, number] => [Math.abs(d) === 90 ? 0 : Math.cos((d * Math.PI) / 180) * r, Math.sin((d * Math.PI) / 180) * r * sy]), tone, at, sides);
 }
 /** A round rod along the points, with its own thickness at each; closed at both ends. */
-function tube(b: Bits, pts: readonly P[], radius: number | readonly number[], tone: Tone, sides = 6): void {
+export function tube(b: Bits, pts: readonly P[], radius: number | readonly number[], tone: Tone, sides = 6): void {
   const at = pts.map((p) => new THREE.Vector3(...p));
   const r = pts.map((_, k) => (typeof radius === 'number' ? radius : radius[k]!));
   let side = new THREE.Vector3(0.31, 0.2, 0.93);
@@ -80,7 +80,7 @@ function tube(b: Bits, pts: readonly P[], radius: number | readonly number[], to
   }
 }
 /** A flat piece with an outline in (x, z), `thick` high from y; flat faces. */
-function plate(b: Bits, outline: readonly (readonly [number, number])[], y: number, thick: number, top: THREE.Color, side: THREE.Color = top): void {
+export function plate(b: Bits, outline: readonly (readonly [number, number])[], y: number, thick: number, top: THREE.Color, side: THREE.Color = top): void {
   let o = outline.map(([x, z]) => new THREE.Vector2(x, z));
   if (THREE.ShapeUtils.area(o) > 0) o = o.reverse();
   const up = (p: THREE.Vector2): P => [p.x, y + thick, p.y];
@@ -96,9 +96,9 @@ function plate(b: Bits, outline: readonly (readonly [number, number])[], y: numb
     b.quad(down(p), down(q), up(q), up(p), side);
   });
 }
-const circle = (r: number, n: number, x = 0, z = 0, rz = r): [number, number][] => Array.from({ length: n }, (_, i): [number, number] => [x + Math.cos((i / n) * Math.PI * 2) * r, z + Math.sin((i / n) * Math.PI * 2) * rz]);
+export const circle = (r: number, n: number, x = 0, z = 0, rz = r): [number, number][] => Array.from({ length: n }, (_, i): [number, number] => [x + Math.cos((i / n) * Math.PI * 2) * r, z + Math.sin((i / n) * Math.PI * 2) * rz]);
 /** A lump cut by a few planes all round. */
-function lump(b: Bits, at: P, r: number, seed: number, dark: THREE.Color, light: THREE.Color, high = 1): void {
+export function lump(b: Bits, at: P, r: number, seed: number, dark: THREE.Color, light: THREE.Color, high = 1): void {
   const cuts: Cut[] = [0, 1, 2, 3, 4].map((i): Cut => [i * 72 + chip(i, seed) * 20 + seed * 37, 6 + chip(i, seed + 1) * 16, r * (0.96 + chip(i, seed + 2) * 0.16)]);
   cuts.push([seed * 50, 55, r * high], [seed * 50 + 140, 50, r * high * 1.05], [seed * 50 + 250, 62, r * high * 0.95], [0, -90, r * 0.75], [seed * 20, -40, r], [seed * 20 + 180, -40, r]);
   b.stone(cuts, at, (i, n) => dark.clone().lerp(light, Math.min(1, Math.max(0, 0.35 + n.y * 0.55 - n.x * 0.2 + chip(i, seed + 3) * 0.4))));
@@ -233,7 +233,7 @@ function rustyBuckle(): Bits[] {
   return [iron, strap];
 }
 /** A closed ring of round wire in the x / y plane. */
-function hoop(b: Bits, r: number, thick: number, tone: Tone, at: P = [0, 0, 0], flat = false): void {
+export function hoop(b: Bits, r: number, thick: number, tone: Tone, at: P = [0, 0, 0], flat = false): void {
   const pts = Array.from({ length: 21 }, (_, i): P => {
     const a = (i / 20) * Math.PI * 2;
     return flat ? [at[0] + Math.sin(a) * r, at[1], at[2] + Math.cos(a) * r] : [at[0] + Math.sin(a) * r, at[1] + Math.cos(a) * r, at[2]];
