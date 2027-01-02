@@ -28,6 +28,12 @@ const OWN: Readonly<Record<string, Partial<Record<'base' | 'detail' | 'top' | 'm
   wicker: { base: '#cfa27a', top: '#d4a980', detail: '#94694a' },
   planks: { base: '#9a6547', top: '#9a6547' },
   brick: { base: '#b83e36', top: '#bd433a', mortar: '#d9d2ca' },
+  ember_brick: { base: '#66343a', top: '#804348' },
+  ember_stone_bricks: { base: '#666c80', top: '#767d90' },
+  // Painted boards use the mortar swatch for the faded paint along the grain.
+  yellow_planks: { mortar: '#dfab56' },
+  blue_planks: { mortar: '#68a0bc' },
+  green_planks: { mortar: '#819e58' },
   sandstone: { base: '#e2d0ac', top: '#e8d8b8', detail: '#b99b74' },
   slate: { base: '#59667f', top: '#617089' },
   granite: { base: '#cf8791', top: '#d8949d' },
@@ -1021,6 +1027,11 @@ function emberJoints(f: Face, seed: number, share: number, deep = 0.012): void {
 const veinAt = (u: number, v: number, a: number, b: number, off: number, seed: number, w: number, bend = 0.9): number =>
   sm(w, w * 0.35, Math.abs(near(u * a + v * b + off + (fbm(u, v, 2, 2, seed) - 0.5) * bend)) / Math.hypot(a, b));
 
+const emberMasonry: Draw = (f, k) => {
+  bricks(f, ROWS4, k.b, rgb('#23222d'), k.seed, { gap: 0.016, vary: 0.14 });
+  emberJoints(f, 4, 0.5);
+};
+
 const MADE: Record<string, Draw> = {
   whetstone: (f, k) => {
     // honing stones on a stack: long smooth bars, blue grey and pale buff in turn, each worn a little hollow
@@ -1045,7 +1056,8 @@ const MADE: Record<string, Draw> = {
   rimed_slate: (f) => { cleft(f, rgb('#5d6f92'), rgb('#232a3e'), 5); },
   ember_slate: (f) => { cleft(f, f.top ? rgb('#56607a') : rgb('#4a536c'), rgb('#1c1e2b'), 5); emberJoints(f, 12, 0.56); },
   ember_granite: (f, k, look) => { P.fleck!(f, { ...k, b: rgb(f.top ? '#a0596c' : '#8d4c60'), d: rgb('#4b2436') }, look); emberJoints(f, 7, 0.6); },
-  ember_stone_bricks: (f, k) => { bricks(f, ROWS4, f.top ? rgb('#767d90') : rgb('#666c80'), rgb('#23222d'), k.seed, { gap: 0.016, vary: 0.14 }); emberJoints(f, 4, 0.5); },
+  ember_brick: emberMasonry,
+  ember_stone_bricks: emberMasonry,
   ember_flint: (f, k) => {
     // big black glassy nodules, the fire deep between them
     stones(f, scatter(8, k.seed + (f.top ? 9 : 6), 0.32), rgb(f.top ? '#414861' : '#363c54'), k.seed, { gap: 0.013, bevel: 0.1, deep: 0.085, round: 46, joint: rgb('#201a22'), g: 1, vary: 0.16 });
@@ -1099,7 +1111,7 @@ const MADE: Record<string, Draw> = {
   },
 };
 /** These draw their overlay themselves. */
-const OWN_OVERLAY: ReadonlySet<string> = new Set(['weathered_chalk', 'ember_slate', 'ember_granite', 'ember_stone_bricks', 'ember_flint', 'gilded_marble', 'glazed_marble', 'carved_brick']);
+const OWN_OVERLAY: ReadonlySet<string> = new Set(['weathered_chalk', 'ember_slate', 'ember_granite', 'ember_brick', 'ember_stone_bricks', 'ember_flint', 'gilded_marble', 'glazed_marble', 'carved_brick']);
 
 // ---------- overlays ----------
 
