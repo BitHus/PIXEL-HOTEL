@@ -1,3 +1,4 @@
+- Wapens, houwelen, bijlen en scheppen in de hand en op de grond hebben nu dezelfde vorm en kleuren als hun nieuwe iconen.
 - 2 Jan (local). The watering can is gone. Crops grow on their own and the bucket still works.
 - 2 Jan (local). New pictures for the other weapons after real ones: winged spear, boar spear, three axes, oak cudgel and two maces.
 - 2 Jan (local). New hammer picture on the Workshop button and tab, after a real cross-pein hammer.
