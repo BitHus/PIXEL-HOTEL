@@ -5,6 +5,8 @@ import type { Pour3dHooks } from './pour3d.ts';
 const seen = vi.hoisted(() => ({ control: null as unknown }));
 vi.mock('../../game/pourControl.ts', () => ({ createPourControl: (h: unknown) => { seen.control = h; return {}; } }));
 vi.mock('../audio/audio3d.ts', () => ({ audio3d: {} }));
+// The advice toast is shown once ever (hintOnce); this test is about the first time.
+vi.mock('../core/hintOnce.ts', () => ({ firstHint: () => true }));
 const part = (): object => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, append() {}, prepend() {}, setAttribute() {}, addEventListener() {} });
 vi.mock('./closePanel.ts', () => ({ createClosePanel: () => ({ box: part(), cue: part(), panel: part(), hold: part(), back: part(), slot: part() }) }));
 

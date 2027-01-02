@@ -12,7 +12,7 @@ describe('dog corner', () => {
   it('where you meet the dog its ring and bubble are lit; adopted = nothing lights', () => {
     const f = dogCornerFront();
     const me = { x: f.x / 32, z: f.y / 32 };
-    expect(pickCue([createDogCorner(hooks, new THREE.Group(), false, view(null)).cue()], me, null)?.act).toBe('home');
+    expect(pickCue([createDogCorner(hooks, new THREE.Group(), false, view(null)).cue()], me, null)?.act).toBe('adopt');
     expect(pickCue([createDogCorner(hooks, new THREE.Group(), false, view('Maple')).cue()], me, null)).toBeNull();
     expect(me.x).toBeLessThan(DOG_CORNER.col);
   });

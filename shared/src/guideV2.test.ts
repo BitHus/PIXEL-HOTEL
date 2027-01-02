@@ -121,7 +121,8 @@ describe('guide v2 data', () => {
   it('27 DEC: the square step points at the front door and says why you go (root ale needs a potato)', () => {
     const sq = GUIDE_V2_STEPS.find((x) => x.id === 'square')!;
     expect(sq.target).toEqual({ kind: 'cell', where: 'front_door' });
-    expect(sq.text).toMatch(/front door.*town/);
+    expect(sq.text).toMatch(/glowing ring.*town/);
+    expect(sq.hint).toMatch(/front door/);
     expect(sq.hint).toMatch(/Seed Barrow/);
   });
   it('a skipped start still caps at 100 through the cut guide', () => {
