@@ -1,14 +1,16 @@
 // WHAT STANDS IN YOUR WORLDS BY ITSELF: one picture of every such thing on the home island and on the five wild kinds (dev server, local save).
-//   node e2e/tools/world-audit-02jan.mjs <port> <outDir> [home seed] [wild seed base]     wild seed = base * 5 + kind index
+//   node e2e/tools/world-audit-02jan.mjs <port> <outDir> [home seed] [wild seed base] [home|wild|all] [before]     wild seed = base * 5 + kind index
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
-const [port, out, homeSeed = '34', base = '3'] = process.argv.slice(2);
+const [port, out, homeSeed = '34', base = '3', part = 'all', before = ''] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const KINDS = ['island', 'valley', 'marsh', 'heights', 'dunes'];
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: 'block' });
 await ctx.routeWebSocket(/.*/, (ws) => (ws.url().includes(`:${port}`) ? ws.connectToServer() : ws.close()));
+// 'before': the switches of showpieces.ts on, in this browser only (the source stays as it is).
+if (before) await ctx.route(/config\/showpieces\.ts/, async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/: false/g, ': true').replace(/:false/g, ':true') }); });
 await ctx.addInitScript((home) => {
   localStorage.setItem('ph3d:updateLettersOff', '1');
   localStorage.setItem('ph3d:pixel-hotel.guide-v2', JSON.stringify({ active: false, legacyDone: true, done: [], skipped: [], bonus: [] }));
@@ -16,7 +18,9 @@ await ctx.addInitScript((home) => {
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (!/save/.test(k)) continue;
-    const s = JSON.parse(localStorage.getItem(k));
+    const text = localStorage.getItem(k);
+    if (!text?.startsWith('{')) continue; // the tab mark is no save
+    const s = JSON.parse(text);
     const r = s?.state?.realm;
     if (!r) continue;
     const fresh = (gen, seed) => ({ gen, seed, size: 96, palette: [], chunks: {}, plants: {}, cracks: {}, drops: [], spawn: null });
@@ -80,8 +84,10 @@ const state = () => page.evaluate(async () => {
   };
 });
 
+let s;
+if (part !== 'wild') {
 await enter(0);
-let s = await state();
+s = await state();
 console.log(JSON.stringify({ gen: s.gen, seed: s.seed, landmarks: s.landmarks, giants: s.giants.length, finds: s.finds, critters: s.critters, life: s.life, ring: s.ring, lanterns: s.lanterns }));
 await page.screenshot({ path: `${out}/home-arrival-ui.png` });
 await shot('home-arrival', s.feet, { zoom: 0.8, w: 700, h: 560, off: [0, 0] });
@@ -89,16 +95,16 @@ for (const l of s.spots) await shot(`home-${l.id}`, l, { zoom: l.id === 'hollow_
 const vent = s.sites.find((x) => x.kind === 'lava_vent');
 if (vent) await shot('home-lava_vent', { x: vent.plot.x0 + 1, y: 1 + (await page.evaluate(([x, z]) => { const e = window.__ph3d.realm.e2e; let y = 20; while (y > 0 && e.kindAt(x, y, z) === 'air') y--; return y; }, [vent.plot.x0 + 1, vent.plot.z0 + 1])), z: vent.plot.z0 + 1 }, { zoom: 1.2, off: [4, 4] });
 if (s.ring) { const r = s.ring.at ?? s.ring; await shot('home-ring', { x: r.x, y: r.y + 1, z: r.z }, { zoom: 1.2, off: [3, 3], up: 0 }); }
-for (const k of new Set(s.wild.map((f) => f.kind))) { const f = s.wild.filter((x) => x.kind === k)[0]; await shot(`home-wild-${k}`, { ...f.spot, y: f.spot.y + 1 }, { zoom: 1.6, off: [1, 1], up: 0, w: 320, h: 260 }); }
+for (const k of new Set(s.wild.map((f) => f.spot.kind))) { const f = s.wild.find((x) => x.spot.kind === k); await shot(`home-wild-${k}`, { ...f.spot, y: f.spot.y + 1 }, { zoom: 1.6, off: [1, 1], up: 0, w: 320, h: 260 }); }
 for (const f of s.finds) await shot(`home-find-${f.spot.kind}`, { ...f.spot, y: f.spot.y + 1 }, { zoom: 1.6, off: [1, 1], up: 0, w: 320, h: 260 });
 if (s.lanterns[0]) { const l = s.lanterns[0]; await shot('home-lantern', { x: l.x, y: s.feet.y ?? 8, z: l.z }, { zoom: 1.6, off: [1, 1], up: 0.5, w: 320, h: 260 }); }
 if (s.glimmers[0]) await shot('home-glimmer', { ...s.glimmers[0], y: s.glimmers[0].y + 1 }, { zoom: 1.6, off: [4, 4], up: 0.5, w: 320, h: 260 });
 const fo = (s.forage ?? []).find((f) => f.ready);
 if (fo) { const c = fo.spot; await shot('home-forage', { x: c.x, y: c.y + 1, z: c.z }, { zoom: 1.6, off: [1, 1], up: 0, w: 320, h: 260 }); }
 console.log('forage sample', JSON.stringify(fo), 'wild sample', JSON.stringify(s.wild[0]));
+}
 
-
-for (let n = 0; n < 5; n++) {
+for (let n = 0; n < 5 && part !== 'home'; n++) {
   // A wild world of this kind through the save: written by the API's own shape (newRealm), so nothing is guessed here.
   await page.evaluate(() => window.__ph3d.realm.leave?.(true)).catch(() => {});
   await page.evaluate(async ([id, seed]) => {
@@ -107,6 +113,7 @@ for (let n = 0; n < 5; n++) {
     const st = api.snapshot();
     api.commit({ ...st, worlds: { wild: { id, realm: S.newRealm(seed, undefined, 4), foundAt: 1 }, kept: [], nextId: id + 1, sought: id } });
   }, [n + 1, Number(base) * 5 + n]);
+  await page.waitForFunction(() => !!window.__ph3d?.realm, null, { timeout: 120000 });
   await enter(n + 1);
   s = await state();
   console.log(JSON.stringify({ kind: KINDS[n], gen: s.gen, seed: s.seed, wonder: s.wonder, solids: s.solids, critters: s.critters }));
