@@ -1,3 +1,5 @@
+- 2 Jan (local). Mine: every ore digs its own way. Keep hitting copper and you swing faster, silver sends sparks to the next vein, cobalt hisses: step back when it breaks.
+- 2 Jan (local). Frawg now takes you along: after the first steps he shows you your bag, your own room, a wild block world, the pond, the crypt, the mine and the cellar. Every step has Skip and Later; tap him by the hearth, or Menu, Try next, to go on. Older saves can start the tour there too.
 - 1 Jan (local). Shop bait now favours larger common fish, Moonlit shrimp costs 3 gems, and crafting the six jewels takes more crystals.
 - 1 Jan (local). The twenty weakest blocks look right: no more olive moss on purple blocks, obsidian and purple glass, slate, chalk, whetstone, marble, Sunvault and the ember blocks each have a face of their own.
 - 1 Jan (local). First minutes: one order on the guide card at a time, the land mark lies flat on the ground, the Seed Barrow marks the potato seeds, and the door button no longer lies over the order cards.
