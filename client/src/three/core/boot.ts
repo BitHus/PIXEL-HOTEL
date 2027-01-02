@@ -23,6 +23,7 @@ export interface Game3d {
 
 /** This page is older than the save on this device: nothing is opened or written, main.ts shows the Reload card. */
 export class NewerSaveError extends Error {}
+export class StorageFullError extends Error {}
 export function refuseNewerSave(storage: SaveStorage): void {
   if (hasNewerSave(storage)) throw new NewerSaveError('The save on this device is from a newer version of the game');
 }
@@ -47,6 +48,7 @@ export async function openGame3d(
     return window.confirm(`Open the game saved later in an older version?${warning}\n\nOK — ${side(later)}\n\nCancel — ${side(usual)}`);
   });
   onOpen(api);
+  if (api.savePending) throw new StorageFullError('This device could not save your game. Free up space or allow storage, then try again. Your previous save has been kept.');
   let fresh: StartVariant | null = null;
   if (await api.needsNewPlayer()) {
     if (!makeChoice) await api.createPlayer({ ...DEFAULT_CHOICE_3D, start });

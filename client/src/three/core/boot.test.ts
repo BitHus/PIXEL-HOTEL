@@ -5,6 +5,14 @@ import { memoryStorage } from '../../api/saveStorage.ts';
 import { DEFAULT_CHOICE_3D, NewerSaveError, openGame3d } from './boot.ts';
 
 describe('openGame3d first start', () => {
+  it('stops before play if even the original game cannot be saved', async () => {
+    const mine = toSaveText({ ...createNewPlayer(undefined, 0), playerCreated: true }, 1000);
+    const s = memoryStorage({ [saveKey()]: mine });
+    const write = s.set;
+    s.set = (key, value) => key !== saveKey() && write(key, value);
+    await expect(openGame3d(s)).rejects.toThrow(/Free up space/);
+    expect(s.get(saveKey())).toBe(mine);
+  });
   it('makes the default player and enters the tavern', async () => {
     const g = await openGame3d(memoryStorage(), () => 1_000_000, () => 0.5);
     expect(g.fresh).toBe('classic');

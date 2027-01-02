@@ -1,7 +1,7 @@
 // SAVE RESCUE (2 Jan): a game or a copy of it must survive a partial read, a failed import, an older version played on, and a late upload.
 import { afterEach, expect, it, vi } from 'vitest';
 import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
-import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SESSION_KEY, createCloudSave, requireCloudChoice } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { presentSaveKeys } from './epoch.ts';
 import { backBeforeCloud, replaceKeeping } from './beforeCloud.ts';
@@ -80,6 +80,60 @@ function server(text: string, gate?: Promise<void>) {
   return { w, fetchFn };
 }
 const cfg = { baseUrl: 'https://server.test' };
+
+it.each(['pushIfAhead', 'syncNow', 'checkCloud', 'legacy'] as const)('a late %s comparison cannot cancel another tab’s choice', async method => {
+  const raw = game(1000);
+  const st = memoryStorage({ ...synced(1000), [saveKey()]: raw, [SAVE_BACKUP_KEY]: raw });
+  if (method === 'legacy' || method === 'checkCloud') st.remove(CLOUD_PROOF_KEY);
+  if (method === 'checkCloud') st.remove(CLOUD_LASTSYNC_KEY);
+  const { w, fetchFn } = server(raw);
+  let compared = false;
+  const cloud = createCloudSave(cfg, st, async (url, init) => {
+    const response = await fetchFn(url, init);
+    if (!compared && String(url).endsWith('/save')) {
+      compared = true;
+      st.set(SAVE_TAB_KEY, 'other');
+      st.set(saveKey(), game(3000, { turnips: 3 }));
+      requireCloudChoice(st);
+    }
+    return response;
+  });
+  if (method === 'checkCloud') await cloud.checkCloud(1000);
+  else if (method === 'syncNow') await cloud.syncNow(raw);
+  else await cloud.pushIfAhead(raw);
+  expect(compared).toBe(true);
+  const next = createCloudSave(cfg, st, fetchFn);
+  expect(await next.checkCloud(1000)).toMatchObject({ action: 'conflict' });
+  expect(await next.pushIfAhead(st.get(saveKey()))).toMatchObject({ action: 'behind' });
+  expect(w).toEqual({ text: raw, puts: 0 });
+});
+
+it('when only the safety copy fits, the previous game stays playable and the other stays available', () => {
+  const current = game(1000, { turnips: 1 });
+  const other = game(2000, { version: SAVE_VERSION - 1, turnips: 2 });
+  const st = memoryStorage({ [saveKey()]: current, [oldKey]: other });
+  const write = st.set;
+  let refused = false;
+  st.set = (key, value) => {
+    if (key === saveKey() && recoveryKeys().some(k => st.get(k) === current)) {
+      refused = true;
+      return false;
+    }
+    return write(key, value);
+  };
+  const { api, notice } = LocalGameAPI.open(st, now, Math.random, () => true);
+  expect(refused).toBe(true);
+  expect(notice).toMatch(/Could not switch/);
+  expect(recipeViewer()).toBe(api.state.player);
+  expect(api.openedSavedAt).toBe(1000);
+  expect(api.state.player.materials.turnip).toBe(1);
+  api.confirmStarted();
+  expect(st.get(SAVE_BACKUP_KEY)).toBe(current);
+  expect(laterPlay(st)).toBe(other);
+  api.state.player.materials.turnip = 4;
+  expect(api.save()).toBe(true);
+  expect(LocalGameAPI.open(st, now).api.state.player.materials.turnip).toBe(4);
+});
 
 it('100 cloud/device round trips reuse the undo slot and still save and reopen', () => {
   const st = memoryStorage({ [saveKey()]: game(10) });
