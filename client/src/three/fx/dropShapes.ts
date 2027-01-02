@@ -216,7 +216,7 @@ export function dropChunk(item: string, color: string): THREE.Group {
     add(g, metal.form === 'bar' ? barGeometry(metal.metal) : oreGeometry(metal.metal), metalMaterial(metal.metal), 0, 0.03, 0);
     return g;
   }
-  // 2 JAN: the rough jewel, wood, cloth and bone are their own little models too (fx/lootShapes.ts).
+  // 2 JAN: the rough jewel, crystal, the crypt shard, wood, cloth and bone are their own little models too (fx/lootShapes.ts).
   const loot = lootModel(item);
   if (loot) {
     loot.position.y = 0.03;

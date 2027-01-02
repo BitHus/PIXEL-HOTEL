@@ -19,7 +19,7 @@ await run(async () => {
       for (const yaw of [0, 90, 180, 270]) row.push(await one({ items: [id], yaw }));
       row.push(await one({ items: [id], yaw: 35, grey: true }), await one({ items: [id], light: 'tavern' }), await one({ items: [id], light: 'crypt' }));
       out.rows.push(row.map((r) => png(r.png)));
-      out.tris.push(`${row[0].tris} driehoeken, ${row[0].calls} tekenopdrachten (met ring)`);
+      out.tris.push(`${row[0].tris} driehoeken`);
     }
     const like = String(flags.row ?? names.join(',')).split(',');
     out.like = [];
@@ -44,7 +44,7 @@ await run(async () => {
     text('OUD', 130, y + S - 30);
     text('NIEUW', 130, y + S + 10);
     [was, fresh].forEach((t, j) => t.rows[k].forEach((b, i) => bits.push({ input: b, left: X + i * S, top: y + j * S })));
-    text(fresh.tris[k], 8, y + S * 2 - 24, 10);
+    text(fresh.tris[k], 8, y + S * 2 - 24, 14);
     y += S * 2 + 12;
   }
   text(`zonder kleur, naast elkaar: ${String(flags.row ?? names).replaceAll(',', ', ')}`, 10, y);

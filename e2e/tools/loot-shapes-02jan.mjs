@@ -27,7 +27,7 @@ try {
   }
   await page.waitForFunction(() => window.__ph3d?.api, null, { timeout: 90000 }).catch(async (e) => { await page.screenshot({ path: `${out}/spel-vast.png` }); console.log(errors); throw e; });
   await page.waitForTimeout(3000);
-  const res = await page.evaluate(async () => {
+  const res = await page.evaluate(async (items) => {
     const g = window.__ph3d;
     const a = g.api;
     const inner = a.state ?? a.inner?.state;
@@ -35,16 +35,16 @@ try {
     if (!inner) return log;
     log.res = [];
     const me = a.avatarNow();
-    for (const [i, id] of ['gem', 'wood', 'cloth', 'bone'].entries()) {
+    for (const [i, id] of items.entries()) {
       inner.player.materials[id] = 3;
       log.res.push(!!(await a.dropItem(id, 1)));
       const path = await a.walk({ x: me.x + (i % 2 ? 0 : 50), y: me.y - 44 * (i + 1) });
       if (path) g.me.follow(path, null, false);
-      await new Promise((r) => setTimeout(r, 1400));
+      await new Promise((r) => setTimeout(r, 3000));
     }
     log.drops = g.roomDrops?.drops.map((d) => d.item);
     return log;
-  });
+  }, (process.env.ITEMS ?? 'gem,wood,cloth,bone').split(','));
   console.log(JSON.stringify(res));
   await page.waitForTimeout(1500);
   for (let i = 0; i < 2; i++) {

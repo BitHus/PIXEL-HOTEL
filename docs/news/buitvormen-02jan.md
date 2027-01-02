@@ -1,1 +1,1 @@
-- 2 Jan (local). Dropped things look like themselves: the rough jewel lies there as a broken pink stone with a gold seam in dark rock, wood as three logs, cloth as a folded length with a gold hem, and bones as real bones.
+- 2 Jan (local). Dropped things look like themselves: the rough jewel lies there as a broken pink stone with a gold seam in dark rock, crystal as a bunch of clear points, the crypt shard as a dark broken blade, wood as three logs, cloth as a folded length with a gold hem, and bones as real bones.

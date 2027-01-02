@@ -1,7 +1,7 @@
 // LOOT SHAPES (2 Jan 2027, owner: everything dropped shows as its real model in miniature, and rare things look rare): own ground models for the
-// rough jewel, wood, cloth and bone, after their bag pictures. Before, the jewel was the same eight-sided gem as crystal and the crypt shard, and
-// cloth and bone were a pebble. The jewel: ONE lopsided broken stone with a gold seam all round, still sitting in its dark mother rock (crystal =
-// points, crypt shard = a blade). Wood: three cut logs. Cloth: one folded length with a gold hem and a loose end. Bone: one smooth long bone.
+// rough jewel, crystal, the crypt shard, wood, cloth and bone, after their bag pictures. Before, the jewel was the same eight-sided gem as crystal and the crypt shard, and
+// cloth and bone were a pebble. The jewel: ONE lopsided broken stone with a gold seam all round, still sitting in its dark mother rock. Crystal: a
+// bunch of clear six-sided points on a pale stone. Crypt shard: two dark broken blades with a cold chipped edge. Wood: three cut logs. Cloth: one folded length with a gold hem and a loose end. Bone: one smooth long bone.
 // Made in code: every shape is a few cuts or one short formula, so it is there at once (no file to wait for). One geometry per item, in one shared
 // material (models/finish.ts): one draw call per kind on the ground. Floor y = 0, about 0.36 long. Draws only.
 import * as THREE from 'three';
@@ -18,10 +18,12 @@ class Bits {
   private readonly pos: number[] = [];
   private readonly col: number[] = [];
   private readonly nor: number[] = [];
+  /** Where the next triangles go (a leaning crystal). */
+  move: THREE.Matrix4 | null = null;
   constructor(readonly mat: FinishMat, readonly grain?: P) {}
   tri(p: readonly [P, P, P], c: readonly THREE.Color[], n?: readonly P[]): void {
     p.forEach((v, i) => {
-      this.pos.push(...v);
+      this.pos.push(...(this.move ? new THREE.Vector3(...v).applyMatrix4(this.move).toArray() : v));
       (c[i] ?? c[0]!).toArray(this.col, this.col.length);
       if (n) this.nor.push(...n[i]!);
     });
@@ -35,7 +37,8 @@ class Bits {
     solidFaces(cuts).forEach((f, i) => {
       const w = f.map((p): P => [p[0] + at[0], p[1] + at[1], p[2] + at[2]]);
       const [a, b, c] = [w[0]!, w[1]!, w[2]!].map((p) => new THREE.Vector3(...p)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
-      const k = tone(i, b.clone().sub(a).cross(c.clone().sub(a)).normalize());
+      const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      const k = tone(i, this.move ? n.transformDirection(this.move) : n);
       for (let j = 2; j < w.length; j++) this.tri([w[0]!, w[j - 1]!, w[j]!], [k]);
     });
   }
@@ -79,6 +82,85 @@ function jewel(): Bits[] {
     rock.stone(cuts, [Math.sin(a) * out!, 0.03, Math.cos(a) * out!], (i, n) => mix(hex('dusk'), hex('steel'), 0.3 + n.y * 0.4 + chip(i, s + 40) * 0.2));
   });
   return [body, seam, rock];
+}
+
+// ---- crystal ----
+/** Stands a thing at (x, y, z), leaning `lean` outwards to the side `az` (both in degrees, 0 = the front). */
+const leaning = (x: number, y: number, z: number, az: number, lean: number, turn = 0): THREE.Matrix4 => {
+  const a = (az * Math.PI) / 180;
+  const axis = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+  return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(axis, (lean * Math.PI) / 180)).multiply(new THREE.Matrix4().makeRotationY((turn * Math.PI) / 180));
+};
+function crystal(): Bits[] {
+  const body = new Bits('gem');
+  const [deep, mid, pale] = ['#1688d8', '#2ed0f4', '#c0f8ff'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  // [side, distance from the middle, lean, thick, tall]: one tall point, the others fan out round it at their own heights.
+  const points = [[20, 0.008, 4, 0.062, 0.37], [285, 0.055, 24, 0.046, 0.265], [95, 0.06, 27, 0.05, 0.225], [195, 0.052, 30, 0.042, 0.2], [345, 0.068, 36, 0.034, 0.15]] as const;
+  points.forEach(([az, out, lean, r, h], s) => {
+    const a = (az * Math.PI) / 180;
+    body.move = leaning(Math.sin(a) * out, 0.03, Math.cos(a) * out, az, lean, s * 23);
+    const cuts: Cut[] = [[0, -90, 0]];
+    for (let i = 0; i < 6; i++) {
+      cuts.push([i * 60, 0, r * (0.94 + chip(i, s + 110) * 0.1)]);
+      const el = 36 + chip(i, s + 120) * 6;
+      cuts.push([i * 60, el, h * Math.sin((el * Math.PI) / 180) * (0.985 + chip(i, s + 130) * 0.025)]);
+    }
+    body.stone(cuts, [0, 0, 0], (i, n) => {
+      const k = n.y * 0.75 - n.x * 0.3 + chip(i, s + 140) * 0.45 - 0.05;
+      return mid.clone().lerp(k < 0 ? deep : pale, Math.min(1, Math.abs(k) * 1.3));
+    });
+  });
+  const rock = new Bits('stone');
+  [[40, 0.085, 0.05], [115, 0.08, 0.06], [180, 0.085, 0.052], [250, 0.082, 0.058], [318, 0.09, 0.042]].forEach(([az, out, high], s) => {
+    const a = (az! * Math.PI) / 180;
+    const cuts: Cut[] = [0, 1, 2, 3, 4].map((i): Cut => [az! + i * 72 + chip(i, s + 150) * 16, 10, 0.058 * (0.95 + chip(i, s + 160) * 0.12)]);
+    cuts.push([az! + 20, 56, high! * 0.9], [az!, 86, high!], [0, -90, 0.01]);
+    rock.stone(cuts, [Math.sin(a) * out!, 0.01, Math.cos(a) * out!], (i, n) => mix(hex('steel'), hex('silver'), 0.3 + n.y * 0.4 + chip(i, s + 170) * 0.2));
+  });
+  return [body, rock];
+}
+
+// ---- the crypt shard ----
+/** A broken blade, from its foot up: height, its chipped edge, the chip's inner line, the ridge, the blunt edge, how thick the ridge is. */
+const BLADE: readonly (readonly [number, number, number, number, number, number])[] = [
+  [0, -0.03, -0.02, 0.005, 0.045, 0.03], [0.06, -0.085, -0.05, 0.008, 0.07, 0.045], [0.12, -0.07, -0.042, 0.014, 0.078, 0.046], [0.17, -0.09, -0.046, 0.02, 0.064, 0.043],
+  [0.235, -0.052, -0.02, 0.03, 0.07, 0.036], [0.275, -0.056, -0.012, 0.04, 0.066, 0.028], [0.33, -0.004, 0.022, 0.05, 0.072, 0.017], [0.385, 0.064, 0.065, 0.067, 0.07, 0.002],
+];
+function cryptShard(): Bits[] {
+  const body = new Bits('gem');
+  const edge = new Bits('plain');
+  const [night, plum, lit] = [mix(hex('dusk'), hex('plum'), 0.3), mix(hex('plum'), hex('orchid'), 0.25), mix(hex('plum'), hex('orchid'), 0.75)];
+  const [cold, cyan] = [mix(hex('cyan'), hex('white'), 0.35), mix(hex('cyan'), hex('sky'), 0.45)];
+  const blade = (k: number, s: number): void => {
+    for (let i = 1; i < BLADE.length; i++) for (const f of [1, -1]) {
+      const p = (r: number, c: number): P => {
+        const [y, a, b, m, e, t] = BLADE[r]!;
+        const z = c === 1 ? t * 0.55 : c === 2 ? t : 0;
+        return [[a, b, m, e][c]! * k, y * k, z * f * k];
+      };
+      for (let c = 0; c < 3; c++) {
+        const q = [p(i - 1, c), p(i - 1, c + 1), p(i, c + 1), p(i, c)] as const;
+        const tone = c === 0 ? (chip(i, s + f) > 0 ? cold : cyan) : c === 1 ? plum.clone().lerp(lit, 0.5 + chip(i, s + f + 3) * 0.5) : night.clone().lerp(plum, 0.3 + chip(i, s + f + 7) * 0.3);
+        const into = c === 0 ? edge : body;
+        if (f > 0) into.quad(q[0], q[1], q[2], q[3], tone);
+        else into.quad(q[3], q[2], q[1], q[0], tone);
+      }
+    }
+  };
+  // The tall one leans back; the small one stands across it, so neither is ever a thin line from every side.
+  body.move = edge.move = leaning(-0.012, 0.012, 0, 90, 8, 12);
+  blade(1, 180);
+  body.move = edge.move = leaning(0.062, 0.012, 0.035, 60, 20, -68);
+  blade(0.6, 200);
+  // Crumbs of the same dark stone hold them up.
+  const foot = new Bits('stone');
+  [[10, 0.06, 0.04, 0.05], [95, 0.088, 0.05, 0.05], [170, 0.062, 0.055, 0.052], [262, 0.07, 0.045, 0.055]].forEach(([az, out, high, r], s) => {
+    const a = (az! * Math.PI) / 180;
+    const cuts: Cut[] = [0, 1, 2, 3, 4].map((i): Cut => [az! + i * 72 + chip(i, s + 210) * 18, 12, r! * (0.95 + chip(i, s + 220) * 0.14)]);
+    cuts.push([az! + 200, 52, high! * 0.95], [az!, 84, high!], [0, -90, 0.01]);
+    foot.stone(cuts, [Math.sin(a) * out!, 0.01, Math.cos(a) * out!], (i, n) => mix(hex('night'), hex('slate'), 0.35 + n.y * 0.4 + chip(i, s + 230) * 0.2));
+  });
+  return [body, edge, foot];
 }
 
 // ---- wood ----
@@ -248,7 +330,7 @@ function bone(royal: boolean): Bits[] {
   return [out, gold];
 }
 
-const MAKE: Readonly<Record<string, () => Bits[]>> = { gem: jewel, wood, cloth, bone: () => bone(false), royal_bone: () => bone(true) };
+const MAKE: Readonly<Record<string, () => Bits[]>> = { gem: jewel, crystal, crypt_shard: cryptShard, wood, cloth, bone: () => bone(false), royal_bone: () => bone(true) };
 export const LOOT_MODEL_IDS: readonly string[] = Object.keys(MAKE);
 const made = new Map<string, THREE.BufferGeometry>();
 

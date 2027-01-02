@@ -24,7 +24,7 @@ describe('drop shapes (what a ground drop looks like)', () => {
     expect(r).toBeGreaterThan(b);
   });
   it('2 JAN: the rough jewel, wood, cloth and bone are their own models: one shared mesh, light, on the ground, every face outwards', () => {
-    expect([...LOOT_MODEL_IDS].sort()).toEqual(['bone', 'cloth', 'gem', 'royal_bone', 'wood']);
+    expect([...LOOT_MODEL_IDS].sort()).toEqual(['bone', 'cloth', 'crypt_shard', 'crystal', 'gem', 'royal_bone', 'wood']);
     const geos = new Set<THREE.BufferGeometry>();
     for (const id of LOOT_MODEL_IDS) {
       const m = lootModel(id)!;
@@ -36,7 +36,7 @@ describe('drop shapes (what a ground drop looks like)', () => {
       const b = m.geometry.boundingBox!;
       expect(b.min.y, id).toBeGreaterThanOrEqual(-0.002);
       expect(b.min.y, id).toBeLessThan(0.02);
-      expect(Math.max(b.max.x - b.min.x, b.max.z - b.min.z), id).toBeGreaterThan(0.28);
+      expect(Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), id).toBeGreaterThan(0.28);
       const [p, q, r, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
       let volume = 0;
       for (let i = 0; i < pos.count; i += 3) {
@@ -48,10 +48,10 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(volume, id).toBeGreaterThan(0.0005);
     }
     expect(geos.size).toBe(LOOT_MODEL_IDS.length);
-    for (const id of ['crystal', 'crypt_shard', 'raw_kroket']) expect(lootModel(id), id).toBeNull();
+    for (const id of ['diamond', 'raw_kroket']) expect(lootModel(id), id).toBeNull();
   });
   it('every model is a group named chunk with at most 4 small meshes, above the ground', () => {
-    for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'bone', 'royal_bone', 'stripe_pike', 'pebble_perch', 'no_such_item']) {
+    for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'bone', 'royal_bone', 'crystal', 'crypt_shard', 'stripe_pike', 'pebble_perch', 'no_such_item']) {
       const g = dropChunk(id, '#c0a060');
       expect(g.name, id).toBe('chunk');
       let n = 0;
