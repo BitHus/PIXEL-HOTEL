@@ -31,7 +31,7 @@ import { addPhotoMode } from './photo/photoTile.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { dropEarlyMaker, showMaker, takeEarlyMaker } from './charMaker/earlyMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
-import { NewerSaveError, openGame3d, refuseNewerSave } from './core/boot.ts';
+import { NewerSaveError, openGame3d, refuseNewerSave, StorageFullError } from './core/boot.ts';
 import { showNewerSaveCard, showOtherTabCard } from './core/otherTab3d.ts';
 import { browserTabDeps, takeOverTab } from '../api/tabGuard.ts';
 import { previewName } from '../api/previewStorage.ts';
@@ -932,5 +932,5 @@ start().catch((e: unknown) => {
   opened?.halt();
   titleGone();
   if (e instanceof NewerSaveError) return showNewerSaveCard();
-  showBootError(prefixedStorage(browserStorage()));
+  showBootError(prefixedStorage(browserStorage()), document.body, e instanceof StorageFullError ? e.message : undefined);
 });

@@ -38,9 +38,9 @@ import { recoverGroundRewards, bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABL
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, LATER_PLAY_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
+  cleanupOldSaves, hasNewerSave, keepCopy, laterPlayLoaded, migratedNotice, newTabMark, noteLaterPlay, olderSaves, withImportCopies, writeBackup,
 } from './safeLoad.ts';
-import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
+import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion, requireCloudChoice } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
 import { walkApi } from './walkApi.ts';
 import { roomsApi } from './roomsApi.ts';
@@ -176,6 +176,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     storage: SaveStorage,
     now: () => number = Date.now,
     rng: Rng = Math.random,
+    chooseLater?: (usual: string, later: string, partial: boolean) => boolean,
   ): { api: LocalGameAPI; notice: string | null } {
     const mark = newTabMark();
     // Our own mark, never read back: another tab may have written its mark in between. Only a full storage keeps the old one, and then that counts.
@@ -196,13 +197,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       // When both candidates failed, make room for both originals before the fallback starts saving.
       if (!keepCopy(storage, text, failedStart ? 'failed' : 'main') && text === current) locked = true;
     };
-    const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
+    const finish = (api: LocalGameAPI, ...notices: (string | null)[]) => {
       api.writeLocked = locked;
       api.tabMark = tabMark;
       // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).
       const retired = api.retireOldDigRun();
-      api.save();
-      return { api, notice: [newer ? NEWER_SAVE_NOTICE : null, ...notices, retired ? DIG_RUN_RETIRED_NOTICE : null].filter((n) => n !== null).join(' ') || null };
+      const saved = api.save();
+      return { api, saved, notice: [newer ? NEWER_SAVE_NOTICE : null, ...notices, retired ? DIG_RUN_RETIRED_NOTICE : null].filter((n) => n !== null).join(' ') || null };
     };
     for (const c of candidates) {
       let api: LocalGameAPI;
@@ -219,20 +220,58 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
         continue;
       }
       if (r.dropped > 0) keep(c.text);
-      api.pendingBackup = c.text;
-      api.openedSavedAt = saveSummary(c.text)?.savedAt ?? null;
+      // Version order and play order can disagree after a rollback. Ask before
+      // opening stamps the usual game with today's date.
+      const text = c.text;
+      const offered = noteLaterPlay(storage, saveSummary(text)?.savedAt ?? 0);
+      let later = offered ? LATER_PLAY_NOTICE : null;
+      if (offered) requireCloudChoice(storage);
+      if (offered && chooseLater?.(text, offered.text, offered.read.dropped > 0)) {
+        let selected: LocalGameAPI | undefined;
+        try {
+          selected = new LocalGameAPI(storage, now, offered.read.state, rng);
+        } catch (e) {
+          console.warn('The older game could not be started', e);
+        }
+        // Old version keys stay in place. Protect a current game or backup
+        // before the chosen game can take its place.
+        const needsCopy = text === current || c.from === 'backup';
+        if (selected && storage.get(SAVE_TAB_KEY) === tabMark) {
+          const chosen = selected;
+          chosen.pendingBackup = offered.text;
+          chosen.openedSavedAt = saveSummary(offered.text)?.savedAt ?? null;
+          // The copy can fit while the migrated game cannot. Release the staged
+          // copy on failure so the previous game has room to save again.
+          let result: ReturnType<typeof finish> | undefined;
+          withImportCopies(storage, copies => {
+            if (needsCopy && !keepCopy(copies, text)) return false;
+            result = finish(chosen, failed ? FROM_OLDER_NOTICE : null, offered.read.dropped ? DROPPED_NOTICE : null,
+              offered.read.migrated ? migratedNotice(offered.read) : null);
+            return result.saved;
+          });
+          if (result?.saved) {
+            laterPlayLoaded(storage);
+            return result;
+          }
+        }
+        setRecipeViewer(() => api.state.player);
+        later = 'Could not switch saves safely. Your previous game is still open. ' + LATER_PLAY_NOTICE;
+      }
+      api.pendingBackup = text;
+      api.openedSavedAt = saveSummary(text)?.savedAt ?? null;
       // Not the save this device synced last (that one is damaged or gone, or an older version of the game played on in its own copy and synced
       // that): the cloud may hold the better game, so nothing goes up unasked. A save below the sync time alone can also be a slow clock.
       const at = api.openedSavedAt ?? 0;
       const playedElsewhere = current === null || older.some((o) => (saveSummary(o)?.savedAt ?? 0) > at);
       // Read only in part = less than what was synced.
-      if (c.from !== 'main' || r.dropped > 0 || (playedElsewhere && at < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
-      if (r.migrated) noteOpenedVersion(storage, c.text);
+      if (failed || r.dropped > 0) requireCloudChoice(storage);
+      else if (c.from !== 'main' || (playedElsewhere && at < Number(storage.get(CLOUD_LASTSYNC_KEY)))) forgetCloudSync(storage);
+      if (r.migrated) noteOpenedVersion(storage, text);
       const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
-      const later = noteLaterPlay(storage, at) ? LATER_PLAY_NOTICE : null;
       return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null, later);
     }
-    forgetCloudSync(storage);
+    if (failed) requireCloudChoice(storage);
+    else forgetCloudSync(storage);
     const fresh = new LocalGameAPI(storage, now, createNewPlayer(undefined, now()), rng);
     return finish(fresh, failed && !newer ? ALL_FAILED_NOTICE : null);
   }

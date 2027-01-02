@@ -10,7 +10,7 @@ export const BOOT_ERROR_TITLE = 'The game could not start';
 export const BOOT_ERROR_TEXT = 'Something went wrong while opening your game. Your save is still on this device. Try again first.';
 const NOT_CHANGED = 'That did not work: there is no room to keep your current save, or storage is blocked. Nothing was changed.';
 
-export function showBootError(storage: SaveStorage, parent: HTMLElement = document.body): void {
+export function showBootError(storage: SaveStorage, parent: HTMLElement = document.body, message = BOOT_ERROR_TEXT): void {
   const screen = document.createElement('div');
   screen.id = 'boot-error';
   screen.setAttribute('role', 'alert');
@@ -36,7 +36,7 @@ export function showBootError(storage: SaveStorage, parent: HTMLElement = docume
     if (replaceSave(storage, text)) location.reload();
     else status.textContent = NOT_CHANGED;
   };
-  box.append(line('h1', BOOT_ERROR_TITLE), line('p', BOOT_ERROR_TEXT), button('Try again', () => location.reload()));
+  box.append(line('h1', BOOT_ERROR_TITLE), line('p', message), button('Try again', () => location.reload()));
   if (canUseBackup(storage)) box.append(button('Load the automatic backup', () => swapTo(storage.get(SAVE_BACKUP_KEY)!)));
   if (savedText(storage) !== null) {
     box.append(

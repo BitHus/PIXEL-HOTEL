@@ -198,6 +198,27 @@ describe('a device clock that runs behind', () => {
     const s = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', materials: { turnip } }, 1)!;
     return JSON.stringify({ ...(JSON.parse(toSaveText(s, n)) as object), savedAt: n });
   };
+  it.each([true, false])('matching recovery still needs consent before uploading, writable proof=%s', async writable => {
+    const copy = older(T, 90);
+    const st = memoryStorage({ ...session, [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: copy });
+    const write = st.set;
+    if (!writable) st.set = (key, value) => key !== CLOUD_PROOF_KEY && write(key, value);
+    const { w, fetchFn } = server(copy);
+    const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
+    const { api } = LocalGameAPI.open(st, () => T + 1000);
+    api.confirmStarted();
+    expect(await cloud.checkCloud(api.openedSavedAt)).toMatchObject({ action: 'conflict' });
+    earn(api);
+    expect(await cloud.pushIfAhead(st.get(saveKey()))).toMatchObject({ action: 'behind' });
+    expect(w.text).toBe(copy);
+    const reopened = memoryStorage(Object.fromEntries(st.data));
+    LocalGameAPI.open(reopened, () => T + 2000);
+    const next = createCloudSave({ baseUrl: 'https://server.test' }, reopened, fetchFn);
+    expect(await next.syncNow(reopened.get(saveKey()))).toMatchObject({ action: 'conflict' });
+    expect(await next.resolve('local', reopened.get(saveKey()), T + 3000)).toMatchObject({ action: 'kept' });
+    expect(w.at).toBeGreaterThan(T);
+    expect(await next.checkCloud(w.at)).toMatchObject({ action: 'none' });
+  });
   const missing: [string, Record<string, string>][] = [
     ['a damaged save, opened from the backup', { [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: older(T - 5000, 1) }],
     ['a save that is gone, opened from the backup', { [SAVE_BACKUP_KEY]: older(T - 5000, 1) }],
@@ -235,8 +256,8 @@ describe('a device clock that runs behind', () => {
       expect(await cloud.resolve('local', st.get(saveKey()), T + 90_000)).toMatchObject({ ok: true, action: 'kept' });
     }
   });
-  it('the backup IS the cloud save: no question, and playing on goes up', async () => {
-    const st = memoryStorage({ ...session, [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: older(T, 90) });
+  it('a matching backup with no failed read still syncs normally', async () => {
+    const st = memoryStorage({ ...session, [SAVE_BACKUP_KEY]: older(T, 90) });
     const { w, fetchFn } = server(older(T, 90));
     const cloud = createCloudSave({ baseUrl: 'https://server.test' }, st, fetchFn);
     const api = LocalGameAPI.open(st, () => T + 60_000, () => 0.5).api;

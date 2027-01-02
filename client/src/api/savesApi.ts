@@ -16,6 +16,7 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 import { worldsApi } from './worldsApi.ts';
 import { keepCopy, OTHER_TAB_NOTICE, saveContent, withImportCopies, writeBackup } from './safeLoad.ts';
 import { beforeCloudText } from './beforeCloud.ts';
+import { requireCloudChoice } from './cloudSave.ts';
 
 export function problemMessage(problem: SaveProblem): string {
   switch (problem) {
@@ -100,7 +101,9 @@ export const savesApi = {
     if (!h.ownsSave()) return { ok: false, message: OTHER_TAB_NOTICE };
     const b = h.storage.get(SAVE_BACKUP_KEY);
     if (b === null) return { ok: false, message: 'There is no backup yet.' };
-    return loadGame(h, b, false);
+    const restored = loadGame(h, b, false);
+    if (restored.ok) requireCloudChoice(h.storage);
+    return restored;
   },
 
   newGame(h: LocalGameAPI): void {

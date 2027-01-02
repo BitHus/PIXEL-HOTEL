@@ -197,7 +197,21 @@ interface Session {
 export function forgetCloudSync(storage: SaveStorage): void {
   const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
   if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
-  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_PROOF_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_PROOF_KEY]) {
+    if (storage.get(k) !== NEEDS_CHOICE) storage.remove(k);
+  }
+}
+
+// Matching a backup is not consent after a failed start. Keep the pending choice
+// across reloads and sign-in until writeLast records a successful sync.
+const NEEDS_CHOICE = 'choice';
+// If the device is full, keep the same guard for this open game.
+const unsavedChoices = new WeakSet<SaveStorage>();
+export function requireCloudChoice(storage: SaveStorage): void {
+  forgetCloudSync(storage);
+  // Neither slot contains a valid sync after recovery. readLast ignores non-numeric values.
+  if (!storage.set(CLOUD_PROOF_KEY, NEEDS_CHOICE) && !storage.set(CLOUD_LASTSYNC_KEY, NEEDS_CHOICE)) unsavedChoices.add(storage);
 }
 
 /** This version reads the save, but leaves things out: the game here is then less than that save. */
@@ -282,10 +296,12 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       return record?.savedAt === readLast() && typeof record.proof === 'string' ? record.proof : null;
     } catch { return null; }
   };
-  /** Both sides match at `at`, for the session that did it (another account signed in meanwhile: not its business). */
-  const writeLast = (at: number, by: Session | null, proof: string): void => {
+  const needsChoice = () => unsavedChoices.has(storage) || storage.get(CLOUD_PROOF_KEY) === NEEDS_CHOICE || storage.get(CLOUD_LASTSYNC_KEY) === NEEDS_CHOICE;
+  /** A comparison is never consent. Only an actual import or confirmed upload can settle a pending choice. */
+  const writeLast = (at: number, by: Session | null, proof: string, transferred = false): void => {
     const s = readSession();
-    if (!s || s.token !== by?.token) return;
+    if (!s || s.token !== by?.token || (!transferred && needsChoice())) return;
+    unsavedChoices.delete(storage);
     storage.remove(CLOUD_PROOF_KEY);
     if (storage.set(CLOUD_LASTSYNC_KEY, String(at)) && proof) storage.set(CLOUD_PROOF_KEY, JSON.stringify({ savedAt: at, proof }));
     storage.remove(CLOUD_SENT_KEY);
@@ -304,7 +320,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
 
   /** The cloud's save time (null = the server SAYS there is none), after the session `s`. Any answer that does not say so clearly is an error: 'no save' would be uploaded over. */
   async function readMeta(s: Session | null): Promise<{ ok: true; remoteAt: number | null; tooNew: boolean; proof: string; conflict?: boolean } | { ok: false; error: CloudError }> {
+    const same = sameGame();
     const r = await call(API_PATHS.saveMeta, { auth: s });
+    if (!same()) return { ok: false, error: 'cloud_changed' };
     if (r?.status === 404 && r.body.error === 'no_save') return { ok: true, remoteAt: null, tooNew: false, proof: 'empty', conflict: !s?.guest && readLast() !== null };
     const at = r?.body.savedAt;
     // A page of something in between (a wifi login page, a proxy during a deploy) is no answer of our server.
@@ -312,6 +330,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (r?.status !== 200 || typeof at !== 'number') return { ok: false, error: errorOf(r) };
     const proof = proofOf(r.body);
     if (proof === null || (!proof && r.body.base !== true)) return { ok: false, error: 'network' };
+    const tooNew = typeof r.body.version === 'number' && r.body.version > SAVE_VERSION;
+    if (needsChoice()) {
+      return { ok: true, remoteAt: at, proof, tooNew, conflict: true };
+    }
     const prior = readProof();
     const previousAt = readLast();
     const restored = previousAt !== null && at < previousAt;
@@ -327,7 +349,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (!mine) {
         const cloud = await fetchCloud(s);
         if (!cloud.ok) return cloud;
-        if (cloud.proof !== proof) return { ok: false, error: 'cloud_changed' };
+        if (!same() || cloud.proof !== proof) return { ok: false, error: 'cloud_changed' };
         mine = [storage.get(saveKey()), storage.get(SAVE_BACKUP_KEY)].some((t) => sameText(t, cloud.text));
       }
       if (mine) writeLast(at, s, proof);
@@ -342,7 +364,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
         const cloud = await fetchCloud(s);
         if (!cloud.ok) return cloud;
         if (cloud.proof !== proof || cloud.savedAt !== at || savedAtOf(cloud.text) !== at) return { ok: false, error: 'cloud_changed' };
-        if (await fingerprint(cloud.text) === sent.fingerprint && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
+        const digest = await fingerprint(cloud.text);
+        if (!same()) return { ok: false, error: 'cloud_changed' };
+        if (digest === sent.fingerprint && storage.get(CLOUD_SENT_KEY) === raw && readSession()?.token === s?.token) {
           writeLast(at, s, proof);
           conflict = false;
         }
@@ -354,7 +378,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (opened !== null && last !== null && at <= last && typeof r.body.version === 'number' && r.body.version > Number(opened) && readSession()?.token === s?.token) forgetSync();
     const base = readProof();
     conflict ||= restored || differentAccount || (!!proof && at === readLast() && base !== null && base !== proof);
-    return { ok: true, remoteAt: at, proof, tooNew: typeof r.body.version === 'number' && r.body.version > SAVE_VERSION, conflict };
+    return { ok: true, remoteAt: at, proof, tooNew, conflict };
   }
   type Meta = Extract<Awaited<ReturnType<typeof readMeta>>, { ok: true }>;
   function planFor(s: Session | null, localAt: number | null, meta: Meta): SyncPlan {
@@ -392,7 +416,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (r.body.savedAt !== at || stored === null) return { ok: false, error: 'network' };
     // A restore in this tab clears the pending marker even before the game reloads.
     if (!same() || storage.get(CLOUD_SENT_KEY) !== marker) return { ok: false, error: 'cloud_changed' };
-    if (at !== null) writeLast(at, s, stored);
+    if (at !== null) writeLast(at, s, stored, true);
     return { ok: true };
   }
   const savedAtOf = (text: string | null): number | null => {
@@ -418,7 +442,8 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
   const sameGame = (): (() => boolean) => {
     const before = loads;
     const tab = storage.get(SAVE_TAB_KEY);
-    return () => before === loads && tab === storage.get(SAVE_TAB_KEY);
+    const choice = needsChoice();
+    return () => before === loads && tab === storage.get(SAVE_TAB_KEY) && choice === needsChoice();
   };
   let fetched: { text: string; proof: string; session: Session | null } | undefined;
   async function fetchCloud(s: Session | null = readSession()): Promise<{ ok: true; text: string; savedAt: number; proof: string } | { ok: false; error: CloudError }> {
@@ -522,8 +547,8 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const at = savedAtOf(text);
       if (at === null || fetched?.text !== text) return;
       loads++;
-      if (readsInPart(text)) forgetSync(); // less than the cloud's: it asks before anything goes up
-      else writeLast(at, fetched.session, fetched.proof);
+      if (readsInPart(text)) requireCloudChoice(storage);
+      else writeLast(at, fetched.session, fetched.proof, true);
     },
     otherOwner: () => otherOwner(),
     sessionEnded: () => (readSession() ? null : storage.get(CLOUD_ENDED_KEY)),
@@ -584,7 +609,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (plan === 'none') {
         const c = await fetchCloud(s);
         if (!c.ok) return c;
-        if (c.proof !== meta.proof || !sameText(localText, c.text)) return { ok: true, action: 'behind' };
+        if (!same() || c.proof !== meta.proof || !sameText(localText, c.text)) return { ok: true, action: 'behind' };
         writeLast(localAt, s, c.proof);
         return { ok: true, action: 'unchanged' };
       }
@@ -595,8 +620,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     },
     async checkCloud(localAt) {
       const s = readSession();
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: false, error: 'cloud_changed' };
       const { remoteAt } = meta;
       // Opened from exactly the cloud's save while no sync was known (its copy in the backup): that is the shared past, nothing to ask.
       // Two games can carry the same time, so the text is compared; another game with that time is a question.
@@ -604,6 +631,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (!twins && localAt !== null && localAt === remoteAt && (readLast() !== localAt || readProof() !== meta.proof) && otherOwner(s) === null) {
         const c = await fetchCloud(s);
         if (!c.ok) return c;
+        if (!same()) return { ok: false, error: 'cloud_changed' };
         const current = storage.get(saveKey());
         const opened = savedAtOf(current) === localAt ? current : storage.get(SAVE_BACKUP_KEY);
         twins = c.proof !== meta.proof || !sameText(opened, c.text);
@@ -633,7 +661,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
           // The same time without having synced it: two slow clocks can stamp two games alike, so look inside.
           const c = await fetchCloud(s);
           if (!c.ok) return c;
-          if (c.proof !== meta.proof) return { ok: false, error: 'cloud_changed' };
+          if (!same() || c.proof !== meta.proof) return { ok: false, error: 'cloud_changed' };
           if (!sameText(localText, c.text)) return { ok: true, action: 'conflict', localAt, remoteAt, proof: meta.proof };
           writeLast(localAt, s, c.proof);
         }
@@ -648,7 +676,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
         return up.ok ? { ok: true, action: 'uploaded' } : up;
       }
       const c = await fetchCloud(s);
-      if (c.ok && c.proof !== meta.proof) return { ok: false, error: 'cloud_changed' };
+      if (c.ok && (!same() || c.proof !== meta.proof)) return { ok: false, error: 'cloud_changed' };
       return c.ok ? { ok: true, action: 'download', text: c.text, savedAt: c.savedAt } : c;
     },
   };
