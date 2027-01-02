@@ -19,7 +19,7 @@ import {
   recipeOpen,
   seasonLookAt,
   type GameState,
-  type GrantedSurprise,
+  type GrantedSurprise, type OpenedFind,
   openFinds,
   type LanternProblem,
   type MaterialId,
@@ -100,7 +100,7 @@ export const eventsApi = {
   },
 
   /** SAVE 95: closed pouches and chests out of the bag, one write for all of them. Not written = nothing opened. */
-  async openFinds(h: LocalGameAPI, ids: number[]): Promise<GrantedSurprise[]> {
+  async openFinds(h: LocalGameAPI, ids: number[]): Promise<OpenedFind[]> {
     const r = openFinds(h.state, ids, h.now());
     if (r.opened.length === 0 || !h.commitPaid(r.state, NOT_OPENED_NOTICE)) return [];
     return structuredClone(r.opened);

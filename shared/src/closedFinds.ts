@@ -2,20 +2,44 @@
 // whenever they like). Finding one puts it CLOSED in Player.closedFinds: its tier, its luck (`roll`, a seed) and the first-ever gift are fixed then, so
 // loading the save again changes nothing. Opening takes it out and pays its contents (surpriseGrant.ts) in ONE ledger change: never twice, never lost.
 // They cannot be sold, traded or given away, and they never run out of time. Not here: the event chest (opened where it stands), the tavern's gifts
-// (switched off) and the crypt's ordinary floor chests (loot of the run itself, at risk until you are out). Pure: rng and time come in.
+// (switched off). The crypt's floor chests and the mine's lantern chests are closed finds too, with their contents already inside (plainChests.ts). Pure: rng and time come in.
 
+import { GEMS_GAIN_ID } from './config.ts';
 import { SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
 import type { DungeonRun } from './dungeon/run.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { isMaterialId } from './materials.ts';
+import { isMoney, PLAIN_CHESTS, plainChest, type PlainChestId } from './plainChests.ts';
 import { seededRng } from './rng.ts';
-import { type RunEnd, sourceExtraRoll, SURPRISE_SOURCES, type SurpriseSource, type SurpriseSourceId } from './surprise.ts';
+import { isSeen } from './seen.ts';
+import { type RunEnd, sourceExtraRoll, SURPRISE_SOURCES, type SurpriseCarrier, type SurpriseLoot, type SurpriseSource, type SurpriseSourceId } from './surprise.ts';
 import { firstSurprisePending, payOpening, type GrantedSurprise } from './surpriseGrant.ts';
-import type { ClosedFind, Rng } from './types.ts';
+import type { ClosedFind, MaterialId, Rng } from './types.ts';
 
 const sourceOf = (id: string): SurpriseSource | undefined => SURPRISE_SOURCES.find((s) => s.id === id);
 /** False for a find out of a newer build: it stays in the bag, closed. */
-const known = (f: ClosedFind): boolean => sourceOf(f.source) !== undefined && (SURPRISE_TIERS as readonly string[]).includes(f.tier);
+const known = (f: ClosedFind): boolean => (SURPRISE_TIERS as readonly string[]).includes(f.tier) && (plainChest(f.source) ? Array.isArray(f.loot) : sourceOf(f.source) !== undefined);
+
+/** An opened closed find as the client shows it: a container of the ladder, or a plain chest. */
+export type OpenedFind = Omit<GrantedSurprise, 'source'> & { source: ClosedFind['source'] };
+
+/** Pays a plain chest what it has held since it was taken, and takes it out of the bag, in one ledger change. Null = refused. */
+function openPlain(state: GameState, f: ClosedFind, at: number): { state: GameState; opened: OpenedFind } | null {
+  const materials: Partial<Record<MaterialId, number>> = {};
+  const addFurniture: string[] = [];
+  const loot: SurpriseLoot[] = [];
+  let gems = 0;
+  for (const l of f.loot!) {
+    if (isMoney(l.item)) gems += l.qty;
+    else if (isMaterialId(l.item)) materials[l.item] = (materials[l.item] ?? 0) + l.qty;
+    else for (let i = 0; i < l.qty; i++) addFurniture.push(l.item);
+    loot.push({ item: isMoney(l.item) ? GEMS_GAIN_ID : l.item, qty: l.qty, kind: isMoney(l.item) || isMaterialId(l.item) ? 'floor' : 'decor' });
+  }
+  const paid = applyChange(state, { reason: 'pickup', gems, materials, addFurniture, removeFinds: [f.id], note: `opened ${f.source}` }, at);
+  const seenBefore = loot.map((l) => l.item).filter((id) => id === GEMS_GAIN_ID || isSeen(state.player.seen, id));
+  return paid && { state: paid, opened: { source: f.source, tier: f.tier, first: false, loot, seenBefore, ownedBefore: [] } };
+}
 
 /** Puts one closed container in the bag (ledger 'pickup'). `first` only counts while the player never had one of its mode. */
 export function bagFind(state: GameState, s: { source: SurpriseSourceId; tier: SurpriseTier; first?: boolean; extra?: boolean }, rng: Rng, at: number): { state: GameState; find: ClosedFind } {
@@ -33,13 +57,15 @@ export function bagFind(state: GameState, s: { source: SurpriseSourceId; tier: S
 }
 
 /** Opens closed finds from the bag, in this order. An id that is not there (opened already) is skipped: nothing is paid for it. */
-export function openFinds(state: GameState, ids: readonly number[], at: number): { state: GameState; opened: GrantedSurprise[] } {
+export function openFinds(state: GameState, ids: readonly number[], at: number): { state: GameState; opened: OpenedFind[] } {
   let s = state;
-  const opened: GrantedSurprise[] = [];
+  const opened: OpenedFind[] = [];
   for (const id of ids) {
     const f = s.player.closedFinds?.find((x) => x.id === id);
     if (!f || !known(f)) continue;
-    const g = payOpening(s, { source: f.source, tier: f.tier, first: f.first === true, extraFloorRoll: f.extra === true }, seededRng(f.roll), at, id);
+    const g = plainChest(f.source)
+      ? openPlain(s, f, at)
+      : payOpening(s, { source: f.source as SurpriseSourceId, tier: f.tier, first: f.first === true, extraFloorRoll: f.extra === true }, seededRng(f.roll), at, id);
     if (!g) continue;
     s = g.state;
     opened.push(g.opened);
@@ -49,9 +75,13 @@ export function openFinds(state: GameState, ids: readonly number[], at: number):
 
 /** Equal closed finds as one thing in the bag: same source and tier, and the same contents (the first ever, one roll more). */
 export interface FindStack {
-  /** 'find:mine_pouch:gold', with ':first' or ':extra'. */
+  /** 'find:mine_pouch:gold', with ':first', ':extra' or ':spore'. */
   key: string;
-  source: SurpriseSource;
+  carrier: SurpriseCarrier;
+  /** Its container on the surprise ladder, or null: `plain` says which plain chest it is. */
+  source: SurpriseSource | null;
+  plain?: PlainChestId;
+  spore?: true;
   tier: SurpriseTier;
   first: boolean;
   extra: boolean;
@@ -66,14 +96,26 @@ export function findStacks(finds: readonly ClosedFind[] | undefined): FindStack[
   const out = new Map<string, FindStack>();
   for (const f of finds ?? []) {
     if (!known(f)) continue;
-    const source = sourceOf(f.source)!;
-    const more = f.extra === true && !sourceExtraRoll(f.source); // the mine chest always has it: no word for it
-    const key = `find:${f.source}:${f.tier}${f.first ? ':first' : ''}${more ? ':extra' : ''}`;
+    const plain = plainChest(f.source);
+    const source = plain ? null : sourceOf(f.source)!;
+    const more = f.extra === true && !(source && sourceExtraRoll(source.id)); // the mine chest always has it: no word for it
+    const key = `find:${f.source}:${f.tier}${f.first ? ':first' : ''}${more ? ':extra' : ''}${f.spore ? ':spore' : ''}`;
     const had = out.get(key);
     if (had) had.ids.push(f.id);
     else {
-      const name = `${f.tier.charAt(0).toUpperCase()}${f.tier.slice(1)} ${(source.book?.name ?? source.carrier).toLowerCase()}${f.first ? ' (your first)' : more ? ' (extra full)' : ''}`;
-      out.set(key, { key, source, tier: f.tier, first: f.first === true, extra: f.extra === true, name, ids: [f.id] });
+      const base = plain?.name ?? `${f.tier.charAt(0).toUpperCase()}${f.tier.slice(1)} ${(source!.book?.name ?? source!.carrier).toLowerCase()}`;
+      out.set(key, {
+        key,
+        carrier: source?.carrier ?? 'chest',
+        source,
+        ...(plain ? { plain: f.source as PlainChestId } : {}),
+        ...(f.spore ? { spore: true as const } : {}),
+        tier: f.tier,
+        first: f.first === true,
+        extra: f.extra === true,
+        name: `${base}${f.first ? ' (your first)' : more ? ' (extra full)' : f.spore ? ' (glowing)' : ''}`,
+        ids: [f.id],
+      });
     }
   }
   return [...out.values()].sort((a, b) => SURPRISE_TIERS.indexOf(b.tier) - SURPRISE_TIERS.indexOf(a.tier));
@@ -89,11 +131,16 @@ export interface RunFind extends ClosedFind {
   end?: RunEnd;
 }
 
-/** Bags every pouch and mine chest the last step picked up (its 'pouch_open' events), in order. No such event = the same state and no rng drawn. */
+/** Bags every pouch and chest the last step picked up (its 'pouch_open' and 'chest_found' events), in order. No such event = the same state and no rng drawn. */
 export function bagRunFinds(state: GameState, run: Pick<DungeonRun, 'events' | 'floor'>, rng: Rng, at: number): { state: GameState; finds: RunFind[] } {
   const finds: RunFind[] = [];
   let s = state;
   for (const e of run.events) {
+    if (e.t === 'chest_found') {
+      const find = { source: e.chest, tier: PLAIN_CHESTS[e.chest].tier, roll: 0, loot: e.loot, ...(e.extra ? { extra: e.extra } : {}), ...(e.spore ? { spore: e.spore } : {}) };
+      s = applyChange(s, { reason: 'pickup', addFinds: [find], note: `found ${e.chest}` }, at)!;
+      finds.push({ ...s.player.closedFinds!.at(-1)!, depth: run.floor, x: e.x, y: e.y });
+    }
     if (e.t !== 'pouch_open') continue;
     const source = e.chest ? 'mine_chest' : 'mine_pouch'; // R21-CHEST-1c: the vault's chest rolls one floor roll more
     const g = bagFind(s, { source, tier: e.tier, first: e.first === true, extra: sourceExtraRoll(source) }, rng, at);

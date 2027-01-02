@@ -819,7 +819,6 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (e.t === 'hollow_chest') {
         haptic('break');
         audio3d.mine('chestLoot');
-        toast(e.pocket ? `The miners' chest: ${e.items} things for your bag.` : `The miners' chest: ${e.items} things for your bag. Rest a while, then climb home.`);
       } else if (e.t === 'cart_banked') {
         // M5 ORE CART: the bag rode up safe from the depth above; a carry-out can no longer cost any of it.
         haptic('break');

@@ -3,6 +3,7 @@
 import type { BugId } from './bugTypes.ts';
 import type { Icon } from './icons.ts';
 import type { SurpriseTier } from './config/surprise.ts';
+import type { PlainChestId } from './plainChests.ts';
 import type { SurpriseSourceId } from './surprise.ts';
 
 // ---------- Common ----------
@@ -593,14 +594,18 @@ export type LedgerReason =
 export interface ClosedFind {
   /** Unique in the save (GameState.nextUid), never used again: one find is opened once. */
   id: number;
-  source: SurpriseSourceId;
+  source: SurpriseSourceId | PlainChestId;
   tier: SurpriseTier;
   /** The seed of its contents (a whole number, 32 bits). */
   roll: number;
   /** The player's first one of its mode: fixed contents. */
   first?: true;
-  /** One floor roll more (the mine chest; a crypt run with every chest open). */
+  /** One floor roll more (the mine chest; a crypt run with every chest open; a plain chest of a 'Gilded chests' day). */
   extra?: true;
+  /** A plain chest (plainChests.ts): what is in it, rolled when it was taken. 'gold' and 'gems' are paid as gems. */
+  loot?: { item: string; qty: number }[];
+  /** A plain chest of a glowing floor: a glowcap spore for sure. */
+  spore?: true;
 }
 
 export interface LedgerEntry {

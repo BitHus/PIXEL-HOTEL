@@ -246,11 +246,11 @@ describe('step: mimics and the last hit (step 9)', () => {
 });
 
 describe('step: chests, xp, potions, exit, death', () => {
-  it('opens a chest when walked onto and puts the loot in the bag', () => {
+  it('takes a chest when walked onto, closed (SAVE 95, plainChests.test.ts); nothing of it goes into the run bag', () => {
     const chest = { id: 1, kind: 'golden' as const, mimic: false, opened: false, x: start.x + 64, y: start.y };
     const r = run(testRun({ at: start, chests: [chest] }), [{ t: 'click_point', x: chest.x, y: chest.y }], 1000);
     expect(r.chests[0]!.opened).toBe(true);
-    expect(r.bag.gold + r.bag.slots.length).toBeGreaterThan(0);
+    expect([r.bag.slots, r.bag.gold, r.bag.gems]).toEqual([[], 0, 0]);
   });
 
   it('xp counts at the kill; a level up heals fully and adds max hp', () => {

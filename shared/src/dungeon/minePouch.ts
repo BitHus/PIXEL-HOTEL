@@ -110,7 +110,7 @@ export function vaultChest(r: DungeonRun, cells: readonly number[]): void {
 
 /** Picks one pouch up: it leaves the floor and the 'pouch_open' event puts it in the bag. */
 export function openPouch(r: DungeonRun, p: GroundPouch, left = false): void {
-  if (!r.pouches) return;
+  if (!r.pouches || (r.bagShut && !left)) return;
   r.pouches = { ...r.pouches, ground: r.pouches.ground.filter((x) => x.id !== p.id) };
   r.events.push({ t: 'pouch_open', id: p.id, tier: p.tier, x: p.x, y: p.y, ...(p.first ? { first: true as const } : {}), ...(left ? { left: true as const } : {}), ...(p.chest ? { chest: true as const } : {}) });
 }

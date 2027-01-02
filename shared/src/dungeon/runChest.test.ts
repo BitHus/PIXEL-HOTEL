@@ -109,13 +109,13 @@ describe('run chest: paid at home', () => {
     };
     expect(count(caches)).toBeGreaterThan(count({ ...caches, opened: 1 }) * 1.3);
     const chest = [{ opened: false }];
-    const full = openCache(startCacheFloor(undefined, 1, chest, null), []);
+    const full = openCache(startCacheFloor(undefined, 1, chest, null));
     const second = startCacheFloor(full, 2, chest, null);
     expect(allCachesOpen(second)).toBe(false);
-    expect(allCachesOpen(openCache(second, []))).toBe(true);
+    expect(allCachesOpen(openCache(second))).toBe(true);
     const skipped = startCacheFloor(startCacheFloor(undefined, 1, chest, null), 2, chest, null);
-    expect(allCachesOpen(openCache(skipped, []))).toBe(false);
-    expect(allCachesOpen(openCache(startCacheFloor(openCache(skipped, []), 3, chest, null), []))).toBe(false);
+    expect(allCachesOpen(openCache(skipped))).toBe(false);
+    expect(allCachesOpen(openCache(startCacheFloor(openCache(skipped), 3, chest, null)))).toBe(false);
     expect(allCachesOpen(undefined)).toBe(false);
   });
 });

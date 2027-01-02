@@ -105,6 +105,7 @@ function smashOne(r: DungeonRun, b: Breakable, hooks: SmashHooks): void {
   const s = r.smash;
   if (!s) return;
   const stash = s.stash?.breakableId === b.id ? s.stash : null;
+  if (stash && r.bagShut) return;
   r.smash = { items: s.items.filter((x) => x.id !== b.id), stash: stash ? null : s.stash };
   r.events.push({ t: 'smash', id: b.id, kind: b.kind, x: b.x, y: b.y, stash: stash !== null });
   if (stash) hooks.stash(stash.chestId, b);

@@ -60,6 +60,7 @@ import { finitePoint } from './apiShared.ts';
 import { chestPlace, takeLineIn } from './fishLine.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
+import { NOT_PICKED_NOTICE } from './safeLoad.ts';
 
 export const lakesideApi = {
   async getLakeside(h: LocalGameAPI): Promise<LakesideView> {
@@ -160,7 +161,7 @@ export const lakesideApi = {
 
   async fishStep(h: LocalGameAPI, inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null> {
     if (!h.fish) return null;
-    const next = fishStep(h.fish, inputs, dtMs, h.rng);
+    let next = fishStep(h.fish, inputs, dtMs, h.rng);
     h.fish = next;
     let caught: FishUpdate['caught'] = null;
     let gains: GainList = [];
@@ -175,14 +176,14 @@ export const lakesideApi = {
       h.fish = null;
       // SURPRISE LADDER V5: a landed chest goes closed into the bag (through the ledger); one that got away waits for the next casts.
       const place = chestPlace(h);
-      const memo = fishChestAfter(next, h.fishChestMemo[place], place);
-      h.fishChestMemo[place] = memo;
-      if (next.chest && (next.outcome === 'missed' || next.outcome === 'escaped')) chestLeft = memo?.left ?? 0;
       const chest = landFishChest(h.state, next, h.rng, h.now());
-      if (chest) {
-        h.commit(chest.state);
-        chestFound = chest.find;
-      }
+      // Only landed when the save that has it is on the device; else it got away, none of its casts used up, and it bites again.
+      const kept = !chest || h.commitPaid(chest.state, NOT_PICKED_NOTICE);
+      if (chest && kept) chestFound = chest.find;
+      const memo = fishChestAfter(kept ? next : { ...next, outcome: 'early' }, h.fishChestMemo[place], place);
+      h.fishChestMemo[place] = memo;
+      if (!kept) next = { ...next, outcome: 'escaped' };
+      if (next.chest && (next.outcome === 'missed' || next.outcome === 'escaped')) chestLeft = memo?.left ?? 0;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
       // BAIT KEPT (fishEscape.ts): a perfect hook that got away gives the dish back (only what the cast used).
       const keep = baitKept(next);

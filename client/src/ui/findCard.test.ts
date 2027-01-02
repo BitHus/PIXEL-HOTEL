@@ -1,7 +1,7 @@
 import { type ClosedFind, containerSheet, findStacks, type GrantedSurprise, type Inventory } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { inventoryEntries } from '../three/game/inventoryModel3d.ts';
-import { findOdds, hadBefore } from './findCard.ts';
+import { findIconUrl, findOdds, hadBefore } from './findCard.ts';
 
 const finds: ClosedFind[] = [
   { id: 4, source: 'mine_pouch', tier: 'bronze', roll: 1 },
@@ -17,6 +17,18 @@ describe('the card of a closed find', () => {
     const sure = findOdds(first, new Set(), (id) => id);
     expect(sure.map((r) => r.id)).toContain('tallow_lantern');
     expect(new Set(sure.map((r) => r.chance))).toEqual(new Set(['Always']));
+  });
+
+  it('a plain chest shows its own table, its money as gems; a lantern chest is sure; both have a picture', () => {
+    const [gold, hollow] = findStacks([
+      { id: 1, source: 'crypt_golden', tier: 'gold', roll: 0, loot: [{ item: 'bone', qty: 1 }] },
+      { id: 2, source: 'mine_hollow', tier: 'gold', roll: 0, loot: [{ item: 'obsidian', qty: 1 }] },
+    ]) as [ReturnType<typeof findStacks>[0], ReturnType<typeof findStacks>[0]];
+    const rows = findOdds(gold, new Set(), (id) => id);
+    expect(rows.map((r) => r.id)).toContain('gems');
+    expect(rows.map((r) => r.id)).not.toContain('gold');
+    expect(new Set(findOdds(hollow, new Set(), (id) => id).map((r) => r.chance))).toEqual(new Set(['Always']));
+    for (const s of [gold, hollow]) expect(findIconUrl(s)).toMatch(/png/);
   });
 
   it('a row of openings calls a thing new when the first that held it was new', () => {

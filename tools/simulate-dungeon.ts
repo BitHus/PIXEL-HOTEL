@@ -57,7 +57,9 @@ import {
   gateChoiceOpen,
   shrineChoiceOpen,
   seededRng,
-  step,
+  addToBag,
+  GEMS_GAIN_ID,
+  step as stepRule,
   type DungeonInput,
   type DungeonRoundId,
   type FoodId,
@@ -226,6 +228,23 @@ function moveDodge(run: DungeonRun, clickMs: number): DungeonInput | null {
   }
   return null;
 }
+
+/** SAVE 95: items out of closed chests since this was last set to 0 (no money). */
+let closedItems = 0;
+
+/** The real step. A chest taken closed is at home already (closedFinds.ts), so its contents count as banked, also in a run that falls. */
+const step: typeof stepRule = (run, inputs, ms, rng) => {
+  let next = stepRule(run, inputs, ms, rng);
+  for (const e of next.events) {
+    if (e.t !== 'chest_found') continue;
+    const gems = e.loot.filter((l) => l.item === GEMS_GAIN_ID).reduce((a, l) => a + l.qty, 0);
+    const rest = e.loot.filter((l) => l.item !== GEMS_GAIN_ID);
+    closedItems += rest.filter((l) => l.item !== 'gold').reduce((a, l) => a + l.qty, 0);
+    const banked = addToBag(next.banked, rest, Infinity).bag;
+    next = { ...next, banked: { ...banked, gems: banked.gems + gems } };
+  }
+  return next;
+};
 
 /** C-C: elders felled over all runs played (the events list holds one step only). */
 let eldersFelled = 0;
@@ -542,11 +561,14 @@ if (CACHES) {
         let opened = 0;
         let keptItems = 0;
         for (let i = 0; i < RUNS; i++) {
+          closedItems = 0;
           const run = playRun(i + 1, round, 500, xp, [], [], true, true, undefined, { mobs: true, life: true, caches });
           value += bagValue(run.banked);
-          opened += (run.caches?.kept ?? []).reduce((a, l) => a + l.qty, 0); // items the caches paid this run
-          if (run.status === 'dead') dead++;
-          keptItems += run.events.filter((e) => e.t === 'caches_kept').reduce((a, e) => a + (e.t === 'caches_kept' ? e.items : 0), 0);
+          opened += closedItems;
+          if (run.status === 'dead') {
+            dead++;
+            keptItems += closedItems;
+          }
         }
         return { dead: dead / RUNS, value: value / RUNS, opened: opened / RUNS, kept: keptItems / RUNS };
       };

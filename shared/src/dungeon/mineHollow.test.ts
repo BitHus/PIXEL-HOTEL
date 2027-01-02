@@ -136,10 +136,11 @@ describe('BIG-MINE-1 LANTERN HOLLOW: in the run', () => {
       r = tapCell(r, h.chest, 12);
       expect(r.dig!.kinds[h.chest]).toBe('');
       expect(r.events.filter((e) => e.t === 'hollow_chest')).toHaveLength(1);
-      // Leave: every drop is swept into the bag; the chest's items are there, and no gem or gold came from the hollow.
+      // SAVE 95: it goes closed into the bag at home, its sure items inside; nothing of it in the run bag or on the floor.
+      expect(r.events.filter((e) => e.t === 'chest_found')).toMatchObject([{ chest: 'mine_hollow', loot: MINE_HOLLOW_CHEST }]);
       r = step({ ...r, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'leave' }], 0, seededRng(2));
       const got = [...bagLoot(r.bag), ...bagLoot(r.banked)];
-      for (const l of MINE_HOLLOW_CHEST) expect(got.filter((g) => g.item === l.item).reduce((n, g) => n + g.qty, 0), l.item).toBeGreaterThanOrEqual(l.qty);
+      expect(got.filter((g) => MINE_HOLLOW_CHEST.some((l) => l.item === g.item))).toEqual([]);
       expect(r.bag.gems + r.bag.gold).toBe(0);
     }
   });

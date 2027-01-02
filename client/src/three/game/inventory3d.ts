@@ -12,7 +12,7 @@ import {
   roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
   BASIC_TOOL, GEAR_PIECES, isBasicTool, isWeaponId, ownedHandWeapons, ownedWeapon, wieldedWeapon, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
   SOUTH_BEACH_ROOM_ID, type GearId, type HandSlot,
-  type Sized, type ClosedFind, type SurpriseTier, findStacks, SURPRISE_TIER_RANK,
+  GEMS_GAIN_ID, type Sized, type ClosedFind, type SurpriseTier, findStacks, SURPRISE_TIER_RANK,
 } from '@pixel-hotel/shared';
 import { findIconUrl, openFindCard } from '../../ui/findCard.ts';
 import { setRunBagExtra } from '../../ui/runBar.ts';
@@ -430,6 +430,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let finds: readonly ClosedFind[] = [];
   let wardrobe: Readonly<Record<string, number>> = {};
   function lookInside(key: string): void {
+    toast.clear?.(); // its 'in your bag' line has an Open button too
     openFindCard({
       ui: h.ui,
       stacks: () => findStacks(finds),
@@ -439,8 +440,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return opened;
       },
       owned: () => new Set(Object.keys(wardrobe).filter((id) => (wardrobe[id] ?? 0) > 0)),
-      nameOf: itemName,
-      iconOf: anyItemIconUrl,
+      nameOf: (id) => (id === GEMS_GAIN_ID ? 'Gems' : itemName(id)),
+      iconOf: (id) => (id === GEMS_GAIN_ID ? pixelIconUrl('payGem') : anyItemIconUrl(id)),
       reduced: prefersReducedMotion,
       sound: (tier) => h.findOpened?.(tier),
     }, key);
@@ -448,7 +449,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   setRunBagExtra((close) => {
     const stacks = findStacks(finds);
     if (stacks.length === 0) return null;
-    return textButton(`Pouches and chests: ${finds.length}`, () => { close(); lookInside(stacks[0]!.key); });
+    return textButton(`Pouches and chests: ${finds.length} (safe)`, () => { close(); lookInside(stacks[0]!.key); });
   });
   /** The dot on the Bag button: a find you have not had the bag open for (this device). */
   const FINDS_SEEN_KEY = 'findsSeen';

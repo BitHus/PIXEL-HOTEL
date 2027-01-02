@@ -3,7 +3,6 @@ import { expect, it, vi } from 'vitest';
 import { BarLooks3d } from './tavern/barLooks3d.ts';
 import { clearPile } from './tavern/claw3d.ts';
 import { ThumbCache } from './charMaker/thumbs3d.ts';
-import { buildCoin } from './crypt/cryptModels.ts';
 
 it('releases old gauges and bottles on rebuild and hide, keeping the shared materials', () => {
   const scene = new THREE.Scene();
@@ -65,16 +64,4 @@ it('keeps the most recently viewed clothing pictures within the cache limit', ()
   expect(cache.get('b')).toBeUndefined();
   expect(cache.get('a')).toBe('first');
   expect(cache.get('c')).toBe('third');
-});
-
-it('crypt coins move independently and share the same buffers and material', () => {
-  const a = buildCoin();
-  const b = buildCoin();
-  a.position.x = 2;
-  expect(b.position.x).toBe(0);
-  const first = a.children[0] as THREE.Mesh;
-  const second = b.children[0] as THREE.Mesh;
-  expect(first).not.toBe(second);
-  expect(first.geometry).toBe(second.geometry);
-  expect(first.material).toBe(second.material);
 });

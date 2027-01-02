@@ -3,21 +3,21 @@
 // spot, so a row of finds opens with the same thumb. It asks the GameAPI to open and grants nothing itself. A run stands still behind it.
 import './surpriseCard.css';
 import './findCard.css';
-import { containerSheet, firstSurprise, type FindStack, type GrantedSurprise, type SurpriseTier } from '@pixel-hotel/shared';
+import { containerSheet, firstSurprise, type FindStack, type OpenedFind, plainSheet, type SurpriseTier } from '@pixel-hotel/shared';
 import { holdWorld } from './confirmBuy.ts';
 import { el, onShadeTap, textButton } from './dom.ts';
 import { type IconName, pixelIconUrl } from './pixelIcons.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { cardLines, contentRows, mergeLoot, setLine } from './surpriseCardText.ts';
 
-export const findIconUrl = (s: Pick<FindStack, 'source' | 'tier'>): string => pixelIconUrl(`surprise_${s.source.carrier}_${s.tier}` as IconName);
+export const findIconUrl = (s: Pick<FindStack, 'carrier' | 'tier'>): string => pixelIconUrl(`surprise_${s.carrier}_${s.tier}` as IconName);
 
 export interface FindCardHooks {
   ui: HTMLElement;
   /** What is closed in the bag now, best first. */
   stacks(): readonly FindStack[];
   /** Opens these through the GameAPI and brings the bag up to date; empty = refused (they are still in the bag). */
-  open(ids: number[]): Promise<readonly GrantedSurprise[]>;
+  open(ids: number[]): Promise<readonly OpenedFind[]>;
   /** Clothing ids the player owns (a diamond gives a piece you still miss). */
   owned(): ReadonlySet<string>;
   nameOf(id: string): string;
@@ -28,15 +28,17 @@ export interface FindCardHooks {
 
 /** The chances on the closed card; the first ever holds fixed things. Pure. */
 export function findOdds(s: FindStack, owned: ReadonlySet<string>, nameOf: (id: string) => string) {
-  const lines = s.first
-    ? firstSurprise(s.source.mode).loot.map((l) => ({ item: l.item, p: 1, mean: l.qty, min: l.qty, max: l.qty }))
-    : containerSheet(s.source.mode, s.tier, { owned, ...(s.extra ? { extraFloorRoll: true } : {}) });
+  const lines = s.plain
+    ? plainSheet(s.plain, { extra: s.extra, spore: s.spore === true })
+    : s.first
+    ? firstSurprise(s.source!.mode).loot.map((l) => ({ item: l.item, p: 1, mean: l.qty, min: l.qty, max: l.qty }))
+    : containerSheet(s.source!.mode, s.tier, { owned, ...(s.extra ? { extraFloorRoll: true } : {}) });
   return contentRows(lines, nameOf);
 }
 
 /** What was NEW or a spare in a row of openings: judged against the bag from before the first one that held it. Pure. */
-export function hadBefore(opened: readonly GrantedSurprise[]) {
-  const first = (id: string): GrantedSurprise | undefined => opened.find((o) => o.loot.some((l) => l.item === id));
+export function hadBefore(opened: readonly OpenedFind[]) {
+  const first = (id: string): OpenedFind | undefined => opened.find((o) => o.loot.some((l) => l.item === id));
   return { seen: (id: string): boolean => first(id)?.seenBefore.includes(id) ?? true, owned: (id: string): boolean => first(id)?.ownedBefore.includes(id) ?? false };
 }
 
@@ -145,7 +147,7 @@ export function openFindCard(h: FindCardHooks, key: string): void {
       list.append(li);
     });
     const before = opened[0]!.ownedBefore;
-    const set = setLine(s.source.theme, (id) => before.includes(id), loot);
+    const set = s.source && setLine(s.source.theme, (id) => before.includes(id), loot);
     const rest = h.stacks();
     const same = rest.find((o) => o.key === s.key);
     const next = same ?? rest[0];

@@ -166,9 +166,12 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
 /** MINE FLOOR TALLY: the value of what entered the bag (loot events) and the tally bonuses among it. */
 function countValue(out: MineSimResult, events: DungeonRun['events']): void {
   for (const e of events) {
-    if (e.t === 'loot') out.items[e.item] = (out.items[e.item] ?? 0) + e.qty;
-    if (e.t === 'loot' && isMaterialId(e.item)) out.value += getMaterialType(e.item).baseValue * e.qty;
-    else if (e.t === 'tally_bonus' && isMaterialId(e.item)) {
+    // SAVE 95: a lantern chest goes home closed: its contents count the same.
+    for (const l of e.t === 'loot' ? [e] : e.t === 'chest_found' ? e.loot : []) {
+      out.items[l.item] = (out.items[l.item] ?? 0) + l.qty;
+      if (isMaterialId(l.item)) out.value += getMaterialType(l.item).baseValue * l.qty;
+    }
+    if (e.t === 'tally_bonus' && isMaterialId(e.item)) {
       out.tallyBonuses += 1;
       out.tallyValue += getMaterialType(e.item).baseValue * e.qty;
     }

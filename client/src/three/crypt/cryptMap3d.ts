@@ -1,6 +1,6 @@
 // 3D crypt floor view: the DungeonMap (shared/src/dungeon) as INSTANCED floor tiles and wall blocks (only walls that touch the floor),
 // wall torches (instanced brackets and flames), props and landmarks by look (cryptModels.ts) MERGED per 8 x 8 block chunk, the stairs
-// down and the chests (lids open on the 'chest' event). Only seen blocks are drawn (FogMemory.seen); the rest stays black. Walls
+// down and the chests (they hop into the bag on the 'chest' event). Only seen blocks are drawn (FogMemory.seen); the rest stays black. Walls
 // between the avatar and the camera sink into the floor as whole walls, eased, with all that hangs on them (cryptLayout.lowWalls, core/riseFall.ts). A small pool of warm point lights goes to the fires nearest
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
 import { calmTint, CANDLE_LIGHT, CANDLE_POOL, CANDLE_WHITE, FIRE_WHITE, MOOD_FIRE_KEEP, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
@@ -239,7 +239,7 @@ export class CryptMap3d {
   private gates: GateRec[] = [];
   private readonly gateGroup = new THREE.Group();
   private readonly stairs = new THREE.Group();
-  private readonly chests = new Map<number, { root: THREE.Group; lid: THREE.Object3D; open: number; cell: number }>();
+  private readonly chests = new Map<number, { root: THREE.Group; cell: number; taken?: number }>();
   private cols = 1;
   private key = '';
   private cutKey = '';
@@ -504,11 +504,12 @@ export class CryptMap3d {
     for (const c of this.chests.values()) this.group.remove(c.root);
     this.chests.clear();
     for (const c of run.chests) {
+      if (c.opened) continue;
       const root = buildChest(c.kind);
       root.position.set(c.x / 32, 0, c.y / 32);
       root.rotation.y = ((cellHash(c.id, 7) % 4) - 1.5) * 0.15;
       this.group.add(root);
-      this.chests.set(c.id, { root, lid: root.getObjectByName('lid')!, open: c.opened ? 1 : 0, cell: Math.floor(c.y / 32) * m.cols + Math.floor(c.x / 32) });
+      this.chests.set(c.id, { root, cell: Math.floor(c.y / 32) * m.cols + Math.floor(c.x / 32) });
     }
     this.key = '';
     this.cutKey = '';
@@ -559,10 +560,12 @@ export class CryptMap3d {
     this.group.add(this.water);
   }
 
-  /** A chest opened: its lid swings up (the loot pop is drawn by the caller). */
-  openChest(id: number): void {
+  /** SAVE 95: a chest goes closed into the bag: it hops to the player while it shrinks, then it is gone. */
+  takeChest(id: number, atOnce: boolean): void {
     const c = this.chests.get(id);
-    if (c && c.open === 0) c.open = 0.001;
+    if (!c) return;
+    if (atOnce) this.removeChest(id);
+    else c.taken ??= 0;
   }
 
   /** A mimic woke: the chest leaves (the enemy view takes its place). */
@@ -891,9 +894,18 @@ export class CryptMap3d {
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
     this.stairLight.intensity = this.stairs.visible ? 1.6 + pulse * 0.8 : 0;
     if (this.stairBeam) this.stairBeam.opacity = 0.24 + pulse * 0.08;
-    for (const c of this.chests.values()) {
-      if (c.open > 0 && c.open < 1) c.open = Math.min(1, c.open + dtS * 4);
-      c.lid.rotation.x = -c.open * 1.9 * (1 - Math.sin(c.open * Math.PI) * 0.08);
+    for (const [id, c] of this.chests) {
+      if (c.taken === undefined) continue;
+      c.taken += dtS / 0.45;
+      if (c.taken >= 1) {
+        this.removeChest(id);
+        continue;
+      }
+      const q = c.taken * c.taken;
+      c.root.position.x += (avatar.x - c.root.position.x) * q * 0.5;
+      c.root.position.z += (avatar.z - c.root.position.z) * q * 0.5;
+      c.root.position.y = Math.sin(c.taken * Math.PI * 0.7) * 0.9;
+      c.root.scale.setScalar(1 - q * 0.85);
     }
   }
 }

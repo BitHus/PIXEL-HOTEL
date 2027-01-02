@@ -1,8 +1,8 @@
 // CRYPT COUNTED CACHES (RESEARCH-PIXELWORLDS-NETHER-FISH-MINE C-A = RESEARCH-PW-NETHERWORLD NW1). A crypt LIFE run counts the floor's
 // CACHES: every chest it starts with (mimics too, so the count never gives one away) plus the breakable that holds the carved chest
-// (cryptLife.ts stash). The HUD shows 'caches n/m'. What an opened cache PAID (its items, never gold or gems) is KEPT when the player
-// dies: on death the bag and the floor's drops keep up to that many of each item, the rest is lost as before. A mimic counts as opened
-// and pays nothing. Pure: no rng, no clock; step.ts calls it (openChest, the stash hook, die, deeper), run.ts withLife starts floor 1.
+// (cryptLife.ts stash). The HUD shows 'caches n/m'. SAVE 95: a cache goes closed into the bag at home, so nothing of it is at risk. `kept` is what
+// caches paid INTO THE RUN BAG in a run started before that: on death the bag and the floor's drops still keep up to that many of each item, the
+// rest is lost as before. A mimic counts as opened and pays nothing. Pure: no rng, no clock; step.ts calls it (openChest, the stash hook, die, deeper), run.ts withLife starts floor 1.
 
 import type { Loot } from './loot.ts';
 
@@ -12,7 +12,7 @@ export interface CacheState {
   /** Caches this floor started with, and how many were opened (or sprung as a mimic). */
   total: number;
   opened: number;
-  /** Items opened caches paid this run (all floors), merged per item: kept on death. */
+  /** A run from before SAVE 95: the items its opened caches paid into the run bag, merged per item: kept on death. New caches add nothing. */
   kept: Loot[];
   /** A floor before this one was left with a cache unopened (the run chest's extra roll is gone; runChest.ts). */
   missed?: true;
@@ -48,9 +48,9 @@ export function allCachesOpen(s: Pick<CacheState, 'total' | 'opened' | 'missed'>
   return s !== undefined && s.missed !== true && s.total > 0 && s.opened >= s.total;
 }
 
-/** A cache opened (or a mimic sprung, loot []): one more opened (never past the total), its items join the kept list. */
-export function openCache(s: CacheState, loot: readonly Loot[]): CacheState {
-  return { ...s, opened: Math.min(s.total, s.opened + 1), kept: mergeItems(s.kept, loot) };
+/** A cache opened (or a mimic sprung): one more, never past the total. */
+export function openCache(s: CacheState): CacheState {
+  return { ...s, opened: Math.min(s.total, s.opened + 1) };
 }
 
 /**

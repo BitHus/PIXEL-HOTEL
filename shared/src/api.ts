@@ -75,7 +75,7 @@ import type { ShopGearId } from './gear.ts';
 import type { MineGearId } from './mineGear.ts';
 import type { GainList } from './gains.ts';
 import type { GrantedSurprise } from './surpriseGrant.ts';
-import type { RunFind } from './closedFinds.ts';
+import type { OpenedFind, RunFind } from './closedFinds.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
 import type { UndoCell } from './blockUndo.ts';
@@ -722,7 +722,7 @@ export interface GameAPI extends RealmGameAPI {
   openMidwinterChest(): Promise<GrantedSurprise | null>;
   /** SAVE 95: opens closed pouches and chests from the bag (Player.closedFinds ids), in order; each one is taken out and paid in one ledger change.
    *  What came out per find; an id that is not there (opened already) is skipped. */
-  openFinds(ids: number[]): Promise<GrantedSurprise[]>;
+  openFinds(ids: number[]): Promise<OpenedFind[]>;
   /** V8: opens a waiting thanks pouch or evening chest (in the tavern only); its things are paid through the ledger in the same step. Null = not there, opened already, or away. */
   openTavernGift(id: number): Promise<GrantedSurprise | null>;
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
