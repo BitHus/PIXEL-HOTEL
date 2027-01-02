@@ -37,15 +37,15 @@ describe('tool tiers', () => {
     for (const id of ['axe', 'shovel', 'can', 'bucket', 'bucket_full', 'broom', 'ladle', 'lantern'] as const) expect(count(id), id).toBeLessThanOrEqual(500);
     for (const [full, lite] of Object.entries(TOWN_TOOLS) as [HeldId, HeldId][]) expect(count(lite), lite).toBeLessThan(count(full) * 0.45);
   });
-  it('keeps one sharp pickaxe drawing, changing only the head material', () => {
+  it.each(['pickaxe', 'axe'])('keeps one sharp %s drawing, changing only the head material', (tool) => {
     const read = (file: string): PNG => PNG.sync.read(fs.readFileSync(path.resolve(import.meta.dirname, '../../assets', file)));
     const baked = new Set(bakeList({}).map((i) => i.out));
     const icons = ['starter', 'copper', 'iron', 'steel'].map((tier) => {
-      const file = `sprites/icons/${tier}_pickaxe.png`;
+      const file = `sprites/icons/${tier}_${tool}.png`;
       expect(baked.has(file)).toBe(false);
       const icon = read(file);
       expect([icon.width, icon.height]).toEqual([32, 32]);
-      const large = read(`sprites/icons64/${tier}_pickaxe.png`);
+      const large = read(`sprites/icons64/${tier}_${tool}.png`);
       expect([large.width, large.height]).toEqual([64, 64]);
       for (let i = 0; i < 64 * 64; i++) {
         const small = Math.floor(i / 128) * 32 + Math.floor((i % 64) / 2);
@@ -53,7 +53,9 @@ describe('tool tiers', () => {
       }
       return icon.data;
     });
-    expect(read('ui/pixel/icons/pickaxe.png').data).toEqual(icons[2]);
+    expect(read(`ui/pixel/icons/${tool}.png`).data).toEqual(icons[2]);
+    const iron = [0x3a4466, 0x5a6988, 0x8b9bb4, 0xc0cbdc];
+    const steel = [0x0099db, 0xc0cbdc, 0x2ce8f5, 0xffffff];
     const shades = new Set<string>();
     for (let i = 0; i < 32 * 32; i++) {
       const pixels = icons.map((data) => data.readUInt32BE(i * 4));
@@ -62,14 +64,17 @@ describe('tool tiers', () => {
       expect(pixels.every((p) => (p & 255) === alpha)).toBe(true);
       if (new Set(pixels).size === 1) continue;
       const x = i % 32, y = Math.floor(i / 32);
-      expect(x >= 11 && y <= 22 && x + y >= 13 && x - y >= 3).toBe(true);
+      expect(tool === 'axe'
+        ? x >= 15 && y >= 5 && y <= 22 && (y <= 10 || x >= 17) && (y <= 13 || x >= 18)
+        : x >= 11 && y <= 22 && x + y >= 13 && x - y >= 3).toBe(true);
       expect(new Set(pixels).size).toBe(4);
+      expect(pixels[3]! >>> 8).toBe(steel[iron.indexOf(pixels[2]! >>> 8)]);
       shades.add(pixels.join());
     }
     expect(shades.size).toBe(4);
   });
   it('bakes other tools from their own shapes', () => {
-    const ids = ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'starter_rod', 'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod', 'starter_axe', 'copper_axe', 'iron_axe', 'steel_axe', 'copper_shovel', 'iron_shovel', 'steel_shovel'];
+    const ids = ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'starter_rod', 'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod', 'copper_shovel', 'iron_shovel', 'steel_shovel'];
     const shapes = bakeList({}).filter((i) => ids.some((id) => i.out.endsWith(`icons/${id}.png`))).map((i) => i.shape);
     expect(new Set(shapes).size).toBe(ids.length);
   });
