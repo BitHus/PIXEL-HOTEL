@@ -54,7 +54,8 @@ describe('tool tiers', () => {
       return icon.data;
     });
     expect(read(`ui/pixel/icons/${tool}.png`).data).toEqual(icons[2]);
-    const copper = [0x3e2731, 0xbe4a2f, 0xd77643, 0xf6757a];
+    const starter = [0x733e39, 0xb86f50, 0xe4a672, 0xead4aa];
+    const copper = [0x733e39, 0xbe4a2f, 0xd77643, 0xe8b796];
     const iron = [0x3a4466, 0x5a6988, 0x8b9bb4, 0xc0cbdc];
     const steel = [0x5a6988, 0x8b9bb4, 0xc0cbdc, 0xffffff];
     const shades = new Set<string>();
@@ -68,8 +69,8 @@ describe('tool tiers', () => {
       expect(tool === 'axe'
         ? x >= 15 && y >= 5 && y <= 22 && (y <= 10 || x >= 17) && (y <= 13 || x >= 18)
         : x >= 11 && y <= 22 && x + y >= 13 && x - y >= 3).toBe(true);
-      expect(new Set(pixels).size).toBe(4);
       const shade = iron.indexOf(pixels[2]! >>> 8);
+      expect(pixels[0]! >>> 8).toBe(starter[shade]);
       expect(pixels[1]! >>> 8).toBe(copper[shade]);
       expect(pixels[3]! >>> 8).toBe(steel[shade]);
       shades.add(pixels.join());

@@ -76,7 +76,7 @@ AXE = """
 COMMON = dict(zip('#showrvd', '181425 5a6988 e4a672 b86f50 733e39 e43b44 a22633 3a4466'.split()))
 HEADS = {
     'starter': '733e39 b86f50 e4a672 ead4aa',
-    'copper': '3e2731 be4a2f d77643 f6757a',
+    'copper': '733e39 be4a2f d77643 e8b796',
     'gold': 'be4a2f f77622 feae34 fee761',  # Preview only, formerly copper.
     'iron': '3a4466 5a6988 8b9bb4 c0cbdc',
     'steel': '5a6988 8b9bb4 c0cbdc ffffff',
