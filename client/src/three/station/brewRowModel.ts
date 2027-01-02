@@ -2,6 +2,23 @@
 import { brewFans, getDrinkType, type BrewCard, type DrinkId, type MaterialId, type SeenMap } from '@pixel-hotel/shared';
 import { shortages, type RecipeInput } from '../../ui/cookingPanel.ts';
 
+/** Only the next tap on the same recipe can spend the last crop. */
+export function brewWarning() {
+  let pending: DrinkId | undefined;
+  return {
+    clear() { pending = undefined; },
+    preview(id: DrinkId) {
+      if (!pending || pending === id) return false;
+      pending = undefined;
+      return true;
+    },
+    tap(id: DrinkId, hint: string) {
+      pending = hint && pending !== id ? id : undefined;
+      return !!pending;
+    },
+  };
+}
+
 /** Describe the usual batch, independent of temporary speed boosts. */
 export function brewPurpose(id: DrinkId, seen: SeenMap): string {
   const d = getDrinkType(id);

@@ -5,6 +5,9 @@
 
 import { BAR_DRINK_MAX_MS, BAR_DRINK_MIN_MS, BAR_PATIENCE_MS, BAR_SPEED_TIP_MS, BAR_SPEED_TIP_RATE, GUEST_SIP_MAX_MS, GUEST_SIP_MIN_MS } from './config.ts';
 import type { GameState } from './gameState.ts';
+import { isDrinkId } from './materials.ts';
+import { stashFor } from './stash.ts';
+import { tapFor } from './taps.ts';
 import { pourTip } from './pour.ts';
 import { addRenown, renownFor } from './renown.ts';
 import { serveQueueMaxFor, trayMaxFor } from './pitcher.ts';
@@ -64,7 +67,7 @@ export function grabAll(state: GameState): { state: GameState; queued: number[];
     ids.push(g.id);
     groups.set(item, ids);
   }
-  const waiting = [...groups];
+  const waiting = [...groups].filter(([item]) => isDrinkId(item) ? tapFor(t0.taps, item) : stashFor(t0.stash, item));
   const group = waiting.find(([, ids]) => ids.length >= 2) ?? waiting[0];
   if (!group) return null;
   const [item, ids] = group;

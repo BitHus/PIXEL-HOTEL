@@ -123,6 +123,21 @@ describe('orders strip, grab all and the serve route (TF-4)', () => {
 
   const guest = (id: number, over: Partial<Guest>): Guest => ({ id, kind: 'chatty', look: {} as Guest['look'], x: 0, y: 0, facing: 'up', path: [], speed: 72, phase: 'order', groupId: id, seat: null, seated: true, tolerance: 1, waitMs: 0, order: { item: 'root_ale', price: 9, coins: 9 }, patienceMs: 50_000, warned: false, talkInMs: 0, sipInMs: 0, reaction: null, ...over });
 
+  const turnips = [{ pieceUid: 2, slot: 0, dish: 'roasted_turnip' as const, plates: 2 }];
+
+  it('grabAll skips sold-out groups at both the tap and the food counter', () => {
+    const s = withAle();
+    const guests = [
+      guest(-1, {}), guest(-2, {}),
+      guest(-3, { order: { item: 'roasted_turnip', price: 5, coins: 5 } }),
+    ];
+    const tavern = { ...s.tavern, guests, taps: [], stash: turnips };
+    expect(grabAll({ ...s, tavern })?.queued).toEqual([-3]);
+    expect(grabAll({ ...s, tavern: { ...tavern, stash: [] } })).toBeNull();
+    const pair = [guests[2]!, guest(-4, { order: guests[2]!.order }), guests[0]!];
+    expect(grabAll({ ...s, tavern: { ...s.tavern, guests: pair, stash: [] } })?.queued).toEqual([-1]);
+  });
+
   it('grabAll skips an urgent single when two other guests want the same item', () => {
     const s = withAle();
     const guests = [
@@ -130,7 +145,7 @@ describe('orders strip, grab all and the serve route (TF-4)', () => {
       guest(-2, { patienceMs: 20_000 }),
       guest(-3, { patienceMs: 10_000, order: { item: 'roasted_turnip', price: 5, coins: 5 } }),
     ];
-    const round = grabAll({ ...s, tavern: { ...s.tavern, guests } })!;
+    const round = grabAll({ ...s, tavern: { ...s.tavern, guests, stash: turnips } })!;
     expect(round.item).toBe('root_ale');
     expect(round.queued).toEqual([-2, -1]);
     expect(grabAll(round.state)?.queued).toEqual([-3]); // a single still works when no pair remains
@@ -140,7 +155,7 @@ describe('orders strip, grab all and the serve route (TF-4)', () => {
     const s0 = withAle();
     const guests = [guest(-1, { patienceMs: 30_000 }), guest(-2, { patienceMs: 20_000 }), guest(-3, { patienceMs: 40_000 }), guest(-4, { patienceMs: 10_000, order: { item: 'roasted_turnip', price: 5, coins: 5 } })];
     guests.push(guest(-5, { patienceMs: 60_000, order: { item: 'roasted_turnip', price: 5, coins: 5 } }));
-    const s: GameState = { ...s0, tavern: { ...s0.tavern, guests } };
+    const s: GameState = { ...s0, tavern: { ...s0.tavern, guests, stash: turnips } };
     const r = grabAll(s)!;
     expect(r.item).toBe('roasted_turnip'); // the most urgent order
     expect(r.queued).toEqual([-4, -5]);

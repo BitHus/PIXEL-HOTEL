@@ -371,6 +371,20 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   };
   // SLOT + BAG for food (27 Dec): the four slots of ONE counter with your own bag under them, the same hands as at the taps.
   const hatchIds = () => stashPieces(h.items(), store.view.roomId).map(i => i.uid);
+  // Keep the pressed recipe button through guest ticks. Only orders that reserve plates affect the stove.
+  let stoveKey = '';
+  const refreshStove = () => {
+    const v = store.view;
+    const key = JSON.stringify([
+      stoveRequest, stoveEvent, store.player.materials, store.player.seen, store.skills, recipeViewer()?.recipes,
+      stageOpen('mill'), stageOpen('land'), stageOpen('cravings') && v.craved, garden?.available(),
+      v.cooks, v.brews, hatchIds(), v.lastLoaded, v.stash, v.stash.map(s => stashStockFor(v, s.dish)),
+    ]);
+    if (stoveKey === key) return;
+    stoveKey = key;
+    cooking.refresh(store.player);
+    cooking.setCooks(v.cooks);
+  };
   const isCounter = (uid: number): boolean => h.items().some(i => i.uid === uid && getFurnitureType(i.typeId).foodCounter === true);
   let counter: number | null = null;
   const counterCards = (uid = counter) => (uid === null ? [] : stashCards([uid], store.view.stash));
@@ -439,7 +453,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   let menuRows: MenuRowView[] = [];
   const openOrders = (): Guest[] => store.view.guests.filter((g) => g.phase === 'order' && g.order);
   const drawMenu = (): void => {
-    menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps, ordersStrip(store.view));
+    menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps, ordersStrip(store.view, null, store.skills));
     showVarietyLine(menu.el, menuRows);
     h.decorateMenu?.(menu.el, menuRows);
     const glance = houseGlance({ ...store.view, craved: stageOpen('cravings') ? store.view.craved : [] }, Date.now(), store.skills);
@@ -534,7 +548,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const strip = createOrdersStrip(ui, {
     onChip: (id) => {
       // A card can outlive a delivery or a refill. Use the current tickets, never the state at pointerdown.
-      const chips = ordersStrip(store.view);
+      const chips = ordersStrip(store.view, null, store.skills);
       const ticket = chips.find(c => c.guestId === id);
       if (ticket && needsTapRefill(ticket, chips, store.view.taps)) return tp.openTaps();
       h.serveTap(id);
@@ -646,8 +660,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const request = ++stoveRequest;
       stoveEvent = false;
       cooking.setBonus(prepBonus(h.items(), h.room(), uid, store.skills));
-      cooking.refresh(store.player);
-      cooking.setCooks(store.view.cooks);
+      refreshStove();
       cooking.open(uid, ingredient);
       panels.show('cooking');
       if (recipe) cooking.focusRecipe(recipe);
@@ -655,7 +668,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       void api.getMidwinter().then((v) => {
         if (request !== stoveRequest || !v.open || panels.open !== 'cooking' || cooking.stoveUid !== uid) return;
         stoveEvent = true;
-        cooking.refresh(store.player);
+        refreshStove();
       }).catch(() => {});
     },
     lastBatch: (food) => lastDish.get(food),
@@ -718,14 +731,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       for (const c of store.view.cooks) cooked.note(c.stoveUid, `${c.food}:${c.readyAt}`, { food: c.food, qty: c.qty });
       for (const b of store.view.brews) brewed.note(b.barrelUid, `${b.drink}:${b.readyAt}`, b.drink);
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
-      const chips = ordersStrip(store.view, pouringId);
+      const chips = ordersStrip(store.view, pouringId, store.skills);
       readyGuests = chips.filter(c => c.state === 'ready').map(c => c.guestId);
       strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name, taps: store.view.taps, makes: orderMakes(chips, store.view, store.inv.materials, recipeViewer()) }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax, h.mixedTickets?.()); // D22: the big tray's sockets
       if (panels.open === 'brewing') brewing.refresh(store.inv.materials);
-      if (panels.open === 'cooking') {
-        cooking.refresh(store.player);
-        cooking.setCooks(store.view.cooks);
-      }
+      if (panels.open === 'cooking') refreshStove();
       if (panels.open === 'station') station.refresh(store.player, store.view.works);
       if (panels.open === 'taps') drawTaps();
       if (panels.open === 'stash') drawStash();

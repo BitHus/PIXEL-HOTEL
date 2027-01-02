@@ -94,7 +94,6 @@ export function createOrdersStrip(
   const moreEl = el('button', 'orders-more');
   moreEl.type = 'button';
   let page = 0;
-  let pageSize = 0;
   let redraw: (() => void) | undefined;
   let heldGuest: number | null = null;
   moreEl.addEventListener('click', e => {
@@ -146,7 +145,6 @@ export function createOrdersStrip(
       wasLearning = learning;
       delivery = learning ? followingGuest(delivery, allChips) : null;
       root.classList.toggle('learn', learning);
-      if (allChips.length !== lastChips.length) page = 0;
       lastChips = allChips;
       redraw = () => strip.sync(allChips, tray, learn, trayPerfect, trayMaxNow, mixedTickets);
       root.hidden = allChips.length === 0 && tray.length === 0;
@@ -192,8 +190,7 @@ export function createOrdersStrip(
         trimFor = layout;
       }
       const cap = learning ? ORDERS_LEARN_CAP : phone ? Math.max(1, fit - trim) : (CHIP_CAP[size] ?? 7);
-      if (pageSize !== cap || page * cap >= allChips.length) page = 0;
-      pageSize = cap;
+      if (page * cap >= allChips.length) page = 0;
       const { chips, targets } = visibleOrders(allChips, cap, mixedTickets, page);
       const hidden = allChips.length - chips.length;
       moreEl.hidden = hidden === 0;

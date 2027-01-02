@@ -1,8 +1,20 @@
 import { brewCards } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
-import { brewOrder, brewPurpose, missingLine } from './brewRowModel.ts';
+import { brewOrder, brewPurpose, brewWarning, missingLine } from './brewRowModel.ts';
 
 const cards = brewCards({ carrot: 3, turnip: 1 });
+
+it('asks again after inspecting another drink or tapping a missing recipe', () => {
+  const warning = brewWarning();
+  const tap = () => warning.tap('root_ale', 'Last turnip');
+  expect(tap()).toBe(true);
+  expect(warning.preview('carrot_cider')).toBe(true);
+  expect(tap()).toBe(true);
+  warning.clear();
+  expect(tap()).toBe(true);
+  expect(tap()).toBe(false);
+  expect(tap()).toBe(true);
+});
 
 it('compares brew uses and only names a customer after meeting them', () => {
   const seen = { 'regular:hob_wicket': { count: 1, firstSeenAt: 0 } };

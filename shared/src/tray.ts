@@ -5,7 +5,9 @@
 // matching mug on the tray carries exactly ONE mug there, never the whole stack. The ORDERS STRIP data (one chip per open order)
 // is made here too, so the client only draws it.
 
-import { BAR_PATIENCE_MS, BAR_PATIENCE_WARN_MS, GUEST_PATIENCE_MS, GUEST_PATIENCE_WARN_MS, TRAY_MAX } from './config.ts';
+import { BAR_PATIENCE_MS, BAR_PATIENCE_WARN_MS, GUEST_PATIENCE_WARN_MS, TRAY_MAX } from './config.ts';
+import { guestPatienceOf } from './skillRules.ts';
+import type { Bonuses } from './stats.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import type { Guest, TavernState } from './tavern.ts';
@@ -80,15 +82,15 @@ export interface OrderChip {
  * SV1: a waiting guest's patience as the marks show it: `frac` = patience left 0..1 of the guest's full patience (bar guests have their own,
  * shorter one), `warn` = at or under the warning mark (the guest calls out). One source for the orders strip and the 3D order mark.
  */
-export function guestPatience(g: Pick<Guest, 'patienceMs' | 'kind2'>): { frac: number; warn: boolean } {
+export function guestPatience(g: Pick<Guest, 'patienceMs' | 'kind2'>, skills?: Bonuses): { frac: number; warn: boolean } {
   const bar = g.kind2 === 'bar';
-  const full = bar ? BAR_PATIENCE_MS : GUEST_PATIENCE_MS;
+  const full = bar ? BAR_PATIENCE_MS : guestPatienceOf(skills);
   const ms = Number.isFinite(g.patienceMs) ? g.patienceMs : full;
   return { frac: Math.max(0, Math.min(1, ms / full)), warn: ms <= (bar ? BAR_PATIENCE_WARN_MS : GUEST_PATIENCE_WARN_MS) };
 }
 
 /** The orders strip: one chip per open order, the guest who waits longest first (least patience left). */
-export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue'>, pouringId: number | null = null): OrderChip[] {
+export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue'>, pouringId: number | null = null, skills?: Bonuses): OrderChip[] {
   const have = new Map<MaterialId, number>();
   for (const m of t.tray) have.set(m.item, (have.get(m.item) ?? 0) + 1);
   const open = t.guests.filter((g): g is Guest & { order: NonNullable<Guest['order']> } => g.phase === 'order' && g.order !== null);
@@ -99,7 +101,7 @@ export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue
     const left = riddle ? 0 : (have.get(g.order.item) ?? 0);
     const ready = left > 0;
     if (ready) have.set(g.order.item, left - 1); // one mug serves one guest
-    const p = guestPatience(g);
+    const p = guestPatience(g, skills);
     chips.push({
       guestId: g.id,
       item: g.order.item,
