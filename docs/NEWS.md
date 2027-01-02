@@ -1,3 +1,4 @@
+- Fishing: a quick tap moves the catch box, the rod wins over a player under your finger during a bite, and you can tap a tree on the way to the water. Blocked taps (no way, wall piece, waiting to plant, cancelled dart) now say why.
 - Bag and screens: a tap on food or clothes no longer pushes a stack off a full hotbar, shortcuts have an Off hotbar button, and on a phone an empty slot takes the picked item.
 - M no longer opens the menu behind a card, Escape closes the market from an empty search, and the recipe card answers keys and buttons at once.
 - Wapens, houwelen, bijlen en scheppen in de hand en op de grond hebben nu dezelfde vorm en kleuren als hun nieuwe iconen.
