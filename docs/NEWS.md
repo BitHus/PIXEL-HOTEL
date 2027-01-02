@@ -1,3 +1,5 @@
+- Bag and screens: a tap on food or clothes no longer pushes a stack off a full hotbar, shortcuts have an Off hotbar button, and on a phone an empty slot takes the picked item.
+- M no longer opens the menu behind a card, Escape closes the market from an empty search, and the recipe card answers keys and buttons at once.
 - Wapens, houwelen, bijlen en scheppen in de hand en op de grond hebben nu dezelfde vorm en kleuren als hun nieuwe iconen.
 - 2 Jan (local). The watering can is gone. Crops grow on their own and the bucket still works.
 - 2 Jan (local). New pictures for the other weapons after real ones: winged spear, boar spear, three axes, oak cudgel and two maces.
