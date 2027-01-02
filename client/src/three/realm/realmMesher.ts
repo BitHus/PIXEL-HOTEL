@@ -104,7 +104,7 @@ export function rayBlock(
   d: readonly [number, number, number],
   maxDist: number,
   skip: (x: number, y: number, z: number) => boolean = () => false,
-): { x: number; y: number; z: number; n: [number, number, number] } | null {
+): { x: number; y: number; z: number; n: [number, number, number]; dist: number } | null {
   const p = [Math.floor(o[0]), Math.floor(o[1]), Math.floor(o[2])];
   const step = d.map((v) => (v > 0 ? 1 : -1));
   const tDelta = d.map((v) => (v === 0 ? Infinity : Math.abs(1 / v)));
@@ -113,7 +113,7 @@ export function rayBlock(
   let t = 0;
   while (t <= maxDist) {
     const id = getCell(r, p[0]!, p[1]!, p[2]!);
-    if (inside(r, p[0]!, p[1]!, p[2]!) && id !== AIR && !skip(p[0]!, p[1]!, p[2]!)) return { x: p[0]!, y: p[1]!, z: p[2]!, n };
+    if (inside(r, p[0]!, p[1]!, p[2]!) && id !== AIR && !skip(p[0]!, p[1]!, p[2]!)) return { x: p[0]!, y: p[1]!, z: p[2]!, n, dist: t };
     const a = tMax[0]! < tMax[1]! ? (tMax[0]! < tMax[2]! ? 0 : 2) : tMax[1]! < tMax[2]! ? 1 : 2;
     t = tMax[a]!;
     tMax[a] = tMax[a]! + tDelta[a]!;

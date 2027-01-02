@@ -353,7 +353,7 @@ export class PlantLayer3d {
   }
 
   /** The cell of the plant under a ray, or null (the proxies live in the group's space: the ray is moved there first). */
-  pick(ray: THREE.Raycaster): { c: number; r: number } | null {
+  pick(ray: THREE.Raycaster): { c: number; r: number; distance: number } | null {
     this.group.updateMatrixWorld();
     invGroup.copy(this.group.matrixWorld).invert();
     localRay.ray.copy(ray.ray).applyMatrix4(invGroup);
@@ -362,11 +362,14 @@ export class PlantLayer3d {
     const roots = [...this.views.values()].map((v) => v.root);
     for (const r of roots) r.updateMatrixWorld(true);
     const hit = localRay.intersectObjects(roots, true)[0];
-    let o: THREE.Object3D | null = hit?.object ?? null;
+    if (!hit) return null;
+    let o: THREE.Object3D | null = hit.object;
     while (o && o.userData.cell === undefined) o = o.parent;
     if (!o) return null;
     const v = this.views.get(o.userData.cell as string);
-    return v ? { c: v.c, r: v.r } : null;
+    // The block picker measures in world space, while these plant roots are local.
+    const distance = hit.point.applyMatrix4(this.group.matrixWorld).distanceTo(ray.ray.origin);
+    return v ? { c: v.c, r: v.r, distance } : null;
   }
 
   update(dtS: number, t: number, now: number): void {

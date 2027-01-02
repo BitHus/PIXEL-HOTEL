@@ -6,7 +6,7 @@ import { blockKey, createRoom, type BlockResult, type Room } from '@pixel-hotel/
 const under = { c: 5, r: 5 };
 let plantHit = false;
 const layer = (own: Record<string, unknown> = {}) => new Proxy(own, { get: (t, p) => t[p as string] ?? (() => null) });
-vi.mock('../blocks/blocks3d.ts', () => ({ BlockLayer3d: class { constructor() { return layer({ pick: () => (plantHit ? null : { ...under }), fireCells: () => [] }); } } }));
+vi.mock('../blocks/blocks3d.ts', () => ({ BlockLayer3d: class { constructor() { return layer({ pick: () => (plantHit ? null : { ...under, distance: 5 }), fireCells: () => [] }); } } }));
 vi.mock('../blocks/plants3d.ts', () => ({ PlantLayer3d: class { constructor() { return layer({ pick: () => (plantHit ? { ...under } : null), growSpots: () => [] }); } } }));
 vi.mock('../fx/preciousBeam3d.ts', () => ({ PreciousBeam3d: class { constructor() { return layer(); } } }));
 vi.mock('../blocks/plantMarks3d.ts', () => ({ createPlantMarks3d: () => ({ frame() {} }) }));
@@ -70,6 +70,14 @@ function setup(blocks: string[], o: { far?: boolean; seed?: string } = {}) {
   const arrived = async () => { far = false; me.c.walking = false; arrive?.(); await flush(0); };
   return { play, hits, tap, flush, arrived, me, pointer, room: () => room };
 }
+
+it.each([[6, 'block'], [4, 'plant']] as const)('a tap hits the nearer target when a plant at distance %i overlaps a block at 5', async (distance, expected) => {
+  const { play, room, tap, hits } = setup(['dirt']);
+  play.setRoom({ ...room(), plants: { [blockKey(5, 6)]: { seed: 'turnip_seed', plantedAt: 0, readyAt: 1 } } as never });
+  play.plants.pick = () => ({ c: 5, r: 6, distance });
+  await tap();
+  expect(hits).toEqual([expected]);
+});
 
 it('a short tap out of reach walks there and hits once', async () => {
   const { hits, tap, arrived, flush } = setup(['dirt'], { far: true });
