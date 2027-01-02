@@ -68,7 +68,7 @@
   font-size: 0;
   color: transparent;
   text-shadow: none;
-  background: url('../../assets/ui/close_x.png') center / 31px 31px no-repeat;
+  background: url('../../assets/ui/close_x.png') center / 32px 32px no-repeat;
   image-rendering: pixelated;
 }
 

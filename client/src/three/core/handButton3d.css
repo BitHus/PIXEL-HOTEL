@@ -62,9 +62,9 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
 :root[data-size='phone'] #ui#ui .orders-strip {
   bottom: calc(var(--bottom-clear) + 40px);
 }
-/* On phones the hand stands above the 64px cards. */
+/* On phones the hand clears the everyday cards with their 32px seat badges. */
 :root[data-size='phone'] #ui:has(.orders-strip:not([hidden]) .orders-chip) .hb3d-room > .hb3d-main {
-  bottom: calc(var(--bottom-clear, 85px) + 104px);
+  bottom: calc(var(--bottom-clear, 85px) + 40px + var(--order-card-height, 64px));
 }
 
 /* ---------- look ---------- */

@@ -56,7 +56,7 @@
 #ui .town-map .tw-pin.kind-fountain { min-width: calc(36px * var(--tw-pin, 1)); }
 /* A stall's pin: its own plain sign board (townMap3d.ts boardUrl; the outline is in the picture), over the drawn awning. */
 #ui .town-map .tw-dot { width: 24px; height: 27px; image-rendering: pixelated; background-repeat: no-repeat; background-size: 100% 100%; filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.45)); }
-#ui .town-map .tw-dot.tw-chest { background: url('../../assets/ui/icons/surprise_chest_gold.png') center / contain no-repeat; }
+#ui .town-map .tw-dot.tw-chest { width: 32px; height: 32px; background: url('../../assets/ui/icons/surprise_chest_gold.png') center / contain no-repeat; }
 #ui .town-map .tw-stage .tw-dot { transform: translateY(calc(-9px * var(--tw-pin, 1))); }
 #ui .town-map .tw-stage .tw-pin:not(:disabled):active .tw-dot { transform: translateY(calc(-9px * var(--tw-pin, 1))) scale(0.9); }
 #ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }

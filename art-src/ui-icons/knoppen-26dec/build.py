@@ -163,7 +163,8 @@ def bake(group, name):
 # in place: the HUD set (fx/hudCharms3d.ts)
 HUD = ('worlds build firststeps account packs glass fish run_potion run_food lantern sign_open sign_shut run_leave punch jump dodge more sleep heart').split()
 PAINTED = 'chat map help sort'.split()
-TOOLS = 'pickaxe axe sword hammer rod shovel act_down act_use'.split()
+# The axe and pickaxe are drawn by iconen1-01jan/pickaxes.py.
+TOOLS = 'sword hammer rod shovel act_down act_use'.split()
 TAB_SHEET = {'quest': 'quest', 'journal': 'journal', 'workshop': 'workshop', 'house': 'house', 'hat': 'hat'}  # a tab and its Menu tile are one picture
 TAB_HUD = 'worlds packs glass fish heart'.split()
 TAB_BAKE = 'bricks chair coin food hammer pot potion sprout sword wood'.split()
