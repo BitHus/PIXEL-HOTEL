@@ -17,6 +17,17 @@ function mine(kinds: (MineBlockId | '')[], cols = kinds.length, start = 0) {
 }
 
 describe('optional mine ore pair', () => {
+  it('counts and highlights missing mithril only with a steel pick', () => {
+    const run = mine(['', 'mithril']);
+    run.bag = bag('coal');
+    const visible = new Set([1]);
+    expect(canProspect(run)).toBe(false);
+    expect(nextProspect(run, visible)).toBeNull();
+    run.player.minesMithril = true;
+    expect(canProspect(run)).toBe(true);
+    expect(nextProspect(run, visible)).toBe(1);
+  });
+
   it('counts carried ore types once and ignores currency, furniture, filler and empty slots', () => {
     const haul = bag('stone', 'clay', 'dirt', 'coal', 'coal');
     haul.slots.push({ kind: 'furniture', typeId: 'lamp' }, { kind: 'material', id: 'iron_ore', qty: 0 });
