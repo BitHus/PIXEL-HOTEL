@@ -9,7 +9,7 @@ import { blockLook, type BlockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
 import { findMaterial, findModel } from '../blocks/findModels3d.ts';
 import { gemShapeCached, gemShapeOf } from '../blocks/gemShapes.ts';
-import { shapeGeometry, type ShapeKind } from '../blocks/shapeGeo.ts';
+import { shapeGeometry } from '../blocks/shapeGeo.ts';
 import { stairGeometry } from '../blocks/stairGeo.ts';
 import { toyBodyMaterial, toyFlameMaterial, toyModel } from '../blocks/toyModels3d.ts';
 import { bakedCarryModel } from '../tavern/carryModels3d.ts';
@@ -109,13 +109,15 @@ function miniSkin(src: THREE.BufferGeometry, top: boolean): THREE.BufferGeometry
   return out.scale(MINI, MINI, MINI).translate(0, DROP_BLOCK_W / 2 + 0.01, 0);
 }
 const miniGeos = new Map<string, readonly [THREE.BufferGeometry, THREE.BufferGeometry]>();
-function miniGeo(id: string): readonly [THREE.BufferGeometry, THREE.BufferGeometry] {
-  const shape = roomMeshKind(id, blockShapeOf(id));
+/** The body (sides and bottom) and the top of a small block, shared by every block of that shape. Exported for the test. */
+export function miniGeo(id: string): readonly [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const own = roomMeshKind(id, blockShapeOf(id));
+  const shape = own === 'full' ? null : own;
   const gem = shape ? null : gemShapeOf(id);
   const key = shape ?? gem ?? 'cube';
   let g = miniGeos.get(key);
   if (!g) {
-    const src = shape === 'stairs' ? stairGeometry() : shape ? shapeGeometry(shape as ShapeKind) : gem ? gemShapeCached(gem) : new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W);
+    const src = shape === 'stairs' ? stairGeometry() : shape ? shapeGeometry(shape) : gem ? gemShapeCached(gem) : new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W);
     miniGeos.set(key, (g = [miniSkin(src, false), miniSkin(src, true)]));
   }
   return g;

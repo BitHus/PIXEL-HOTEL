@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { dropModel, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
+import { DROP_BLOCK_W, miniGeo, dropModel, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
 import { itemColor } from '../core/itemColor.ts';
-import { DRINK_TYPES, FOOD_TYPES } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, DRINK_TYPES, FOOD_TYPES } from '@pixel-hotel/shared';
 import { CROP_MODEL_IDS } from '../blocks/cropModels3d.ts';
 
 describe('drop shapes (what a ground drop looks like)', () => {
@@ -33,6 +33,21 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(b.max.y, id).toBeLessThan(0.45);
       expect(b.max.x - b.min.x, id).toBeLessThan(0.5);
     }
+  });
+  it('2 JAN: a plain block falls as a whole cube, a shaped one in its own shape, in two parts', () => {
+    const tris = (id: string): number => miniGeo(id).reduce((n, g) => n + g.getIndex()!.count / 3, 0);
+    for (const id of ['dirt', 'stone', 'brick', 'glass', 'obsidian', 'quartz']) {
+      expect(tris(id), id).toBe(12);
+      const b = new THREE.Box3();
+      for (const g of miniGeo(id)) b.union(new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute));
+      for (const size of b.getSize(new THREE.Vector3()).toArray()) expect(size, id).toBeCloseTo(DROP_BLOCK_W, 3);
+      expect(miniGeo(id)[1].getIndex()!.count / 3, id).toBe(2); // the top face
+    }
+    for (const shape of ['stairs', 'fence', 'slab', 'pane'] as const) {
+      const t = BLOCK_TYPES.find((b) => b.shape === shape);
+      if (t) expect(miniGeo(t.id)[0], shape).not.toBe(miniGeo('dirt')[0]);
+    }
+    expect(miniGeo('hearthstar')[0]).not.toBe(miniGeo('dirt')[0]); // the legendary frame
   });
   it('2 JAN: a drink or a dish falls as the one you serve, without its shadow helper', () => {
     for (const { id } of [DRINK_TYPES[0]!, FOOD_TYPES[0]!]) {
