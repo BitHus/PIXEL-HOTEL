@@ -254,7 +254,11 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     search.setAttribute('aria-label', `Search ${v.sign}`);
     search.autocomplete = 'off';
     search.value = query;
-    search.addEventListener('keydown', (e) => e.stopPropagation());
+    // Typing is no walking; Escape clears the text first (the browser), and on an empty field closes the stall.
+    search.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape' && !search.value) h.panels.close();
+    });
     const list = el('div', 'stall-list');
     const fill = (): void => {
       query = search.value;

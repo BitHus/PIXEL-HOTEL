@@ -22,7 +22,7 @@ function sheet<T>(parent: HTMLElement, label: string, cls: string, away: T): { b
   let settle!: (v: T) => void;
   const done = new Promise<T>((r) => { settle = r; });
   const close = (v: T): void => {
-    if (!shade.isConnected || performance.now() - born < TAP_GUARD_MS) return;
+    if (!shade.isConnected) return;
     window.removeEventListener('keydown', onKey, true);
     shade.remove();
     if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
@@ -34,7 +34,9 @@ function sheet<T>(parent: HTMLElement, label: string, cls: string, away: T): { b
     e.stopImmediatePropagation();
     close(away);
   };
-  onShadeTap(shade, () => close(away));
+  onShadeTap(shade, () => {
+    if (performance.now() - born >= TAP_GUARD_MS) close(away);
+  });
   window.addEventListener('keydown', onKey, true);
   box.append(el('h2', 'panel-title plate', label));
   shade.append(box);

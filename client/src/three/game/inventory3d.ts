@@ -289,12 +289,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   async function pinQuick(id: string): Promise<void> {
     if (reserving) await reserving;
     if ([...toolAt.values()].includes(toolKey(id))) return;
-    setQuick(id);
     const visible = row;
     const tools = h.toolSlots?.() ?? [];
     const reserve = tools.length;
     const tool = tools.findIndex(t => t.id === toolKey(id));
     const need = (tool < 0 ? reserve + 1 : reserve - tool) - visible.filter(v => !v).length;
+    // A full bar only makes room for something you use from it (a tool, your pet): a tap on food or clothes never moves a stack.
+    if (need > 0 && !isCompanionPet(id) && !stacks.some(e => e.id === id && e.kind === 'tool')) return;
+    setQuick(id);
     if (need > 0) {
       const targets = visible.map((v, i) => v && i !== selected ? i : -1).reverse().filter(i => i >= 0);
       reserving = (async () => {
@@ -484,7 +486,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const r = run();
       if (r) return runTap(r, rendered[index] ?? null);
-      if (mouse.matches && drawer.movePicked(index)) return;
+      if (drawer.movePicked(index)) return;
       // L2c: a pet on the hotbar: a tap lets it out or puts it away (it never goes into the hand), on the square too: it follows you there.
       const pet = rendered[index];
       if (pet && h.companion && isCompanionPet(pet.id)) return void equip(pet);
@@ -614,6 +616,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     equip: e => void equip(e),
     quick: e => pinQuick(e.id),
     slots: () => rendered,
+    isQuick: id => (id === quickId || beside.includes(id)) && rendered.some(s => s?.id === id),
     clearQuick: e => {
       if (beside.includes(e.id)) setBeside(beside.filter(x => x !== e.id));
       else if (e.id !== quickId) {

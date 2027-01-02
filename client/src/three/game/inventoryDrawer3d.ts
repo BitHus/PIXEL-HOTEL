@@ -56,6 +56,8 @@ export interface InventoryDrawerHooks {
   quick(e: InvEntry): Promise<void>;
   slots(): readonly (InvEntry | null)[];
   clearQuick(e: InvEntry): void;
+  /** A temporary shortcut on the bar (food, clothes, a second tool): it has no saved slot, so 'Off hotbar' uses clearQuick. */
+  isQuick(id: string): boolean;
   action(e: InvEntry): string | null;
   /** TOOLS 21 DEC: where a tool that has no use here works, or null. */
   toolNote?(e: InvEntry): string | null;
@@ -326,6 +328,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       acts.append(b);
     }
     if (e.hotbar !== null) acts.append(button('Off hotbar', 'Take it off the hotbar (back into the bag)', () => h.toBag(e)));
+    else if (h.isQuick(e.id)) acts.append(button('Off hotbar', 'Take it off the hotbar', () => h.clearQuick(e)));
     else if (hotbarable(e) && e.bagSlot) acts.append(button('Hotbar', 'Put it on the hotbar', () => h.use(e, false)));
     if (e.kind === 'find') {
       // No heart, no hotbar, no drop: it only opens.
@@ -433,7 +436,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         if (e.kind === 'find') return h.card(e.id); // SAVE 95: a tap shows the chances and the Open button
         if (equip) h.equip(e);
         else if (hotbarable(e)) h.use(e, twice);
-        else void h.quick(e).then(drawSlots);
+        else void h.quick(e).then(() => { drawSlots(); drawInfo(); });
       });
       return c;
     };
