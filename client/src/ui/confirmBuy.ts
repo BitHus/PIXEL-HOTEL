@@ -176,6 +176,8 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
         answer = count === 1 ? true : 'more';
         one.setAttribute('aria-pressed', String(count === 1));
         many.setAttribute('aria-pressed', String(count === batch));
+        one.classList.toggle('primary', count === 1);
+        many.classList.toggle('primary', count === batch);
         showBand(total);
         showSlip(total);
         yes.textContent = `Buy ${count} for ${total}`;

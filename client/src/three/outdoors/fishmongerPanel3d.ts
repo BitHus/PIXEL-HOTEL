@@ -13,6 +13,7 @@ import { gemImg, iconBox, panelShell, priceTag, tabBar } from '../../ui/panelShe
 import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { holdToasts } from '../../ui/toastHold.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -81,6 +82,7 @@ export function tradeQuestions(t: FishTrade): BuyQuestion[] {
 export function setupFishmongerPanel(h: FishmongerPanelHooks) {
   const { api, ui, panels } = h;
   const shell = panelShell(ui, 'fishmonger', 'Fishmonger');
+  panels.onChange(() => holdToasts(shell, panels.open === 'fishmonger'));
   let tab: Tab = 'sell';
   let rows: FishRow[] = [];
   let bag: Partial<Record<MaterialId, number>> = {};
@@ -411,8 +413,12 @@ export function setupFishmongerPanel(h: FishmongerPanelHooks) {
     const line = el('p', 'fm-said', said);
     line.setAttribute('role', 'status');
     shell.body.replaceChildren(...(said ? [line] : []), ...(tab === 'sell' ? sellTab() : tab === 'bait' ? baitTab() : gearTab()));
+    shell.strip.replaceChildren();
+    if (tab !== 'sell' || !rows.some(r => r.why !== 'heart')) return;
     const lines = sellAllLines(bulkFishRows(rows));
-    shell.strip.replaceChildren(...(tab === 'sell' && rows.some(r => r.why !== 'heart') ? [priced('Sell all · ' + fishCount(lines), fishSaleGems(lines), 'primary fm-all', sellAll)] : []));
+    shell.strip.append(lines.length
+      ? priced('Sell all · ' + fishCount(lines), fishSaleGems(lines), 'primary fm-all', sellAll)
+      : button('Choose fish', 'quiet fm-choose', sellAll));
   }
 
   panels.add('fishmonger', shell.el, () => {
