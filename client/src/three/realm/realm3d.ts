@@ -1849,6 +1849,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   const input = createRealmInput3d({
+    pointerClock: () => performance.now() / 1000,
+    slideTree: (at, hit): boolean => trees.slide(at, hit),
+    releaseTree: (): void => trees.release(),
     foundPairs: () => foundPairs,
     stairStock: async (id) => ((await api.getInventory()).materials[id] ?? 0) > 0,
     plantAt: (ray) => plants.pickPlant(ray),
@@ -2065,43 +2068,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     return out.sort((a, b) => a.d - b.d);
   }
 
-  // HOLD ON AND SLIDE (owner 1 Jan): one held finger goes from tree to block to tree, one target at a time, each at its own beat.
-  /** The held finger is on the trees (where it is; walked = the stick or keys moved meanwhile). */
-  let treeHold: { at: Screen; walked: boolean } | null = null;
   const pressTree = (at: Screen, hit: Parameters<typeof trees.press>[1]): boolean => {
     if (!trees.press(at, hit)) return false;
-    treeHold = { at, walked: false };
+    input.startTree(at);
     return true;
   };
-  function slideHold(at: Screen): void {
-    if (treeHold || input.punchHeld) {
-      if (trees.slide(at, input.pick(at))) {
-        input.dropHold();
-        treeHold = { at, walked: false };
-        return;
-      }
-      if (treeHold) {
-        treeHold.at = at;
-        if (input.slideIn(at)) {
-          trees.release();
-          treeHold = null;
-        }
-        return;
-      }
-    }
-    input.move(at);
-  }
-  /** Walking with the stick or keys lets the tree go; once they rest, what is under the finger is next. */
-  function walkHold(): void {
-    if (!treeHold) return;
-    if (input.steering) {
-      treeHold.walked = true;
-      trees.release();
-    } else if (treeHold.walked) {
-      treeHold.walked = false;
-      slideHold(treeHold.at);
-    }
-  }
 
   return {
     get active(): boolean {
@@ -2239,12 +2210,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (bareHand && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
       return (!bareHand && pressTree(at, hit)) || input.press(at);
     },
-    move: (at: Screen) => slideHold(at),
-    release: (at: Screen, tap: boolean, cancelled?: boolean) => {
-      treeHold = null;
-      trees.release();
-      input.release(at, tap, cancelled);
-    },
+    move: input.move,
+    release: input.release,
     /** 'Move with: Both': a short tap by the stick thumb walks there. */
     tapWalk: (at: Screen) => input.tapWalk(at),
     turn: (d: 1 | -1) => cam.turn(d),
@@ -2274,7 +2241,6 @@ export function setupRealm3d(h: Realm3dHooks) {
         void lanterns.sync();
       }
       clock = t;
-      walkHold();
       const aimed = respawning ? null : input.frame(dt);
       spirit.update(dt);
       watering.rain(skyNow?.state.weather ?? null, apiNow()); // FV7 + LW7: rain waters the open plants (the API checks the weather)

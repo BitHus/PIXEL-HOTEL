@@ -5,11 +5,11 @@
 //   apex 1.3 blocks, gravity, coyote, buffer; walking off a ledge falls); in the air with a block tool and the stick idle, Action places
 //   under the feet once they clear the cell (the tower move, one per jump);
 // - the HOTBAR TOOL acts: the empty hand punches, a block places on the tapped FACE (the exact ghost: its shape and facing, red with a
-//   refusal tag, dim when out of reach), a seed plants on the tapped block. A press on a block in reach acts AT ONCE and holding repeats
+//   refusal tag, dim when out of reach), a seed plants on the tapped block. A fist press on a block in reach acts at once and holding repeats
 //   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell; FV5: a
 //   seed finger plants a row, one seed per new free top it slides over);
 // - HOLD TO BREAK (owner 1 Jan; replaces the 23 Dec touch aim): with a block in the hand a press on a block shows the ghost (at once);
-//   letting go places it, sliding off draws the line. Holding still BREAK_AFTER_MS breaks that block like the fist (same beat, drops, sweep)
+//   a short tap places it, sliding early draws a line. Holding still BREAK_AFTER_MS breaks that block like the fist (same beat, drops, sweep)
 //   and that press never places. Finger and mouse alike;
 // - the ACTION button (or E / F) acts on THE ONE yellow target in front (shared pickTarget), holding repeats;
 // - LOOK AROUND (24 Dec): a drag that starts where a press does nothing (out of reach, the sky) moves the view; it eases back on a walk;
@@ -132,6 +132,8 @@ export const toolKind = (tool: string | null): RealmToolKind => (tool === null ?
 export const handTool = (kind: RealmToolKind): boolean => kind === 'bucket' || kind === 'can';
 
 export interface RealmInputHooks {
+  slideTree?(at: Screen, hit: Face | null): boolean;
+  releaseTree?(): void;
   stairStock(id: BlockId): Promise<boolean>;
   canvas: HTMLCanvasElement;
   toast: Toast;
@@ -155,6 +157,8 @@ export interface RealmInputHooks {
   lockProblem?(): RealmProblem | null;
   /** The frame clock (s). */
   clock(): number;
+  /** Seconds at pointer delivery, even between animation frames. */
+  pointerClock?(): number;
   /** True during the auto-hop pause after a place (clock s). */
   hopPaused(now: number): boolean;
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
@@ -203,7 +207,7 @@ export interface RealmInputHooks {
 }
 
 interface Held {
-  kind: 'punch' | 'place' | 'plant';
+  kind: 'pending' | 'punch' | 'place' | 'plant';
   cell: RealmCell;
   face: Face;
   anchor: Screen;
@@ -213,8 +217,7 @@ interface Held {
   sweep?: SweepQueue;
   /** LAND HOLD (place / plant presses): the out-of-reach cell the finger slid to; the avatar walks closer, the beat acts on arrival. */
   far?: FarTarget;
-  /** TOUCH AIM: a block that is shown but not placed yet; `aim` = held long enough, the ghost follows the finger until it lets go. */
-  pending?: { face: Face };
+
   /** The stick or keys walked while this punch was held: it aims again once they let go. */
   walked?: boolean;
 }
@@ -238,7 +241,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let lastSown = -Infinity;
   let roofFacing: number | undefined;
   let previewFacing: number | undefined;
-  let held: Held | null = null;
+  let held: Held | { kind: 'tree'; anchor: Screen; walked?: boolean } | null = null;
   /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
   let press: { at: Screen; acted: boolean; look?: Screen } | null = null;
   let actionHeld = false;
@@ -283,17 +286,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (on && e.pointerType === 'mouse') hover = { x: e.clientX, y: e.clientY };
   });
   h.canvas.addEventListener('pointerleave', () => (hover = null));
-  // TOUCH AIM: capture, so the kind of pointer is known before core/input.ts hands the press over. A second finger (a pinch) or a press
-  // the browser takes away drops a block that was only being shown.
-  let touch = false;
-  const dropPending = (): void => {
-    if (held?.pending) held = null;
-  };
-  h.canvas.addEventListener('pointerdown', (e) => {
-    touch = e.pointerType !== 'mouse';
-    dropPending();
+  h.canvas.addEventListener('pointerdown', () => {
+    if (held?.kind === 'pending') endHold();
   }, { capture: true });
-  h.canvas.addEventListener('pointercancel', dropPending, { capture: true });
+  h.canvas.addEventListener('pointercancel', endHold, { capture: true });
 
   const body = (): RealmBody | null => h.walker()?.body ?? null;
   const feet = (): RealmCell | null => {
@@ -665,7 +661,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const v = moveInput();
     const was = steering;
     steering = v.m > 0;
-    if (held?.pending && (steering || w.walking)) held = null;
+
     const jump = jumpPressed;
     jumpPressed = false;
     if (!steering && !jump && (motion === null || motionIdle(motion))) {
@@ -793,22 +789,13 @@ export function createRealmInput3d(h: RealmInputHooks) {
     drainSeedRow();
     const now = h.clock();
     if (actionHeld && now - lastAction >= REPEAT_MS / 1000 && !h.busy()) actOnTarget(true);
-    if (held?.far) return reachStep(held, now);
-    if (held?.kind === 'punch') {
-      if (steering) {
-        held.walked = true;
-        return;
-      }
-      if (held.walked) {
-        held.walked = false;
-        aimAgain(held);
-      }
-    }
-    if (!held || held.kind === 'place' || now - lastRepeat < REPEAT_MS / 1000 || h.busy()) return;
+    if (!held || held.kind === 'tree' || held.kind === 'pending' || held.walked) return;
+    if (held.far) return reachStep(held, now);
+    if (held.kind !== 'punch' || now - lastRepeat < REPEAT_MS / 1000 || h.busy()) return;
     const g = h.grid();
     const f = feet();
     if (!g || !f) return;
-    if (held.kind === 'punch' && held.sweep && h.sweepHit) {
+    if (held.sweep && h.sweepHit) {
       // HOLD AND SWEEP: the block in work until it is gone, then the next swept one; out of reach the avatar walks closer first.
       const t = sweepTarget(held.sweep, sweepLook);
       if (!t || waitingForHold(t, held.at)) return;
@@ -826,10 +813,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return;
     }
     const c = held.cell;
-    if (held.kind === 'punch' && (stopAtPlant(c) || !breakable(g, c.x, c.y, c.z) || waitingForHold(c, held.at))) return;
+    if (stopAtPlant(c) || !breakable(g, c.x, c.y, c.z) || waitingForHold(c, held.at)) return;
     if (!inRealmReach(f, c, h.bonus())) return;
     lastRepeat = now;
-    if (held.kind === 'plant') return; // one seed per press
+
     void h.act('punch', c, null, true);
   }
 
@@ -902,37 +889,128 @@ export function createRealmInput3d(h: RealmInputHooks) {
     return { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
   }
 
-  // Pointer events can arrive before the first movement frame.
-  function cancelMovingPress(): void {
-    if (held?.pending && (steering || h.walker()?.walking || moveInput().m > 0)) held = null;
+  // One gesture for mouse and touch. Only pending can start a placement.
+  // Event          Block in hand                        Fist
+  // Press          Pending preview                      Punch or chop
+  // Hold           Punch a built block, stop on ground  Repeat
+  // Slide early    Start a row (except precious stock)  Sweep or chop
+  // Slide breaking Both hands switch between sweep and chop. A miss leaves the tree silent.
+  // Walk           Drop pending/row. Pause any punch/chop and retarget when walking stops.
+  // Release        Only a short pending tap places once. All states return to idle.
+  // Cancel         Return to idle without acting.
+  function endHold(): void {
+    if (held?.kind === 'tree') h.releaseTree?.();
+    held = null;
   }
 
-  /** HOLD TO BREAK: a resting block-in-hand press turns into a fist's held punch on the pressed block; it places nothing any more. */
-  function breakBeat(): void {
-    const face = held?.pending?.face;
-    if (!held || !face || h.clock() - held.at < BREAK_AFTER_MS / 1000) return;
-    const cell = { x: face.x, y: face.y, z: face.z };
-    const look = sweepLook(cell);
-    if (look !== 'block' && look !== 'precious') return;
-    delete held.pending;
-    held.kind = 'punch';
-    held.cell = cell;
-    held.at = h.clock(); // a precious block counts its own long press from here
-    const b = body();
-    if (b) kept = { t: { ...cell, kind: 'punch', n: face.n }, x: b.x, z: b.z };
-    if (h.sweepHit) held.sweep = startSweep(cell, look);
-    lastRepeat = h.clock() - REPEAT_MS / 1000; // the first hit now
+  const pointerClock = () => h.pointerClock?.() ?? h.clock();
+
+  function startRow(hd: Held, at: Screen): void {
+    if (Math.hypot(at.x - hd.anchor.x, at.y - hd.anchor.y) < SLIDE_PX) {
+      if (sweepLook(hd.cell) === 'precious') {
+        const hit = pick(at);
+        if (!hit || realmKey(hit) !== realmKey(hd.cell)) endHold();
+      }
+      return;
+    }
+    if (tool && isPreciousBlock(tool)) {
+      if (!preciousHinted) h.toast(PRECIOUS_LINE_TOAST);
+      preciousHinted = true;
+      endHold();
+      return;
+    }
+    hd.kind = 'place';
+    hd.at = h.clock();
+    const g = h.grid();
+    if (g) hd.placed.add(realmKey(placeCellOf(placeFace(g, hd.face))));
+    run('place', hd.face, false);
+  }
+
+  /** True when the gesture consumed the event. Otherwise move() handles the existing row or sweep. */
+  function advanceHold(event: 'press' | 'frame' | 'slide' | 'release' | 'cancel', at?: Screen, tap = false): boolean {
+    const hd = held;
+    if (!hd) return false;
+    // A stick/key event can arrive before steer() runs in the next frame.
+    const walking = steering || (event !== 'frame' && moveInput().m > 0) ||
+      (hd.kind === 'pending' && h.walker()?.walking);
+    const early = hd.kind === 'pending' && pointerClock() < hd.at + BREAK_AFTER_MS / 1000;
+    if (event === 'release' || event === 'cancel') {
+      endHold();
+      if (event === 'release' && tap && early && !walking) run('place', hd.face, false);
+      return true;
+    }
+    if (hd.kind === 'plant') return false;
+    if (walking) {
+      if (hd.kind === 'pending' || hd.kind === 'place') endHold();
+      else {
+        if (hd.kind === 'tree') h.releaseTree?.();
+        hd.walked = true;
+        if (at) hd.anchor = at;
+      }
+      return true;
+    }
+    if (hd.kind === 'place') return false;
+    if (early) {
+      if (at) startRow(hd, at);
+      return true;
+    }
+    if (hd.kind === 'pending') {
+      const look = sweepLook(hd.cell);
+      if (look !== 'block' && look !== 'precious') {
+        endHold();
+        return true;
+      }
+      hd.kind = 'punch';
+      hd.at = h.clock(); // precious blocks require their own extra hold
+      const b = body();
+      if (b) kept = { t: { ...hd.cell, kind: 'punch', n: hd.face.n }, x: b.x, z: b.z };
+      if (h.sweepHit) hd.sweep = startSweep(hd.cell, look);
+      lastRepeat = hd.at - REPEAT_MS / 1000;
+    }
+    const resume = hd.walked;
+    hd.walked = false;
+    if (!at && !resume) return false;
+    const point = at ?? hd.anchor;
+    const hit = pick(point);
+    if (h.slideTree?.(point, hit)) {
+      held = { kind: 'tree', anchor: point };
+      return true;
+    }
+    if (hd.kind === 'tree') {
+      // Stop chopping even on a miss. Keep the floor intact between trees.
+      h.releaseTree?.();
+      hd.anchor = point;
+      const look = hit && sweepLook(hit);
+      const f = feet();
+      if (hit && f && (look === 'ripe' || (look === 'block' && hit.y >= f.y))) {
+        const cell = { x: hit.x, y: hit.y, z: hit.z };
+        held = { kind: 'punch', cell, face: hit, anchor: point, at: h.clock(), placed: new Set(), sweep: startSweep(cell, look) };
+      }
+      return true;
+    }
+    if (resume) {
+      hd.anchor = point;
+      aimAgain(hd, hit);
+      return true;
+    }
+    return false;
   }
 
   /** After walking with the stick or keys a held punch takes what is under the finger now, else what is in front; never a precious one. */
-  function aimAgain(hd: Held): void {
+  function aimAgain(hd: Held, under: Face | null): void {
     const g = h.grid(), b = body(), w = h.walker(), f = feet();
-    if (!g || !b || !w || !f || !hd.sweep) return;
-    const takeable = (c: RealmCell | null): c is RealmCell => !!c && inRealmReach(f, c, h.bonus()) && ['block', 'ripe', hd.sweep!.digs ? 'ground' : 'block'].includes(sweepLook(c));
-    const under: RealmCell | null = pick(hd.anchor);
+    if (!g || !b || !w || !f) return endHold();
+    const digs = hd.sweep?.digs ?? (sweepLook(hd.cell) === 'ground');
+    const takeable = (c: RealmCell | null): c is RealmCell => {
+      if (!c || !inRealmReach(f, c, h.bonus())) return false;
+      const look = sweepLook(c);
+      return look === 'block' || look === 'ripe' || (digs && look === 'ground');
+    };
     const next = takeable(under) ? under : pickTarget(g, b, w.facing, 'fist', h.bonus());
-    redirectSweep(hd.sweep, takeable(next) ? next : null, takeable(next) ? sweepLook(next) : 'none');
-    if (takeable(next)) hd.cell = { x: next.x, y: next.y, z: next.z };
+    const target = takeable(next) ? next : null;
+    if (hd.sweep) redirectSweep(hd.sweep, target, target ? sweepLook(target) : 'none');
+    if (target) hd.cell = { x: target.x, y: target.y, z: target.z };
+    else if (!hd.sweep) endHold();
   }
 
   /** The aim box or the ghost is on screen: the guide's mark steps away (realm3d.ts). */
@@ -971,8 +1049,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
       } else if (breakable(g, hv.x, hv.y, hv.z)) target = { x: hv.x, y: hv.y, z: hv.z, kind: 'punch', n: hv.n };
     }
     if (held?.kind === 'punch') target = { ...held.cell, kind: 'punch', n: held.face.n };
-    if (held?.pending) {
-      const face = placeFace(g, held.pending.face);
+    if (held?.kind === 'pending') {
+      const face = placeFace(g, held.face);
       target = { ...placeCellOf(face), kind: 'place', n: face.n };
     }
     tag.hide();
@@ -1078,7 +1156,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       }
       tool = id;
       kept = null;
-      held = null;
+      endHold();
     },
     reset(): void {
       seedRow.length = 0;
@@ -1088,7 +1166,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       bed = null;
       match.clear();
       roofFacing = previewFacing = undefined;
-      held = null;
+      endHold();
       press = null;
       actionHeld = false;
       kept = null;
@@ -1105,13 +1183,13 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     stopSteer(): void {
       seedRow.length = 0;
-      held = null;
+      endHold();
     },
     /** A press: a block in reach acts at once and owns the press; else it may be a tap-walk on release. Always claimed. */
     press(at: Screen): boolean {
       seedRow.length = 0;
       on = true;
-      held = null;
+      endHold();
       press = { at, acted: false };
       const hit = pick(at);
       // W6 POND: while a pond line is out a press is the reel press; a press on the water walks to the bank and casts.
@@ -1150,12 +1228,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
         lastRepeat = h.clock();
         if (h.sweepHit) held.sweep = startSweep(held.cell, sweepLook(held.cell));
       }
-      // On a block the press waits: letting go places, resting breaks (breakBeat). Also a finger and a precious block in the hand
-      // anywhere: a drag must never open its confirmation.
-      const look = does === 'place' && toolKind(tool) === 'block' ? sweepLook(hit) : 'none';
-      if (does === 'place' && toolKind(tool) === 'block' && (touch || (tool && isPreciousBlock(tool)) || look === 'block' || look === 'ground' || look === 'precious')) {
-        held.pending = { face: hit };
-        cancelMovingPress();
+      if (does === 'place' && toolKind(tool) === 'block') {
+        held.kind = 'pending';
+        held.at = pointerClock();
+        advanceHold('press');
         return true;
       }
       if (does === 'place' && g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
@@ -1168,24 +1244,24 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     /** The finger itself slid: a punch moves on to the block under it, a placing finger draws a line (one block per new cell). */
     move(at: Screen): void {
-      cancelMovingPress();
+      if (advanceHold('slide', at)) return;
       if (press && !press.acted && !held) {
         if (!press.look && Math.hypot(at.x - press.at.x, at.y - press.at.y) < TAP_MOVE_PX) return;
         const was = press.look ?? press.at;
         press.look = at;
         return h.camera.pan(at.x - was.x, at.y - was.y);
       }
-      if (!held) return;
+      if (!held || held.kind === 'tree') return;
       const small = Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX;
       // Even a tiny move across an edge interrupts a precious hold. A miss counts too.
       const on = held.sweep ? held.sweep.current : held.cell;
-      if (on && (held.pending || held.kind === 'punch') && waitingForHold(on, held.at)) {
+      if (on && held.kind === 'punch' && waitingForHold(on, held.at)) {
         const target = pick(at);
         if (!target || realmKey(target) !== realmKey(on)) {
           if (held.sweep) {
             held.sweep.current = null;
             held.sweep.currentLook = null;
-          } else if (!held.pending || small) {
+          } else {
             held = null;
             return;
           }
@@ -1193,20 +1269,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       }
       if (small) return;
       const g = h.grid();
-      if (held.pending && tool && isPreciousBlock(tool)) {
-        if (!preciousHinted) h.toast(PRECIOUS_LINE_TOAST);
-        preciousHinted = true;
-        held = null;
-        return;
-      }
-      if (held.pending) {
-        // It slid before it rested: the first block goes down where the finger started and the drag draws its line from there.
-        delete held.pending;
-        held.at = h.clock();
-        if (g) held.placed.add(realmKey(placeCellOf(placeFace(g, held.face))));
-        run('place', held.face, false);
-        return;
-      }
+
       // A placing drag looks past its own new blocks: a row stays on the ground instead of climbing onto the block it just laid.
       const hit = pick(at, held.kind === 'place' ? held.placed : undefined);
       const f = feet();
@@ -1257,32 +1320,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
     get punchHeld(): boolean {
       return held?.kind === 'punch' && !!held.sweep;
     },
-    /** The finger slid from the held punch onto a tree: the trees take over. */
-    dropHold(): void {
-      held = null;
-    },
-    /** The finger slid from a held tree onto a placed block or a ripe crop: punch on there. False = nothing there for a slide. */
-    slideIn(at: Screen): boolean {
-      const hit = pick(at);
-      const look = hit ? sweepLook(hit) : 'none';
-      const f = feet();
-      // A block at floor level is the ground you walk over: sliding from one tree to the next never digs it.
-      if (!hit || !f || (look !== 'ripe' && (look !== 'block' || hit.y < f.y)) || toolKind(tool) !== 'fist') return false;
-      const cell = { x: hit.x, y: hit.y, z: hit.z };
-      held = { kind: 'punch', cell, face: hit, anchor: at, at: h.clock(), placed: new Set(), sweep: startSweep(cell, look) };
-      return true;
+    startTree(at: Screen): void {
+      held = { kind: 'tree', anchor: at };
+      press = null;
     },
     release(at: Screen, tap: boolean, cancelled = false): void {
-      cancelMovingPress();
       const p = press;
-      const shown = held?.pending;
-      held = null;
       press = null;
       if (h.pond?.fishing) h.pond.release();
-      if (shown) {
-        if (!cancelled) run('place', shown.face, false);
-        return;
-      }
+      advanceHold(cancelled ? 'cancel' : 'release', at, tap);
       if (p?.look) h.camera.panEnd();
       if (cancelled || !p || p.acted || p.look || !tap) return;
       const hit = pick(at);
@@ -1333,7 +1379,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       on = true;
       steer(dt);
       airPlace();
-      breakBeat();
+      advanceHold('frame');
       repeat();
       endPicking();
       const t = showGhost();
