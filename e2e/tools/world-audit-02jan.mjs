@@ -74,7 +74,7 @@ const state = () => page.evaluate(async () => {
   return {
     gen: g.gen, seed: g.seed, feet: e.feet, landmarks: e.landmarks().spots, wonder: e.wonder(), solids: g.trunks?.size ?? 0, arrival: e.arrival(),
     spots: S.realmLandmarks(g.gen, g.seed).map((l) => ({ id: l.def.id, x: l.plot.x0 + (l.plot.w >> 1), z: l.plot.z0 + (l.plot.d >> 1), y: S.topSolid(g, l.plot.x0 + (l.plot.w >> 1), l.plot.z0 + (l.plot.d >> 1)) + 1 })),
-    wild: wild?.finds ?? [], ring: wild?.ring ?? null, finds: (await window.__ph3d.api.getRealmFinds())?.finds ?? [], lanterns: e.lanterns().map((l) => l.spot ?? l),
+    wild: wild?.finds ?? [], ring: wild?.ring ?? null, finds: await window.__ph3d.api.getRealmFinds(), lanterns: e.lanterns().map((l) => l.spot ?? l),
     glimmers: S.lanternSpots(g.gen, g.seed), forage: await window.__ph3d.api.getRealmForage(), sites: home?.sites ?? [], giants: trees.filter((t) => t.giant),
     landmark: w4 ? { x: w4.landmark.x, y: Math.min(...w4.landmark.cells.map((c) => c.y)), z: w4.landmark.z } : null, find: w4?.find ?? null, critters: e.critters(), life: e.life(),
   };
