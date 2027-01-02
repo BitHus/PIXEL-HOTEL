@@ -76,7 +76,8 @@ AXE = """
 COMMON = dict(zip('#showrvd', '181425 5a6988 e4a672 b86f50 733e39 e43b44 a22633 3a4466'.split()))
 HEADS = {
     'starter': '733e39 b86f50 e4a672 ead4aa',
-    'copper': 'be4a2f f77622 feae34 fee761',
+    'copper': '3e2731 be4a2f d77643 f6757a',
+    'gold': 'be4a2f f77622 feae34 fee761',  # Preview only, formerly copper.
     'iron': '3a4466 5a6988 8b9bb4 c0cbdc',
     'steel': '5a6988 8b9bb4 c0cbdc ffffff',
 }
@@ -98,7 +99,7 @@ if __name__ == '__main__':
     assets = Path(__file__).resolve().parents[3] / 'client/src/assets'
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else assets / 'sprites/icons'
     for name, rows in [('pickaxe', PICKAXE), ('axe', AXE)]:
-        for tier in HEADS:
+        for tier in ('starter', 'copper', 'iron', 'steel'):
             file = f'{tier}_{name}.png'
             draw(rows, tier).save(out / file)
             if len(sys.argv) == 1:
