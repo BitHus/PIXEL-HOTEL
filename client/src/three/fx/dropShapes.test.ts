@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { DROP_BLOCK_W, miniGeo, dropModel, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { BLOCK_TYPES, DRINK_TYPES, FOOD_TYPES } from '@pixel-hotel/shared';
+import { LOOT_MODEL_IDS, lootModel } from './lootShapes.ts';
 import { CROP_MODEL_IDS } from '../blocks/cropModels3d.ts';
 
 describe('drop shapes (what a ground drop looks like)', () => {
@@ -17,11 +18,42 @@ describe('drop shapes (what a ground drop looks like)', () => {
     expect(dropShapeOf('no_such_item')).toBe('pebble');
   });
   it('28 DEC: the rough jewel of the mine drops in its own colour, not as a sky-blue gem of money', () => {
-    const stone = dropModel('gem', 'ultra_rare').getObjectByName('chunk')!.children[0] as THREE.Mesh;
-    expect('#' + (stone.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(itemColor('gem').toLowerCase());
+    const c = (dropModel('gem', 'ultra_rare').getObjectByName('chunk')!.children[0] as THREE.Mesh).geometry.getAttribute('color');
+    // the stone comes first in the mesh: red well over green, and over blue
+    let [r, g, b] = [0, 0, 0];
+    for (let i = 0; i < 60; i++) { r += c.getX(i); g += c.getY(i); b += c.getZ(i); }
+    expect(r).toBeGreaterThan(g * 2);
+    expect(r).toBeGreaterThan(b);
+  });
+  it('2 JAN: the rough jewel, wood, cloth and bone are their own models: one shared mesh, light, on the ground, every face outwards', () => {
+    expect([...LOOT_MODEL_IDS].sort()).toEqual(['bone', 'cloth', 'crypt_shard', 'crystal', 'gem', 'royal_bone', 'wood']);
+    const geos = new Set<THREE.BufferGeometry>();
+    for (const id of LOOT_MODEL_IDS) {
+      const m = lootModel(id)!;
+      geos.add(m.geometry);
+      expect(lootModel(id)!.geometry, id).toBe(m.geometry);
+      const pos = m.geometry.getAttribute('position');
+      const nor = m.geometry.getAttribute('normal');
+      expect(pos.count / 3, id).toBeLessThanOrEqual(800);
+      const b = m.geometry.boundingBox!;
+      expect(b.min.y, id).toBeGreaterThanOrEqual(-0.002);
+      expect(b.min.y, id).toBeLessThan(0.02);
+      expect(Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), id).toBeGreaterThan(0.28);
+      const [p, q, r, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      let volume = 0;
+      for (let i = 0; i < pos.count; i += 3) {
+        p.fromBufferAttribute(pos, i); q.fromBufferAttribute(pos, i + 1); r.fromBufferAttribute(pos, i + 2); n.fromBufferAttribute(nor, i);
+        volume += p.dot(q.clone().cross(r)) / 6;
+        expect(Number.isFinite(n.length()), id).toBe(true);
+        expect(q.clone().sub(p).cross(r.clone().sub(p)).dot(n), `${id} ${i}`).toBeGreaterThanOrEqual(-1e-7);
+      }
+      expect(volume, id).toBeGreaterThan(0.0005);
+    }
+    expect(geos.size).toBe(LOOT_MODEL_IDS.length);
+    for (const id of ['diamond', 'raw_kroket']) expect(lootModel(id), id).toBeNull();
   });
   it('every model is a group named chunk with at most 4 small meshes, above the ground', () => {
-    for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'stripe_pike', 'pebble_perch', 'no_such_item']) {
+    for (const id of ['dirt', 'planks', 'turnip_seed', 'turnip', 'wood', 'copper_ore', 'gold', 'gem', 'cloth', 'bone', 'royal_bone', 'crystal', 'crypt_shard', 'stripe_pike', 'pebble_perch', 'no_such_item']) {
       const g = dropChunk(id, '#c0a060');
       expect(g.name, id).toBe('chunk');
       let n = 0;
