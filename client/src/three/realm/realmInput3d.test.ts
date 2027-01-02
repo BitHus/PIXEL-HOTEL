@@ -782,6 +782,44 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   });
 }
 
+it.each(['direct', 'tree', 'tree then block', 'tree then walk'])('a %s return protects pressed and swept crop hosts', async route => {
+  const { input, hits, picks, tick, px, plants, grid, hooks, stick } = sweepRow([]);
+  const at = (x: number) => ({ x: px(x), y: 320 });
+  const beat = () => tick(REPEAT_MS + 1);
+  for (const x of [3, 5, 6]) setCell(grid, x, 4, 4, kindIndex(grid, 'planks'));
+  for (const x of [3, 5]) plants[`${x},4,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  hooks.slideTree = (_, hit) => hit?.x === 7;
+  input.press(at(5));
+  expect(picks).toEqual(['5']);
+  input.move(at(3));
+  beat();
+  expect(hits).toEqual(['3']);
+  if (route !== 'direct') {
+    input.move(at(7));
+    input.move(at(7));
+    expect(input.punchHeld).toBe(false);
+  }
+  if (route === 'tree then block') {
+    input.move(at(6));
+    beat();
+  }
+  if (route === 'tree then walk') stick.m = 1;
+  input.move(at(5));
+  stick.m = 0;
+  beat();
+  input.move(at(3));
+  beat();
+  if (route !== 'tree then block') input.move(at(6));
+  beat();
+  expect(hits).toEqual(['3', '6']);
+  input.release(at(route === 'tree then block' ? 3 : 6), false);
+  await Promise.resolve();
+  tick(PICK_REST_S * 1000 + 1);
+  input.press(at(5));
+  expect(hits).toEqual(['3', '6', 'act 5']);
+  input.release(at(5), false);
+});
+
 it('walking while holding over a harvested crop leaves its block intact and allows the next block', () => {
   const { input, hits, picks, tick, px, ripe, stick } = sweepRow([]);
   ripe(4);

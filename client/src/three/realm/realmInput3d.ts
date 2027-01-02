@@ -237,7 +237,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let lastSown = -Infinity;
   let roofFacing: number | undefined;
   let previewFacing: number | undefined;
-  let held: Held | { kind: 'tree'; anchor: Screen; walked?: boolean } | null = null;
+  let held: Held | { kind: 'tree'; anchor: Screen; walked?: boolean; sweep?: SweepQueue } | null = null;
   /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
   let press: { at: Screen; acted: boolean; look?: Screen } | null = null;
   let actionHeld = false;
@@ -1008,7 +1008,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const point = at ?? hd.anchor;
     const hit = pick(point);
     if (h.slideTree?.(point, hit)) {
-      held = { kind: 'tree', anchor: point };
+      held = { kind: 'tree', anchor: point, sweep: hd.sweep };
       return true;
     }
     if (hd.kind === 'tree') {
@@ -1019,7 +1019,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const f = feet();
       if (hit && f && (look === 'ripe' || (look === 'block' && hit.y >= f.y))) {
         const cell = { x: hit.x, y: hit.y, z: hit.z };
-        held = { kind: 'punch', cell, face: hit, anchor: point, at: h.clock(), placed: new Set(), sweep: startSweep(cell, look) };
+        // Leaving a tree redirects the same press, just like walking. Keep its crop history.
+        const sweep = hd.sweep ?? startSweep(cell, look);
+        if (hd.sweep) redirectSweep(sweep, cell, look);
+        held = { kind: 'punch', cell, face: hit, anchor: point, at: h.clock(), placed: new Set(), sweep };
       }
       return true;
     }
