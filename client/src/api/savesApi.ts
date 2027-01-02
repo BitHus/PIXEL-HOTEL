@@ -14,7 +14,8 @@ import type { SavePeek, SaveProblem } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { worldsApi } from './worldsApi.ts';
-import { keepCopy, OTHER_TAB_NOTICE, withImportCopies, writeBackup } from './safeLoad.ts';
+import { keepCopy, OTHER_TAB_NOTICE, saveContent, withImportCopies, writeBackup } from './safeLoad.ts';
+import { beforeCloudText } from './beforeCloud.ts';
 
 export function problemMessage(problem: SaveProblem): string {
   switch (problem) {
@@ -48,8 +49,11 @@ const NOT_KEPT = 'Your current game could not be backed up (storage is full or b
  */
 function keepCurrent(h: LocalGameAPI, importing = false): boolean {
   const text = toSaveText(h.state, h.stamp());
-  const canReplace = !importing || h.storage.get(SAVE_BACKUP_KEY) === null;
-  if ((canReplace && writeBackup(h.storage, text)) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
+  const backup = h.storage.get(SAVE_BACKUP_KEY);
+  // replaceKeeping has already saved the device game unless it changed since its last write.
+  const kept = importing && [beforeCloudText(h.storage), backup].some(old => old !== null && saveContent(old) === saveContent(text));
+  const canReplace = !importing || backup === null;
+  if (kept || (canReplace && writeBackup(h.storage, text)) || keepCopy(h.storage, text, 'running') || h.storage.get(saveKey()) === null) {
     h.pendingBackup = null;
     return true;
   }

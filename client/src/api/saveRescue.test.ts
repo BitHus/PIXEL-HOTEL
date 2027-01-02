@@ -3,7 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
-import { damagedKeys, laterPlay, laterPlayLoaded, recoveryKeys, replaceSave } from './safeLoad.ts';
+import { backBeforeCloud, replaceKeeping } from './beforeCloud.ts';
+import { damagedKeys, keepCopy, laterPlay, laterPlayLoaded, recoveryKeys, replaceSave } from './safeLoad.ts';
 import { recipeViewer } from './recipeViewer.ts';
 import { memoryStorage, SAVE_TAB_KEY } from './saveStorage.ts';
 
@@ -73,6 +74,84 @@ function server(text: string, gate?: Promise<void>) {
   return { w, fetchFn };
 }
 const cfg = { baseUrl: 'https://server.test' };
+
+it('100 cloud/device round trips reuse the undo slot and still save and reopen', () => {
+  const st = memoryStorage({ [saveKey()]: game(10) });
+  let time = 5000;
+  const { api } = LocalGameAPI.open(st, () => ++time);
+  api.confirmStarted();
+  const load = (text: string) => api.importSave(text);
+  const initial = st.data.size;
+  for (let i = 1; i <= 100; i++) {
+    api.state.player.materials.turnip = i;
+    expect(api.save()).toBe(true);
+    expect(replaceKeeping(st, game(100 + i, { turnips: 200 }), load).ok).toBe(true);
+    expect(api.state.player.materials.turnip).toBe(200);
+    expect(api.save()).toBe(true);
+    expect(backBeforeCloud(st, load).ok).toBe(true);
+    expect(api.state.player.materials.turnip).toBe(i);
+    expect(st.data.size).toBeLessThanOrEqual(initial + 1);
+    expect(recoveryKeys().every(k => st.get(k) === null)).toBe(true);
+  }
+  expect(api.save()).toBe(true);
+  expect(LocalGameAPI.open(st, now).api.state.player.materials.turnip).toBe(100);
+}, 30000);
+
+it('100 direct import round trips fit a fixed quota and still save and reopen', () => {
+  const device = game(1000, { turnips: 1 });
+  const st = memoryStorage({ [saveKey()]: device });
+  const quota = device.length * 8;
+  const storage = { ...st, set(k: string, v: string) {
+    let size = k.length + v.length;
+    for (const [key, value] of st.data) if (key !== k) size += key.length + value.length;
+    return size <= quota && st.set(k, v);
+  } };
+  let time = 5000;
+  const { api } = LocalGameAPI.open(storage, () => ++time);
+  api.confirmStarted();
+  for (let i = 0; i < 100; i++) {
+    for (const count of [2, 1]) {
+      const previous = ++time;
+      api.state.player.materials.turnip = previous;
+      expect(api.save()).toBe(true);
+      expect(api.importSave(count === 1 ? device : game(time, { turnips: count })).ok).toBe(true);
+      expect(api.state.player.materials.turnip).toBe(count);
+      const copies = [...st.data].filter(([k]) => k.startsWith(saveKey() + '.')).map(([, v]) => v);
+      expect(copies.length).toBeLessThanOrEqual(5);
+      expect(new Set(copies).size).toBe(copies.length);
+      expect(copies.some(t => JSON.parse(t).state.player.materials.turnip === previous)).toBe(true);
+    }
+  }
+  api.state.player.materials.turnip = 77;
+  expect(api.save()).toBe(true);
+  expect(LocalGameAPI.open(storage, now).api.state.player.materials.turnip).toBe(77);
+}, 30000);
+
+it('a timestamp alone does not consume another recovery slot', () => {
+  const st = memoryStorage();
+  expect(keepCopy(st, game(1))).toBe(true);
+  expect(keepCopy(st, game(2))).toBe(true);
+  expect(st.data.size).toBe(1);
+});
+
+it('full slots protect the latest working game and roll back a failed switch', () => {
+  const st = memoryStorage({ [saveKey()]: game(10), [SAVE_BACKUP_KEY]: game(20, { turnips: 20 }) });
+  const { api } = LocalGameAPI.open(st, now);
+  api.confirmStarted();
+  const keys = recoveryKeys();
+  keys.forEach((k, i) => st.set(k, game(100 + i, { turnips: 100 + i })));
+  api.state.player.materials.turnip = 80;
+  const before = new Map(st.data);
+  const write = st.set;
+  st.set = (k, v) => k !== saveKey() && write(k, v);
+  expect(api.importSave(game(200)).ok).toBe(false);
+  expect(st.data).toEqual(before);
+  st.set = write;
+  expect(api.importSave(game(200)).ok).toBe(true);
+  expect(st.get(keys[4]!)).toBe(before.get(keys[4]!));
+  expect(keepCopy(st, '{broken')).toBe(false);
+  expect(st.get(keys[4]!)).toBe(before.get(keys[4]!));
+});
 
 it('the test save is really read in part', () => {
   expect(readSave(game(1, { partial: true }))).toMatchObject({ ok: true, dropped: 1 });

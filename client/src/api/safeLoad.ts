@@ -40,30 +40,48 @@ export function damagedKeys(): string[] {
   return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
 }
 
-/** Include the first unused key. Overflow is append-only, so a failed import can remove its own tail. */
-export function recoveryKeys(get: SaveStorage['get']): string[] {
-  const keys = damagedKeys();
-  for (let i = 1; ; i++) {
-    const key = `${saveKey()}.rescue${i}`;
-    keys.push(key);
-    if (get(key) === null) return keys;
+/** Only these five slots may be written. Epoch archives also collect old append-only copies. */
+export function recoveryKeys(get?: SaveStorage['get']): string[] {
+  const keys = [...damagedKeys(), `${saveKey()}.rescue1`, `${saveKey()}.rescue2`];
+  if (get) {
+    for (let i = 3; get(`${saveKey()}.rescue${i}`) !== null; i++) keys.push(`${saveKey()}.rescue${i}`);
   }
+  return keys;
 }
 
-/** The first two copies stay. Only unreadable, non-future texts may rotate.
- * A backup can stay in place, but the main save needs a way forward even when the last copy works. */
-export function keepCopy(storage: SaveStorage, text: string, purpose: 'main' | 'backup' | 'free' = 'main'): boolean {
+/** Ignore only the clock in our serialized save header, never timestamps inside the state. */
+export function saveContent(text: string): string {
+  return text.replace(/^(\{"version":\d+,"savedAt":)\d+(?=,"state":\{)/, '$1null');
+}
+
+/** Fill the three original slots first. Keep the first two, reuse the third only if unreadable.
+ * Only a running game may displace a readable rescue, and only the older of two. */
+export function keepCopy(storage: SaveStorage, text: string, purpose: 'main' | 'backup' | 'free' | 'running' = 'main'): boolean {
   const keys = damagedKeys();
-  const all = recoveryKeys(k => storage.get(k));
-  if (all.some((k) => storage.get(k) === text)) return true;
+  const all = recoveryKeys();
+  const wanted = saveContent(text);
+  if (all.some(k => {
+    const old = storage.get(k);
+    return old !== null && saveContent(old) === wanted;
+  })) return true;
   const reusable = (k: string): boolean => {
     const old = storage.get(k);
     return old === null || (old !== storage.get(saveKey()) && (textVersion(old) ?? 0) <= SAVE_VERSION && !readSave(old).ok);
   };
   const last = keys.at(-1)!;
-  const key = keys.find((k) => storage.get(k) === null)
-    ?? (purpose !== 'free' && reusable(last) ? last : undefined)
-    ?? (purpose === 'main' ? all.at(-1) : undefined);
+  let key = keys.find((k) => storage.get(k) === null)
+    ?? (purpose !== 'free' && reusable(last) ? last : undefined);
+  if (!key && (purpose === 'main' || purpose === 'running')) {
+    const rescue = all.slice(keys.length);
+    key = rescue.find(k => storage.get(k) === null) ?? rescue.find(reusable);
+    if (!key && purpose === 'running') {
+      const a = storage.get(rescue[0]!);
+      const b = storage.get(rescue[1]!);
+      if (a !== null && b !== null && [a, b].every(old => (textVersion(old) ?? 0) <= SAVE_VERSION && readSave(old).ok)) {
+        key = savedAtOf(a) <= savedAtOf(b) ? rescue[0] : rescue[1];
+      }
+    }
+  }
   return key !== undefined && storage.set(key, text) && storage.get(key) === text;
 }
 
@@ -205,7 +223,7 @@ export function canUseBackup(storage: SaveStorage): boolean {
 
 /** Undo provisional copies on a failed import. Free space before restoring larger values. */
 export function withImportCopies(storage: SaveStorage, attempt: () => boolean): boolean {
-  const copies = [...recoveryKeys(k => storage.get(k)), SAVE_BACKUP_KEY].map((key) => ({ key, was: storage.get(key) }));
+  const copies = [...recoveryKeys(), SAVE_BACKUP_KEY].map((key) => ({ key, was: storage.get(key) }));
   if (attempt()) return true;
   for (const { key, was } of copies) if (was === null) storage.remove(key);
   for (const { key, was } of copies) if (was !== null && storage.get(key) !== was) storage.set(key, was);
