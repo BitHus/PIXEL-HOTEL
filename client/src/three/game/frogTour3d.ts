@@ -170,6 +170,7 @@ export function createFrogTour3d(h: FrogTour3dHooks) {
     const go = card.kind === 'intro' || card.go;
     h.show({
       who: FROG_NAME, line: card.line, next: go ? "Let's go" : '', more: true, folded,
+      skipLabel: step ? 'Skip' : 'Skip tour',
       onNext: () => {
         if (!s) return;
         if (!step) return set(tourResume(s));

@@ -1,7 +1,7 @@
 // GUIDE NEVER STUCK (28 Dec, first half hour): what the player did before the guide asked counts, and every land step has a way back.
 import { describe, expect, it } from 'vitest';
 import { barrelStateEvents, gardenStateEvents } from './guideBrewWait.ts';
-import { GUIDE_V2_NEW, canDoNow, guideV2Step, parseGuideV2, replayGuideV2, serializeGuideV2, tickGuideV2, type GuideV2State } from './guideV2.ts';
+import { GUIDE_V2_NEW, canDoNow, guideV2Step, parseGuideV2, replayGuideV2, serializeGuideV2, skipWithRest, tickGuideV2, type GuideV2State } from './guideV2.ts';
 import {
   LAND_AWAY_LINE, LAND_BEACH_LINE, LAND_DOOR_TARGET, LAND_PARK_LINE, SEED_STALL_TARGET, WORLDS_TARGET, isFrontDoorTarget, seedTrip, squarePointerAt, travelGuide,
 } from './squareStart.ts';
@@ -44,6 +44,10 @@ describe('done before the guide asked', () => {
 });
 
 describe('the way to the land from every place', () => {
+  it('Skip garden at the door skips the whole garden lesson', () => {
+    const s = run(LANDED.slice(0, -1));
+    expect(skipWithRest(s, 'land_walk').skipped).toEqual(expect.arrayContaining(['land_walk', 'plant_turnip', 'punch', 'harvest_land']));
+  });
   const away = { onSquare: false, inRealm: false, inTavern: false };
   const plant = guideV2Step('plant_turnip')!;
   it('a room without the garden door names the tavern first', () => {

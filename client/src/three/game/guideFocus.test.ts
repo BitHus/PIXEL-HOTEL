@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2CurrentAside, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
 import { DECORATE_AWAY, DECORATE_BUY, decorateHint, decorateLine } from './decorateTarget.ts';
 import { FIRST_GUEST_WAIT_LINE, firstGuestHint } from './firstGuestWait.ts';
-import { orderPrompt, guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, turnipReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { gardenInstruction, inHomeGarden, orderPrompt, guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, turnipReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+
+it('points back to sowing after the last crop was picked during Later', () => {
+  expect(gardenInstruction('harvest_land', true)).toBe('plant_turnip');
+  expect(gardenInstruction('harvest_land', false)).toBe('harvest_land');
+  expect(gardenInstruction('punch', true)).toBe('punch');
+});
+
+it('keeps the garden route active in a wild world', () => {
+  expect(inHomeGarden(true, true)).toBe(false);
+  expect(inHomeGarden(true, false)).toBe(true);
+  expect(inHomeGarden(false, false)).toBe(false);
+});
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {

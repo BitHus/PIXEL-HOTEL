@@ -10,6 +10,12 @@ import { guideV2Step } from './guideV2.ts';
 const go = (s: TourState): TourState => tourResume(s);
 
 describe("Frawg's tour: data", () => {
+  it('offers Later for another fishing attempt and asks only for a mine visit', () => {
+    expect(TOUR_STEPS.find(s => s.id === 'fishing')?.help).toContain('Later');
+    const mine = TOUR_STEPS.find(s => s.id === 'mine');
+    expect(mine?.event).toBe('left:mine');
+    expect(mine?.go).toContain('come back out');
+  });
   it('lines are short, every place, need and credit is real, and the wild world has its three steps', () => {
     const ids = TOUR_STEPS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
