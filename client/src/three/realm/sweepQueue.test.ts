@@ -6,6 +6,16 @@ const c = (x: number, y = 5, z = 0) => ({ x, y, z });
 const k = (p: { x: number; y: number; z: number }) => `${p.x},${p.y},${p.z}`;
 
 describe('hold and sweep queue', () => {
+  it.each(['block', 'ground'] as const)('walking back after harvest cannot target the exposed %s until a new press', (host) => {
+    const q = startSweep(c(0), host);
+    sweepOver(q, c(1), 'ripe');
+    expect(sweepTarget(q, p => p.x === 0 ? 'none' : 'ripe')).toEqual(c(1));
+    expect(sweepTarget(q, () => host)).toBeNull();
+    redirectSweep(q, c(1), host);
+    expect(sweepTarget(q, () => host)).toBeNull();
+    expect(sweepTarget(startSweep(c(1), host), () => host)).toEqual(c(1));
+  });
+
   it.each(['block', 'ground'] as const)('after walking, a fresh pass can resume interrupted and queued %s cells', (look) => {
     const q = startSweep(c(0), look);
     sweepOver(q, c(1), look);

@@ -71,8 +71,11 @@ export function redirectSweep(q: SweepQueue, cell: RealmCell | null, look: Sweep
   q.current = null;
   q.currentLook = null;
   q.queue.length = 0;
-  if (!cell || look === 'precious' || !takes(q, key(cell), look)) return;
-  q.seen.add(key(cell));
+  if (!cell || look === 'precious') return;
+  const k = key(cell);
+  // Walking may resume a ripe crop, but never dig its exposed host in the same press.
+  if (!takes(q, k, look) || (look !== 'ripe' && q.seen.has(k))) return;
+  q.seen.add(k);
   q.current = { x: cell.x, y: cell.y, z: cell.z };
   q.currentLook = look;
 }

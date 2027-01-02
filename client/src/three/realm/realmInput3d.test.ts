@@ -782,6 +782,25 @@ for (const pointerType of ['touch', 'mouse']) for (const tool of [null, 'stone']
   });
 }
 
+it('walking while holding over a harvested crop leaves its block intact and allows the next block', () => {
+  const { input, hits, picks, tick, px, ripe, stick } = sweepRow([]);
+  ripe(4);
+  const crop = { x: px(4), y: 320 };
+  const next = { x: px(5), y: 320 };
+  input.press(crop);
+  expect(picks).toEqual(['4']);
+  stick.m = 1;
+  input.move(crop);
+  tick(REPEAT_MS + 1);
+  stick.m = 0;
+  tick(REPEAT_MS + 1);
+  expect(hits).toEqual([]);
+  input.move(next);
+  tick(REPEAT_MS + 1);
+  expect(hits).toEqual(['5']);
+  input.release(next, false);
+});
+
 it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
   const { input, hits, picks, tick, px, ripe } = sweepRow([]);
   for (const x of [4, 5, 6]) ripe(x);
