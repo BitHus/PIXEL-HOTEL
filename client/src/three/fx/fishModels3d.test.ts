@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { fishCharmParts } from './fishCharms3d.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -29,6 +31,21 @@ describe('the fish models', () => {
 
 describe('in the game', () => {
   beforeAll(putAllFish);
+  // Reference buffers from claude/bundel-30dec. The untextured variants have
+  // sculpted eyes. Only the loaded model wears the painted sunglasses.
+  it('keeps Big tipper lighting and both untextured drawings intact', () => {
+    const normals = fishModel('big_tipper')!.geo.getAttribute('normal').array;
+    expect(createHash('sha256').update(normals).digest('hex')).toBe('7405244a24b81b9b7b04ec0b4284747ba64829cd30291cdb610aa6d1abf53b58');
+    const drawing = (bold: boolean) => {
+      const g = fishCharmParts('big_tipper', undefined, bold).parts[0]!.geo;
+      const hash = createHash('sha256');
+      for (const name of ['position', 'color', 'normal']) hash.update(g.getAttribute(name).array);
+      g.dispose();
+      return hash.digest('hex');
+    };
+    expect(drawing(false)).toBe('0639c36dc476334ca7e592d5dea619dd6967601029795f72b1ab9a05858d50a0');
+    expect(drawing(true)).toBe('5a02f14eb71030fea53edfeca99917015a23473c423d58effa7cd117f300a8f6');
+  });
   /** The light a flank gets (sun + sky), over all triangles that look to that side. */
   const flank = (id: string, side: 1 | -1): number => {
     const { geo } = fishModel(id)!;

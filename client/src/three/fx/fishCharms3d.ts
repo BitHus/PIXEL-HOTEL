@@ -41,7 +41,7 @@ const BUILDS: Readonly<Record<string, Build>> = {
   // eel
   moonscale_eel: { body: 'eel', marks: 'spots', deep: 1.12, fins: 1.35, fin: C.cyan, eye: C.butter },
   pond_loach: { body: 'eel', deep: 1.25, long: 2.5, marks: 'band', whiskers: 1 },
-  grotto_blindfish: { body: 'eel', deep: 1.4, long: 2.3, blind: true, whiskers: 1 },
+  grotto_blindfish: { body: 'eel', deep: 1.4, long: 2.3, eye: C.silver, whiskers: 1 },
   // puffer
   glowgill: { body: 'puffer', marks: 'glow', fins: 1.15 },
   dune_goby: { body: 'puffer', deep: 0.86, long: 1.65, fins: 0.8, fin: C.oak },
@@ -55,7 +55,7 @@ const BUILDS: Readonly<Record<string, Build>> = {
   knightfin: { body: 'perch', deep: 0.9, dorsal: 'plates', tail: 'fan', fin: C.red },
   squire_swordfish: { body: 'pike', long: 2.5, dorsal: 'sail', tail: 'shark', fins: 1.2 },
   cask_carp: { body: 'bream', deep: 0.92, long: 2, marks: 'stripes', tail: 'fork', fin: C.red },
-  big_tipper: { body: 'bream', deep: 0.92, marks: 'scales', tail: 'fan', fins: 1.2, fin: C.green },
+  big_tipper: { raisedEyes: true, body: 'bream', deep: 0.92, marks: 'scales', tail: 'fan', fins: 1.2, fin: C.green },
   rainbow_wrasse: { body: 'bream', deep: 0.74, long: 2, marks: 'aurora', dorsal: 'sail', fins: 1.4 },
   nightsky_betta: { body: 'bream', deep: 0.74, long: 2, marks: 'spots', tail: 'veil', dorsal: 'sail', fins: 1.5 },
 };
@@ -132,6 +132,16 @@ const ROLL: Readonly<Record<FishBody, number>> = { pike: -0.6, bream: -0.3, catf
 
 /** One part: the whole fish with its colours in the corners (`geo` has a colour attribute, so its base colour is white). */
 const parts = (b: Build, k: Ramp, bold = false): Part[] => [{ geo: fishBodyGeometry({ ...b, bold, d: k.d, m: k.m, l: k.l, a: k.a ?? k.l }), c: C.white }];
+
+/** Small leaping fish, head to -x, one unit long. The caller owns the geometry. */
+export function jumpFishGeometry(id: string) {
+  const k = FISH_CHARMS[id] ?? FISH_CHARMS.mudfin!;
+  const geo = fishBodyGeometry({ ...(BUILDS[id] ?? FALLBACK), ...k, a: k.a ?? k.l }, true);
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox!;
+  const scale = 1 / (max.x - min.x);
+  return geo.center().scale(scale, scale, scale);
+}
 
 /** Parts of a fish; unknown ids get the mudfin body in their own ramp. `bold` = the picture version (a dish's icon): a big eye and larger marks. */
 export function fishCharmParts(id: string, fallback?: Ramp, bold = false): { parts: Part[]; roll: number } {

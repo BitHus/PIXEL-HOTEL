@@ -1,4 +1,4 @@
-// THE FISH (30 Dec, owner chose these over the block shapes): one model per species, drawn first as a sheet, shaped by Meshy, the same picture
+// THE FISH: one model per species, drawn first as a sheet, shaped by Meshy and refined in art-src/fish-30dec/round.mjs, the same markings
 // on both flanks (assets/models/fish/<catch id>.glb: 1000 to 1650 triangles, 35 to 65 KB). A file is fetched only when its fish is needed: on the
 // line, on the catch wall, in the tank. Everything that shows a fish asks game/catchShow3d.ts buildFish3d. Until its file is in (or when it
 // cannot be fetched) the fish of fx/fishCharms3d.ts stands in, the one the dishes are made with.
@@ -27,14 +27,15 @@ export const fishLate = (id: string): boolean => fileOf(id) !== undefined && !re
 /** 29 DEC (owner: another colour on each side). The paint is the same left and right, the light was not: a flank and its flat fins look straight
  *  at the sun or straight away from it. Every normal leans to the fish's own back (the plane between its sides), so the flanks get nearly the
  *  same light while back and belly keep their shape. */
-export const SIDE_K = 0.26;
-export function evenSides(geo: THREE.BufferGeometry): void {
+export const SIDE_K = 0.32;
+export function evenSides(geo: THREE.BufferGeometry, id: string): void {
+  const [x, y, z] = id === 'big_tipper' ? [0.7, 0.6, 0.26] as const : [0.85, 0.84, SIDE_K] as const;
   const n = geo.getAttribute('normal');
   if (!n) return;
   const v = new THREE.Vector3();
   for (let i = 0; i < n.count; i++) {
     v.fromBufferAttribute(n, i);
-    v.set(v.x * 0.7, v.y * 0.6 + 0.7, v.z * SIDE_K).normalize();
+    v.set(v.x * x, v.y * y + 0.7, v.z * z).normalize();
     n.setXYZ(i, v.x, v.y, v.z);
   }
 }
@@ -49,7 +50,7 @@ export function onFishIn(f: (id: string) => void): () => void {
 /** Takes the shape and picture of a species in: head to -x, back up, FISH_LONG long, even light on both flanks. */
 export function putFish(id: string, file: THREE.BufferGeometry, map: THREE.Texture | null): void {
   const geo = file.clone().rotateY(Math.PI).scale(FISH_LONG, FISH_LONG, FISH_LONG);
-  evenSides(geo);
+  evenSides(geo, id);
   ready.set(id, { geo, mat: fishShine(new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0 }), shineRank(id)) });
   for (const f of [...watchers]) f(id);
 }

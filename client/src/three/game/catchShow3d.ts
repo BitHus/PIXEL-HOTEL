@@ -13,6 +13,9 @@ import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, type 
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { STAR_RAMP, starParts } from '../fx/findCharms3d.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
+import { CATCH_KEEPSAKES } from '../fx/catchKeepsakes.ts';
+import { KEEPSAKE_SHAPES } from '../fx/keepsakeCharms3d.ts';
+import { mergedFishMesh } from '../fx/fishShowMerge.ts';
 import { evenSides, FISH_LONG, fishModel, loadFish } from '../fx/fishModels3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -60,8 +63,7 @@ export const RANK_MS: Record<Rank, number> = { common: 6000, rare: 7500, ultra_r
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
 /** One fish, everywhere the same: held up, leaping, on the catch wall, in the tank (fx/fishModels3d.ts). Head to -x, lying in the xy plane. Its
- *  file is asked for here too; until it is in, the block fish of the dishes stands in. A non-fish catch (boot, shell) keeps a fish
- *  silhouette in its own icon colours. */
+ *  file is asked for here too. A non-fish catch uses its own keepsake model. */
 export function buildFish3d(id: string, colors: readonly string[]): THREE.Group {
   const g = new THREE.Group();
   const inner = new THREE.Group();
@@ -72,17 +74,34 @@ export function buildFish3d(id: string, colors: readonly string[]): THREE.Group 
     inner.rotation.z = -0.12; // a little nose-up
     return g;
   }
-  if (typeof document !== 'undefined') loadFish(id).catch(() => undefined);
+  const find = CATCH_KEEPSAKES[id];
+  if (!find && typeof document !== 'undefined') loadFish(id).catch(() => undefined);
   const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
-  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback));
+  const { parts, roll } = withCharmDetail(find ? 0.3 : 0.5, () => {
+    if (!find) return fishCharmParts(id, fallback);
+    const shape = KEEPSAKE_SHAPES[find[0]]!;
+    return { parts: shape.parts(find[1]), roll: shape.roll ?? 0 };
+  });
   for (const p of parts) {
-    evenSides(p.geo);
+    if (!find) evenSides(p.geo, id);
     const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
     if (p.s) m.scale.set(...p.s);
     m.userData.ownShape = true; // a model's shape is shared, this one is not
     inner.add(m);
+  }
+  if (find) {
+    inner.rotation.z = roll;
+    const model = mergedFishMesh(g)!;
+    freeFish(g);
+    g.clear();
+    const geo = model.geometry.center();
+    const size = geo.boundingBox!.getSize(new THREE.Vector3());
+    model.scale.setScalar(FISH_LONG / Math.max(size.x, size.y, size.z));
+    model.userData.ownShape = true;
+    g.add(model);
+    return g;
   }
   inner.rotation.z = roll * 0.5; // a little nose-up, like the icon
   inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
@@ -295,11 +314,11 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       const type = c.treasure ? { kind: 'thing', name: c.treasure.name, line: c.treasure.line, icon: { colors: [] as string[] } } : getCatchType(c.id);
       const big = c.rank === 'legendary';
       const rankHex = PALETTE[RANK_COLORS[c.rank]] ?? '#ffffff';
-      // Only a fish is held up; a boot or a bottle is on the card alone (its model would be a fish silhouette).
-      if (type.kind === 'fish') {
+      // Finds keep their own proportions and fit between the raised hands, regardless of fish weights.
+      if (!c.treasure) {
         fishObj = buildFish3d(c.id, type.icon.colors);
-        const k = heldScale(c.id, c.cm);
-        long = heldLong(c.id, c.cm);
+        long = type.kind === 'fish' ? heldLong(c.id, c.cm) : 0.72;
+        const k = long / FISH_LONG;
         hung = hangs(c.id, c.cm);
         mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k - 0.08; // only its lips in the fist: the head shows
         fishObj.scale.setScalar(k);
@@ -404,8 +423,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         // From the hand by its mouth, head up, side to the camera; it swings out and comes to rest.
         root.position.copy(h.hand());
         const swing = still ? 0 : 0.5 * Math.exp(-age / 420) * Math.sin(age / 85) + Math.sin(t * 2.2) * 0.05;
-        fishObj.rotation.set(0, yaw, swing - Math.PI / 2);
-        fishObj.position.set(-mouthAt * Math.sin(swing) * Math.cos(yaw), mouthAt * Math.cos(swing), mouthAt * Math.sin(swing) * Math.sin(yaw));
+        if (now?.id === 'big_tipper') {
+          fishObj.rotation.set(0, yaw, swing - Math.PI / 2);
+          fishObj.position.set(-mouthAt * Math.sin(swing) * Math.cos(yaw), mouthAt * Math.cos(swing), mouthAt * Math.sin(swing) * Math.sin(yaw));
+        } else {
+          // Tip the flank towards the elevated camera. Pivot at the lip even when the camera turns.
+          fishObj.rotation.set(-0.26, yaw, swing - Math.PI / 2, 'YXZ');
+          fishObj.position.set(-mouthAt, 0, 0).applyQuaternion(fishObj.quaternion);
+        }
       } else if (fishObj && now?.treasure) {
         // It turns slowly and breathes; the light round it comes in at once and stays.
         fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 0.9) * 0.6);
@@ -414,9 +439,9 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         if (shaft) shaft.position.set(-Math.sin(yaw) * 0.9, 2.6, -Math.cos(yaw) * 0.9);
         if (shaft) shaft.material.opacity = k * (still ? 1 : 0.8 + Math.sin(t * 2.4) * 0.2) * Math.min(1, (life - age) / 600);
       } else if (fishObj) {
-        // Its side to the camera, a slow sway: the fish is always a fish, never a thin edge.
-        fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35);
-        fishObj.rotation.z = still ? 0 : Math.sin(t * 3) * 0.08;
+        // Show both the rounded back and the markings. Keep bottles and other finds upright.
+        fishObj.rotation.set(now?.cm == null || now.id === 'big_tipper' ? 0 : -0.42, yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35),
+          still ? 0 : Math.sin(t * 3) * 0.08, 'YXZ');
       }
       if (!still && (now?.treasure || now?.trophy) && burst === 0 && age % 1400 < dtMs) {
         burst = 1; // sparks again and again while it is held up
