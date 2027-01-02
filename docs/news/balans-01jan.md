@@ -1,0 +1,1 @@
+- 1 Jan (local). Shop bait now favours larger common fish, Moonlit shrimp costs 3 gems, and crafting the six jewels takes more crystals.
