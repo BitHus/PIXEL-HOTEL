@@ -11,6 +11,13 @@ function fixture(kinds: (MineBlockId | '')[], cols = kinds.length) {
 }
 
 describe('ore survey', () => {
+  it('points to mithril only with a steel pick and stops at the deposit', () => {
+    const { run, lit } = fixture(['', 'mithril', 'iron']);
+    expect(oreTraces(run, lit)).toEqual([]);
+    run.player.minesMithril = true;
+    expect(oreTraces(run, lit)).toEqual([{ item: 'mithril_ore', cell: 1, steps: [1] }]);
+  });
+
   it('offers the closest deposit of each missing kind without changing the map or bag', () => {
     const { run, lit } = fixture(['', 'coal', 'iron', 'stone', '', 'coal'], 3);
     const copy = structuredClone(run);

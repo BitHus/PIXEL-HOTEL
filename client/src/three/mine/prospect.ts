@@ -13,7 +13,7 @@ export function orePair(bag: RunBag): MaterialId[] {
   return pair;
 }
 
-/** Search from the current player cell, allowing ordinary digging but never requiring a steel pick. */
+/** Search from the current player cell through rock the equipped pick can break. */
 function* reachableOres({ player, map, dig }: DungeonRun) {
   if (!dig) return;
   const { cols, rows } = map;
@@ -33,7 +33,7 @@ function* reachableOres({ player, map, dig }: DungeonRun) {
     const kind = dig.kinds[cell];
     if (kind) {
       const block = getMineBlock(kind);
-      if (block.hard || block.unbreakable) continue;
+      if ((block.hard && !player.minesMithril) || block.unbreakable) continue;
       if (block.drop && ores.has(block.drop.item)) yield { cell, item: block.drop.item };
     } else if (map.blocks[cell] !== 'floor') continue;
     if (cell % cols > 0) visit(cell - 1);
@@ -74,7 +74,7 @@ export function nextProspect(run: DungeonRun, visible: ReadonlySet<number>): num
     const kind = run.dig.kinds[cell];
     if (!kind) continue;
     const block = getMineBlock(kind);
-    if (block.hard || !block.drop || !ores.has(block.drop.item) || pair.includes(block.drop.item)) continue;
+    if ((block.hard && !run.player.minesMithril) || !block.drop || !ores.has(block.drop.item) || pair.includes(block.drop.item)) continue;
     const at = digCellCenter(cell, run.map.cols);
     if (Math.hypot(at.x - run.player.x, at.y - run.player.y) <= reach) candidates.add(cell);
   }
