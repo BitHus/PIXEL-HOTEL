@@ -61,7 +61,7 @@ const BODIES: Readonly<Record<FishBody, BodyDef>> = {
     st: [[0, 0.0, -0.045, 0.03], [0.05, 0.062, -0.09, 0.055], [0.14, 0.16, -0.165, 0.09], [0.27, 0.255, -0.24, 0.115], [0.42, 0.29, -0.275, 0.12], [0.56, 0.25, -0.24, 0.1], [0.68, 0.16, -0.155, 0.066], [0.77, 0.074, -0.072, 0.036], [0.83, 0.05, -0.05, 0.02]],
   },
   catfish: {
-    long: 2.1, gill: 0.31, eye: [0.13, 0.62, 0.038], rings: 5, dorsal: 'low', dorsalAt: [0.33, 0.54], tail: 'round', tailHalf: 0.125,
+    long: 2.1, gill: 0.31, eye: [0.13, 0.38, 0.038], rings: 5, dorsal: 'low', dorsalAt: [0.33, 0.54], tail: 'round', tailHalf: 0.125,
     st: [[0, 0.02, -0.05, 0.085], [0.05, 0.065, -0.09, 0.14], [0.14, 0.112, -0.122, 0.172], [0.27, 0.145, -0.15, 0.165], [0.42, 0.14, -0.155, 0.13], [0.58, 0.106, -0.118, 0.092], [0.72, 0.07, -0.076, 0.056], [0.87, 0.042, -0.042, 0.022]],
   },
   perch: {
@@ -560,7 +560,7 @@ function finishBody(B: Builder, o: FishSpec, long: number, skinEnd: number, eye:
   if (!o.blind && !o.raisedEyes) {
     const [x, y] = transform(...eye);
     const r = radius * long;
-    const lift = 0.00065 * long;
+    const lift = 0.0018 * long;
     if (jumping) paintDisc(B, skinEnd, x, y, r, lift, BLACK, 8);
     else {
       paintDisc(B, skinEnd, x, y, r, lift, col(o.eye ?? '#feae34'), 14);
@@ -588,7 +588,7 @@ function paintDisc(B: Builder, end: number, x: number, y: number, r: number, lif
     if (Math.min(a[i]!, a[i + 3]!, a[i + 6]!) > x + r || Math.max(a[i]!, a[i + 3]!, a[i + 6]!) < x - r ||
         Math.min(a[i + 1]!, a[i + 4]!, a[i + 7]!) > y + r || Math.max(a[i + 1]!, a[i + 4]!, a[i + 7]!) < y - r) continue;
     const dz = Math.sign(a[i + 2]! + a[i + 5]! + a[i + 8]!) * lift;
-    let poly = [i, i + 3, i + 6].map((j): P => [a[j]!, a[j + 1]!, a[j + 2]! + dz]);
+    let poly = [i, i + 3, i + 6].map((j): P => [a[j]!, a[j + 1]!, a[j + 2]!]);
     for (const distance of planes) {
       const out: P[] = [];
       let p = poly[poly.length - 1]!;
@@ -604,6 +604,10 @@ function paintDisc(B: Builder, end: number, x: number, y: number, r: number, lif
       poly = out;
       if (poly.length < 3) break;
     }
+    // Lift the whole decal towards the upper cheek. A purely lateral offset
+    // slides along the nearly horizontal facets on broad heads.
+    if (poly.length < 3) continue;
+    poly = poly.map(([px, py, pz]): P => [px, py + lift * 0.5, pz + dz]);
     for (let j = 2; j < poly.length; j++) B.tri(poly[0]!, poly[j - 1]!, poly[j]!, color);
   }
 }
