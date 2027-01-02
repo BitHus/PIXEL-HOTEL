@@ -195,7 +195,11 @@ describe('27 Dec: onto South Beach you see the sea', () => {
     const me = rig.toScreen(new THREE.Vector3(at.x / U, 1, at.y / U));
     const sea = rig.toScreen(new THREE.Vector3(at.x / U, 0, ((beachCoast(11.5) + 1) * BUILD_CELL) / U));
     // 1 JAN: your feet stand clear of the town wall behind you (its arch: 3.5 high, front at z -0.2), else you seem to stand on it.
-    expect(rig.toScreen(new THREE.Vector3(at.x / U, 0, at.y / U)).y).toBeLessThan(rig.toScreen(new THREE.Vector3(at.x / U, 3.5, -0.2)).y - 15);
+    const feet = rig.toScreen(new THREE.Vector3(at.x / U, 0, at.y / U));
+    expect(feet.y).toBeLessThan(rig.toScreen(new THREE.Vector3(at.x / U, 3.5, -0.2)).y - 15);
+    // Both gatehouse roofs rise above the arch (beachModels.gate, including the knob).
+    const roof = rig.toScreen(new THREE.Vector3(at.x / U + 2.25, 5.47, -0.8));
+    expect(feet.y).toBeLessThan(roof.y - 15);
     expect(Math.abs(me.x - 180)).toBeLessThan(30);
     expect(me.y).toBeLessThan(700);
     expect(sea.y).toBeGreaterThan(110);

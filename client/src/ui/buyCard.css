@@ -32,7 +32,8 @@
 .buy-band .buy-have { flex: 1 1 120px; }
 .buy-quantities { display: flex; align-items: center; gap: 8px; }
 .buy-quantities .btn { min-width: 44px; min-height: 44px; }
-.buy-quantities .btn[aria-pressed="true"] { outline: 2px solid var(--ui-cream, #ead4aa); }
+/* The paper card sets dark ink, but the unselected quantity stays on oak. */
+#ui .confirm-panel .buy-quantities .btn[aria-pressed="false"] { color: #fff0d8; }
 
 /* Tiles: what you have is a plain line in the card's own column, never a badge over the picture. */
 #ui .tile-hub .shop-card.hub-card .shop-card-own {
