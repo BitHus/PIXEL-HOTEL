@@ -1,5 +1,6 @@
 // AUDIT 27 DEC: quick taps on blocks in rooms. A tap out of reach walked there and did nothing; a second tap inside the cooldown was lost.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PerspectiveCamera } from 'three';
 import { blockKey, createRoom, type BlockResult, type Room } from '@pixel-hotel/shared';
 
 const under = { c: 5, r: 5 };
@@ -48,21 +49,26 @@ function setup(blocks: string[], o: { far?: boolean; seed?: string } = {}) {
     c: { walking: false, heldBagTool: null, strike: () => 60, root: { position: { x: 0, y: 0, z: 0 } } },
     follow: vi.fn((_p: unknown, done: (() => void) | null) => { me.c.walking = true; arrive = done; }),
   };
+  const canvas = Object.assign(new EventTarget(), { getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 780 }) });
+  const camera = new PerspectiveCamera();
+  const pointer = (type: string) => canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, clientX: 1, clientY: 1 }));
   const play = setupBlockPlay3d({
     api: { hitBlock: async () => answer('block'), hitPlant: async () => answer('plant'), getPlayer: async () => ({ gear: {}, materials: {} }) },
-    ui: { dispatchEvent() {} }, parent: {}, canvas: new EventTarget(), me, toast: vi.fn(), popups: { show() {} },
-    rayAt: () => ({ camera: {} }), groundPoint: () => null, items: () => [], roomChanged() {}, bagChanged() {}, busy: () => false,
+    ui: { dispatchEvent() {} }, parent: {}, canvas, me, toast: vi.fn(), popups: { show() {} },
+    rayAt: () => ({ camera }), groundPoint: () => null, items: () => [], roomChanged() {}, bagChanged() {}, busy: () => false,
   } as never);
   play.setRoom(room);
   const flush = (ms: number) => vi.advanceTimersByTimeAsync(ms);
   /** A finger down for `ms`, frames in between. */
   const tap = async (ms = 60) => {
+    pointer('pointerdown');
     play.press({ x: 1, y: 1 });
     for (let i = 0; i < ms; i += 16) { await flush(16); play.update(0.016, 0); }
     play.release();
+    pointer('pointerup');
   };
   const arrived = async () => { far = false; me.c.walking = false; arrive?.(); await flush(0); };
-  return { play, hits, tap, flush, arrived, me, room: () => room };
+  return { play, hits, tap, flush, arrived, me, pointer, room: () => room };
 }
 
 it('a short tap out of reach walks there and hits once', async () => {
@@ -169,9 +175,26 @@ it('pending hold: cancelling during cooldown drops the delayed break', async () 
   expect(hits).toEqual(['block']);
 });
 
-it('leaving a precious room block for empty space cancels the hold even after returning', async () => {
-  const { play, hits, flush } = setup(['hearthstar']);
+it.each([5, 6])('sliding onto a precious block before the hold starts cannot break it (start column %i)', async (start) => {
+  const { play, hits, flush, pointer } = setup(['hearthstar']);
   play.select('stone');
+  under.c = start;
+  pointer('pointerdown');
+  expect(play.press({ x: 1, y: 1 })).toBe(false);
+  for (const c of [6, 5]) {
+    under.c = c;
+    pointer('pointermove');
+  }
+  play.holdPlace({ x: 2, y: 1 });
+  for (let i = 0; i < 1600; i += 16) { await flush(16); play.update(0.016, 0); }
+  expect(hits).toEqual([]);
+});
+
+it('leaving a precious room block for empty space cancels the hold even after returning', async () => {
+  const { play, hits, flush, pointer } = setup(['hearthstar']);
+  play.select('stone');
+  pointer('pointerdown');
+  play.press({ x: 1, y: 1 });
   expect(play.holdPlace({ x: 1, y: 1 })).toBe(true);
   await flush(300);
   for (const c of [6, 5]) {
@@ -185,6 +208,8 @@ it('leaving a precious room block for empty space cancels the hold even after re
 it('HOLD TO BREAK: a precious block needs its own longer hold and is never broken by sliding onto it', async () => {
   const a = setup(['hearthstar']);
   a.play.select('stone');
+  a.pointer('pointerdown');
+  a.play.press({ x: 1, y: 1 });
   a.play.holdPlace({ x: 1, y: 1 });
   for (let i = 0; i < 600; i += 16) { await a.flush(16); a.play.update(0.016, 0); }
   expect(a.hits).toEqual([]);

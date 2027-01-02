@@ -334,7 +334,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (!room || room.id !== before.id) return 'stop';
     }
     const preciousTop = kind === 'hit' && !wasSeed && was.length > 0 && isPreciousBlock(was[was.length - 1]!.id) ? was[was.length - 1]! : null;
-    if (preciousTop && preciousOwn !== `${c},${r},${was.length}`) return holdAt ? 'retry' : 'stop';
+    if (preciousTop && preciousOwn?.key !== `${c},${r},${was.length},${preciousTop.id}`) return holdAt ? 'retry' : 'stop';
     if (preciousTop && performance.now() - pressAt < PRECIOUS_HOLD_MS) {
       preciousWait = true;
       const t = getBlockType(preciousTop.id);
@@ -566,8 +566,22 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   let lineCell = '';
   /** HOLD TO BREAK (owner 1 Jan): this press held still on a block with a block in the hand: it punches like the fist and never places. */
   let breaking = false;
-  /** The precious block this press STARTED on ("c,r,height"): only that one may break; one slid or carried onto never does. */
-  let preciousOwn = '';
+  // Touch can wait for a second finger, then for a stacking tap. Only pointerdown can grant a precious hit.
+  let preciousOwn: { key: string; pointer: number; at: Screen } | null = null;
+  const preciousAt = (s: Screen): string | null => {
+    if (!room || room.kind === 'lakeside') return null;
+    const cell = cellAt(s);
+    if (cell?.on !== 'block') return null;
+    const { c, r } = cell;
+    const stack = blockStack(room, c, r);
+    const top = stack[stack.length - 1];
+    return top && isPreciousBlock(top.id) ? `${c},${r},${stack.length},${top.id}` : null;
+  };
+  h.canvas.addEventListener('pointerdown', (e) => {
+    const at = { x: e.clientX, y: e.clientY };
+    const key = e.isPrimary === false || holdAt ? null : preciousAt(at);
+    preciousOwn = key ? { key, pointer: e.pointerId, at } : null;
+  }, true);
 
   /** A new press on `t`: the first hit comes at once, then again while held. */
   const beginHit = (t: HoldTarget, s: Screen): void => {
@@ -575,7 +589,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     pressAt = performance.now();
     pressNo++;
     pressCell = 'c' in t ? `${t.c},${t.r}` : '';
-    preciousOwn = room && 'c' in t ? `${t.c},${t.r},${blockStack(room, t.c, t.r).length}` : '';
+    if (preciousOwn && preciousAt(s) !== preciousOwn.key) preciousOwn = null;
     pressHit = false;
     owed = null;
     preciousWait = false;
@@ -589,13 +603,14 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const t = holdTargetAt(s);
     // D7: sliding off the toy is no use of it.
     if (toyWait && !(t?.kind === 'block' && t.c === toyWait.c && t.r === toyWait.r)) toyWait = null;
-    if (!t || t.kind !== 'block' || `${t.c},${t.r}` !== pressCell) preciousOwn = '';
+    if (!t || t.kind !== 'block' || `${t.c},${t.r}` !== pressCell) preciousOwn = null;
     if (t && !('c' in t && `${t.c},${t.r}` === pressCell)) pressCell = '';
     if (owed && !(t && 'c' in t && t.c === owed.c && t.r === owed.r)) owed = null;
     if (t) hold.retarget(t);
   };
   /** `cancelled` = a second finger or the system ended the press: a hit that still waited is dropped. */
   const letGo = (cancelled: boolean): void => {
+    preciousOwn = null;
     if (cancelled && holdAt !== null) pressNo++; // invalidate arrival callbacks too
     holdAt = null;
     hold.stop();
@@ -738,6 +753,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     } else tag.hide();
   };
   h.canvas.addEventListener('pointermove', (e) => {
+    if (preciousOwn && preciousOwn.pointer === e.pointerId) {
+      preciousOwn.at = { x: e.clientX, y: e.clientY };
+      if (preciousAt(preciousOwn.at) !== preciousOwn.key) preciousOwn = null;
+    }
     if (e.pointerType === 'mouse') aim = selected !== null ? { x: e.clientX, y: e.clientY } : null;
     else if (aim) aim = { x: e.clientX, y: e.clientY };
   });
@@ -746,6 +765,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     aim = { x: e.clientX, y: e.clientY };
   });
   const aimEnd = (e: PointerEvent): void => {
+    if (preciousOwn?.pointer === e.pointerId) preciousOwn = null;
     if (e.pointerType !== 'mouse') aim = null;
   };
   h.canvas.addEventListener('pointerup', aimEnd);
@@ -754,6 +774,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
 
   function setRoom(next: Room): void {
     if (!room || room.id !== next.id) {
+      preciousOwn = null;
       label.hide();
       undo.clear();
       waiting.length = 0;
@@ -921,7 +942,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A press ended (any): the next hold starts a new line. */
     pressEnded(): void {
-      if (breaking) letGo(true);
+      if (breaking && holdAt !== null) letGo(true);
       breaking = false;
       cardKey = '';
       undo.close();
@@ -929,6 +950,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       lineCells.clear();
     },
     update(dt: number, t: number): void {
+      // Walking or turning the camera can move the block away from a still finger.
+      if (preciousOwn && preciousAt(preciousOwn.at) !== preciousOwn.key) preciousOwn = null;
       hold.tick();
       if (room) {
         const fc = cellOf(me.pos);
