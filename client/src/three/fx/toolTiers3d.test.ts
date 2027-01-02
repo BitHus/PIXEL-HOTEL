@@ -55,7 +55,7 @@ describe('tool tiers', () => {
     });
     expect(read(`ui/pixel/icons/${tool}.png`).data).toEqual(icons[2]);
     const iron = [0x3a4466, 0x5a6988, 0x8b9bb4, 0xc0cbdc];
-    const steel = [0x0099db, 0xc0cbdc, 0x2ce8f5, 0xffffff];
+    const steel = [0x5a6988, 0x8b9bb4, 0xc0cbdc, 0xffffff];
     const shades = new Set<string>();
     for (let i = 0; i < 32 * 32; i++) {
       const pixels = icons.map((data) => data.readUInt32BE(i * 4));

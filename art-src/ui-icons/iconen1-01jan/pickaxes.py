@@ -78,7 +78,7 @@ HEADS = {
     'starter': '733e39 b86f50 e4a672 ead4aa',
     'copper': 'be4a2f f77622 feae34 fee761',
     'iron': '3a4466 5a6988 8b9bb4 c0cbdc',
-    'steel': '0099db c0cbdc 2ce8f5 ffffff',
+    'steel': '5a6988 8b9bb4 c0cbdc ffffff',
 }
 
 
