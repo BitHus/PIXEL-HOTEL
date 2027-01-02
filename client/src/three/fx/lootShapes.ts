@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { Bits, leaning, mix, type P } from './lootBits.ts';
 import { MORE_LOOT } from './lootShapesMore.ts';
+import { RELICS } from './lootRelics.ts';
+import { KITCHEN_LOOT } from './lootKitchen.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
 import type { Cut } from '../mobs/facets.ts';
@@ -285,7 +287,10 @@ function bone(royal: boolean): Bits[] {
   return [out, gold];
 }
 
-const MAKE: Readonly<Record<string, () => Bits[]>> = { gem: jewel, crystal, crypt_shard: cryptShard, wood, cloth, bone: () => bone(false), royal_bone: () => bone(true), ...MORE_LOOT };
+const MAKE: Readonly<Record<string, () => Bits[]>> = {
+  gem: jewel, crystal, crypt_shard: cryptShard, wood, cloth, bone: () => bone(false), royal_bone: () => bone(true),
+  ...MORE_LOOT, ...RELICS, ...KITCHEN_LOOT,
+};
 export const LOOT_MODEL_IDS: readonly string[] = Object.keys(MAKE);
 const made = new Map<string, THREE.BufferGeometry>();
 
