@@ -609,6 +609,7 @@ async function start(): Promise<void> {
     ui, rayAt, pick: (r) => view.pick(r), isBoard: (i) => i.typeId === 'dartboard',
     free: () => !runOn() && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active,
     throwAimed: (i, s) => usables.throwAimed(i, s), tapFallback: (i) => usables.use(i),
+    cancelled: () => toast('Throw cancelled.'),
   });
   // Progress screens (game/progress3d.ts): Workshop, Book, Quests + card, Skills, Packs, first-steps guide, level / xp / gems.
   progress = setupProgress3d({
@@ -780,6 +781,7 @@ async function start(): Promise<void> {
       cueTap(at);
     },
     taken: cueTap,
+    noWay: () => toast('There is no way there.'),
     bubble: (at) => nearCue.bubbleAt(at),
     tapOrderDisc: tavern.tapOrderDisc,
     pourPass: (fn) => tavern.pour.setPassTap(fn),

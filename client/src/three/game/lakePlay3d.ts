@@ -61,7 +61,7 @@ import { freeHeldCopies, showHeld, showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
 import { createOneAtATime, onFreeEscape } from './lineGuards.ts';
 import { createFishLine } from './fishLine3d.ts';
-import { biteRings, bobberPose, castRecovery, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, flightElapsed, lineHum, lineSag, openingMove, OPENING_LEAP_MS, pressCounts, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
+import { biteRings, bobberPose, castRecovery, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, flightElapsed, lineHum, lineSag, openingMove, OPENING_LEAP_MS, pressCounts, queueHold, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createBiteTray } from './biteTray3d.ts';
 import { createFishSpots, createWordPop } from './fishSpots3d.ts';
 import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
@@ -340,7 +340,7 @@ export function setupLake3d(h: Lake3dHooks) {
   // ---------- Fishing ----------
   const bar = createFishTouch(h.ui, {
     onHold(on) {
-      if (session && (!on || pressCounts(session.phase, landedMs))) queue.push({ t: on ? 'press' : 'release' });
+      if (session && (!on || pressCounts(session.phase, landedMs))) queueHold(queue, on);
     },
     onStop: () => stopFishing(),
     onStrain() {
@@ -1394,6 +1394,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (casting || session) stopFishing();
     const seat = pick.seat;
     const index = pick.index;
+    const again = new THREE.Raycaster(ray.ray.origin.clone(), ray.ray.direction.clone()); // the game's ray is reused
     const stand = { x: seat.stand.x * U, y: seat.stand.z * U };
     const path = await api.walk(stand);
     const end = path?.[path.length - 1];
@@ -1401,6 +1402,9 @@ export function setupLake3d(h: Lake3dHooks) {
       toast('There is no way to that bench.');
       return true;
     }
+    // Someone may have sat down while the route was asked for: pick again (the seat beside it, or 'full').
+    const holder = life?.owners()[index];
+    if (holder !== undefined && holder !== -1 && holder !== -2) return tapBench(again);
     bench = { seat, index, sat: false };
     life?.claim(index);
     me.follow([...path, seatPx(seat)], () => {
@@ -1578,9 +1582,9 @@ export function setupLake3d(h: Lake3dHooks) {
         bar.water(true);
         return true;
       }
-      if (casting) return false;
       const i = pickTree(ray, ground);
       if (i === null || regrowLeft(i) !== null) return false;
+      if (casting) stopFishing(); // a tree tapped on the way to the water: chop instead
       hold.start({ kind: 'tree', index: i });
       return true;
     },

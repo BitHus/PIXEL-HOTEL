@@ -31,12 +31,13 @@ function tavern() {
   const pick = vi.fn().mockReturnValue({});
   const throwAimed = vi.fn();
   const tapFallback = vi.fn();
-  setupDartsSwipe3d({ ui: asEl(ui), rayAt: vi.fn(), pick, free: () => true, isBoard: () => true, throwAimed, tapFallback });
-  return { ui, canvas, pick, throwAimed, tapFallback };
+  const cancelled = vi.fn();
+  setupDartsSwipe3d({ ui: asEl(ui), rayAt: vi.fn(), pick, free: () => true, isBoard: () => true, throwAimed, tapFallback, cancelled });
+  return { ui, canvas, pick, throwAimed, tapFallback, cancelled };
 }
 
 it('returning to the press point hides the meter and cancels the drag, while a fresh tap throws', () => {
-  const { ui, canvas, throwAimed, tapFallback } = tavern();
+  const { ui, canvas, throwAimed, tapFallback, cancelled } = tavern();
   finger(canvas, 'pointerdown');
   finger(canvas, 'pointermove', -140);
   expect(ui.children[0]?.hidden).toBe(false);
@@ -45,6 +46,7 @@ it('returning to the press point hides the meter and cancels the drag, while a f
   finger(canvas, 'pointerup');
   expect(throwAimed).not.toHaveBeenCalled();
   expect(tapFallback).not.toHaveBeenCalled();
+  expect(cancelled).toHaveBeenCalledOnce();
   finger(canvas, 'pointerdown');
   finger(canvas, 'pointerup');
   expect(tapFallback).toHaveBeenCalledOnce();

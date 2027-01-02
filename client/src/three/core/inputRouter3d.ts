@@ -188,6 +188,8 @@ export interface InputRouter3dHooks {
   bubble?(at: Screen): Screen | null;
   /** A press a place took for itself (hold to chop, to dig): no tap follows, the near cue still answers it. */
   taken?(at: Screen): void;
+  /** A walk tap found no route. */
+  noWay?(): void;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
   pour: { claims(at: Screen): boolean; onStand?(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
@@ -253,7 +255,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     }
     h.walked();
     rig.acted();
-    void api.walk(p).then((path) => path && me.follow(path, null, ring));
+    // A tap that finds no route says so (a held walk stays silent).
+    void api.walk(p).then((path) => (path ? me.follow(path, null, ring) : ring && h.noWay?.()));
   };
   /** The normal room tap (set where attachInput is wired below); a quick stick tap in a room uses it too (AUDIT 2 DEC). */
   let roomTap: (at: Screen) => void = () => {};
@@ -391,7 +394,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       else if (view.room.kind === 'lakeside') {
         const r = rayAt(at);
         // L2e S2 ONLINE: a press on another player (the park is live) is theirs (the card on the tap), never the tree behind them.
-        if (!h.people?.under?.(r.ray) && lake.press(at, r, view.groundPoint(r))) (owner = 'lake'), h.taken?.(at);
+        // With a bite or a fish on the line the rod wins over the player under the finger.
+        if ((lake.reeling || !h.people?.under?.(r.ray)) && lake.press(at, r, view.groundPoint(r))) (owner = 'lake'), h.taken?.(at);
       } else if (places.current.hands) {
         // R22-PLACE THE WOODLAND: the place owns its things (hold to chop) and the reel; nothing to punch here otherwise.
         const r = rayAt(at);
