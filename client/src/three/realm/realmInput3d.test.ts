@@ -392,7 +392,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
 });
 
 /** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
-function sweepRow(ground: number[]) {
+function sweepRow(ground: number[], durable = false) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -435,7 +435,7 @@ function sweepRow(ground: number[]) {
       const k = `${c.x},${c.y},${c.z}`;
       hits.push(`${c.x}`);
       if (plants[k]) delete plants[k];
-      else setCell(grid, c.x, c.y, c.z, R_AIR);
+      else if (!durable) setCell(grid, c.x, c.y, c.z, R_AIR);
       return null;
     },
   } as unknown as RealmInputHooks);
@@ -523,7 +523,7 @@ it.each([null, 'stone'])('leaving a precious block for empty space cancels its h
 
 function pointerEvent(canvas: EventTarget, type: string, ms: number, pointerType = 'touch') {
   const event = Object.assign(new Event(type), { pointerType, pointerId: 1 });
-  canvas.dispatchEvent(Object.defineProperty(event, 'timeStamp', { value: 1000 + ms }));
+  canvas.dispatchEvent(Object.defineProperty(event, 'timeStamp', { value: ms }));
 }
 
 it.each(['tap', 'cancel', 'slide', 'hold', 'mouse', 'pen'])('1479: calm controls respect the original pointer limits for %s', (gesture) => {
@@ -576,6 +576,7 @@ it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
       { move: hold + 1, up: hold + 1, outcome: 'break' },
       { move: null, up: hold, outcome: 'break' },
       { move: null, up: hold - 1, outcome: 'tap' },
+      ...(px === 0 ? [{ move: null, up: hold + REPEAT_MS + 1, outcome: 'repeat' }] : []),
       ...(px === 0 ? [null, 90].map(move => ({ move, up: 100, outcome: 'tap', stall: 700 })) : []),
       ...(early === 'row' ? [hold - 1, hold + 1].map(up => ({ move: up, up, outcome: 'camera' })) : []),
     ].map(test => ({ calm, pointer, hold, px, stall: 0, ...test }));
@@ -585,14 +586,30 @@ it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
   const setCalm = (on: boolean) => loadCalmControls({ get: () => on ? '1' : null, set: () => true, remove() {} });
   try {
     setCalm(calm);
-    const r = sweepRow([]);
+    vi.useFakeTimers();
+    const r = sweepRow([], outcome === 'repeat');
     const start = { x: r.px(outcome === 'camera' ? 14 : 5), y: 320 };
     const end = { ...start, x: start.x + px };
     r.input.select('stone');
     pointerEvent(r.canvas, 'pointerdown', 0, pointer);
     if (stall && move !== null) r.tick(stall); // The router can defer press during a stall.
     r.input.press(start);
-    if (stall) r.tick(stall);
+    if (stall) {
+      r.tick(stall);
+      // The timeout can be delivered late, just ahead of a queued short lift.
+      const now = vi.spyOn(performance, 'now').mockReturnValue(stall);
+      vi.advanceTimersByTime(hold);
+      now.mockRestore();
+      expect(r.hits).toEqual([]);
+    }
+    if (outcome === 'repeat') {
+      vi.advanceTimersByTime(hold - 1);
+      expect(r.hits).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(r.hits).toEqual(['5']);
+      r.tick(REPEAT_MS + 1);
+      expect(r.hits).toEqual(['5', '5']);
+    }
     if (move !== null) {
       pointerEvent(r.canvas, 'pointermove', move, pointer);
       r.input.move(end);
@@ -603,11 +620,13 @@ it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
     pointerEvent(r.canvas, 'pointerup', up, pointer);
     const limits = calm && pointer === 'touch' ? CALM_TAP : DEFAULT_TAP;
     r.input.release(end, classifyPress(px, up, true, limits) === 'tap');
+    vi.advanceTimersByTime(700);
     r.tick(REPEAT_MS + CALM_TAP.ms);
     const place = outcome === 'tap' || outcome === 'row';
-    expect(r.hits).toEqual([place ? 'act 5' : outcome === 'camera' ? 'camera' : '5']);
+    expect(r.hits).toEqual(outcome === 'repeat' ? ['5', '5'] : [place ? 'act 5' : outcome === 'camera' ? 'camera' : '5']);
     expect(r.actions).toEqual(place ? ['place'] : []);
   } finally {
+    vi.useRealTimers();
     setCalm(before);
   }
 });

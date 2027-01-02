@@ -290,7 +290,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     limits = tapLimits(e.pointerType);
     pointer = { id: e.pointerId, down: e.timeStamp, elapsed: 0 };
   }, { capture: true });
-  // The router can defer press until pointerup. Only input events prove the finger stayed down.
+  // The router can defer press until pointerup. Classify moves and lifts by event time, even after a stalled frame.
   function recordDuration(e: PointerEvent): void {
     if (pointer && pointer.id === e.pointerId) pointer.elapsed = e.timeStamp - pointer.down;
   }
@@ -909,7 +909,22 @@ export function createRealmInput3d(h: RealmInputHooks) {
   // Walk           Drop pending/row. Pause any punch/chop and retarget when walking stops.
   // Release        Only a short pending tap places once. All states return to idle.
   // Cancel         Return to idle without acting.
+  let breakTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleBreak(hd: Held): void {
+    const deadline = (pointer?.down ?? performance.now()) + limits.ms;
+    const start = () => {
+      if (held === hd && hd.kind === 'pending') advanceHold('timeout');
+    };
+    breakTimer = setTimeout(() => {
+      // After a stall, give queued input (especially a short pointerup) a turn first.
+      if (held !== hd || hd.kind !== 'pending') return;
+      if (performance.now() - deadline > 32) breakTimer = setTimeout(start, 16);
+      else start();
+    }, Math.max(0, deadline - performance.now()));
+  }
+
   function endHold(): void {
+    clearTimeout(breakTimer);
     if (held?.kind === 'tree') h.releaseTree?.();
     held = null;
   }
@@ -937,7 +952,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   }
 
   /** True when the gesture consumed the event. Otherwise move() handles the existing row or sweep. */
-  function advanceHold(event: 'press' | 'frame' | 'slide' | 'release' | 'cancel', at?: Screen, tap = false): boolean {
+  function advanceHold(event: 'press' | 'timeout' | 'frame' | 'slide' | 'release' | 'cancel', at?: Screen, tap = false): boolean {
     const hd = held;
     if (!hd) return false;
     // A stick/key event can arrive before steer() runs in the next frame.
@@ -959,8 +974,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     if (hd.kind === 'place') return false;
     if (hd.kind === 'pending') {
-      if (event === 'press' || event === 'frame') return true;
-      if ((pointer?.elapsed ?? 0) < limits.ms) {
+      if (event === 'press') {
+        scheduleBreak(hd);
+        return true;
+      }
+      if (event === 'frame') return true;
+      if (event !== 'timeout' && (pointer?.elapsed ?? 0) < limits.ms) {
         // The final displacement may arrive only on pointerup.
         if (at) tapOrStartRow(hd, at, event === 'release' && (!!pointer || tap));
         if (event === 'release') endHold();
