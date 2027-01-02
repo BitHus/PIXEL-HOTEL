@@ -371,8 +371,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
 
   async function put(s: Session | null, text: string, { proof, remoteAt }: Pick<Meta, 'proof' | 'remoteAt'>): Promise<CloudResult> {
     const at = savedAtOf(text);
+    const same = sameGame();
     const marker = s?.guest ? String(at) : JSON.stringify({ savedAt: at, fingerprint: await fingerprint(text) });
     if (readSession()?.token !== s?.token) return { ok: false, error: 'unauthorized' };
+    if (!same()) return { ok: false, error: 'cloud_changed' }; // the fingerprint took a moment: from here to the request there is no wait
     const sentBefore = storage.get(CLOUD_SENT_KEY);
     if (at !== null && s) storage.set(CLOUD_SENT_KEY, marker);
     const path = `${API_PATHS.save}?base=${remoteAt ?? 0}` + (proof ? `&proof=${encodeURIComponent(proof)}` : '');
@@ -553,8 +555,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
         if (seenAt !== undefined && (c.savedAt !== seenAt || c.proof !== seenProof)) return { ok: false, error: 'cloud_changed' };
         return { ok: true, action: 'download', text: c.text, savedAt: c.savedAt };
       }
+      const same = sameGame();
       const meta = await readMeta(s);
       if (!meta.ok) return meta;
+      if (!same()) return { ok: false, error: 'cloud_changed' };
       if (meta.tooNew) return { ok: false, error: 'cloud_too_new' };
       if (seenAt !== undefined && (meta.remoteAt !== seenAt || (seenProof ?? 'empty') !== meta.proof)) return { ok: false, error: 'cloud_changed' };
       const remoteAt = meta.remoteAt ?? 0;
@@ -585,7 +589,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (plan !== 'upload' || meta.tooNew) return { ok: true, action: 'behind' };
       const up = await put(s, localText, meta);
       if (up.ok) return { ok: true, action: 'uploaded' };
-      return up.error === 'newer_on_server' ? { ok: true, action: 'behind' } : up;
+      return up.error === 'newer_on_server' || up.error === 'cloud_changed' ? { ok: true, action: 'behind' } : up;
     },
     async checkCloud(localAt) {
       const s = readSession();

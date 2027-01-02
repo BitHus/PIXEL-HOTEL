@@ -67,10 +67,10 @@ export const savesApi = {
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
     if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
-    if (r.dropped > 0) keepCopy(h.storage, text, false); // what could not be read stays on the device, when there is a free place
     worldsApi.leaveWorld(h);
     // Only a save that is really on the device counts: the caller reloads, and would open the old game believing it is the new one.
     if (!h.commitStored(r.state)) return { ok: false, message: NOT_WRITTEN };
+    if (r.dropped > 0) keepCopy(h.storage, text, false); // what could not be read stays on the device, when there is room; after the load, never in its way
     h.runPaused = r.state.run !== null;
     return { ok: true };
   },

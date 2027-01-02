@@ -1,10 +1,13 @@
 // SAVE RESCUE (2 Jan): a game or a copy of it must survive a partial read, a failed import, an older version played on, and a late upload.
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { damagedKeys, laterPlay, laterPlayLoaded, replaceSave } from './safeLoad.ts';
-import { memoryStorage } from './saveStorage.ts';
+import { recipeViewer } from './recipeViewer.ts';
+import { memoryStorage, SAVE_TAB_KEY } from './saveStorage.ts';
+
+afterEach(() => void vi.restoreAllMocks());
 
 const now = () => 5000;
 const oldKey = saveKey(SAVE_VERSION - 1);
@@ -123,6 +126,46 @@ it.each([0, 3])('a backup read only in part is not lost when the game starts (%i
   LocalGameAPI.open(st, now).api.confirmStarted();
   expect([SAVE_BACKUP_KEY, ...damagedKeys()].map(st.get)).toContain(raw);
   expect(damagedKeys().slice(0, n).map(st.get)).toEqual(damagedKeys().slice(0, n));
+});
+
+it.each(['the import opens', 'the import is broken later'])('an unreadable backup never takes the place of the only copy of the game before an import: %s', (how) => {
+  const before = game(1000, { turnips: 50 });
+  const st = memoryStorage({ [saveKey()]: before, [SAVE_BACKUP_KEY]: '{broken' });
+  damagedKeys().forEach((k) => st.set(k, k));
+  expect(replaceSave(st, game(2000))).toBe(true);
+  if (how !== 'the import opens') st.remove(saveKey());
+  for (let i = 0; i < 2; i++) {
+    const { api } = LocalGameAPI.open(st, now);
+    const told = vi.fn();
+    api.onSaveTrouble(told);
+    api.confirmStarted();
+    expect(told).not.toHaveBeenCalled(); // the game itself is saved: no false alarm
+    expect(api.save()).toBe(true);
+  }
+  expect(st.get(damagedKeys()[2]!)).toBe(before);
+  expect(st.get(SAVE_BACKUP_KEY)).toBe('{broken');
+});
+
+it('looking at the last copy does not take the recipe lists over', () => {
+  const st = memoryStorage({ [saveKey()]: '{broken', [SAVE_BACKUP_KEY]: game(900, { partial: true }) });
+  damagedKeys().forEach((k) => st.set(k, game(1, { turnips: 3 })));
+  const { api } = LocalGameAPI.open(st, now);
+  expect(recipeViewer()).toBe(api.state.player);
+});
+
+it.each(['pushIfAhead', 'syncNow', 'resolve', 'uploadLocal'] as const)('%s sends nothing when another tab takes the game over while the upload is prepared', async (method) => {
+  const local = game(4000);
+  const st = memoryStorage({ ...synced(1000), [saveKey()]: local, [SAVE_TAB_KEY]: 'this tab' });
+  const { w, fetchFn } = server(game(1000));
+  const cloud = createCloudSave(cfg, st, fetchFn);
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  const during = vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (a, data) => {
+    st.set(SAVE_TAB_KEY, 'other tab');
+    return digest(a, data);
+  });
+  await (method === 'resolve' ? cloud.resolve('local', local, 5000) : cloud[method](local));
+  expect(during).toHaveBeenCalled();
+  expect(w.puts).toBe(0);
 });
 
 it('play in an older version: this game stays the one that opens, the other is offered until it is loaded', () => {

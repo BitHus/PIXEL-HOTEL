@@ -1,4 +1,6 @@
 // SAVE STATES (1 Jan): every state a device can be in when the game opens, as one table, each played on over several starts.
+// Closed 2 Jan: an old save written later than the game that opened stays (it is offered in Settings, safeLoad.ts LATER PLAY). That writes no
+// extra save text, it only removes one less.
 // What holds (T = a save text, byte for byte):
 //   primary save ok       -> it opens, whatever else lies there; it becomes the backup once the game started
 //   primary damaged       -> T is copied before the key is written; the backup opens, else the newest old save that works, else a new game
@@ -10,7 +12,6 @@
 // KNOWN GAPS, left on purpose: closing them costs an extra save text in the storage, and on a nearly full device the running game then no
 // longer fits, which is worse (tried and measured 1 Jan, branch claude/opslag-klein-01jan):
 //   - primary AND backup damaged with at most one slot free: the backup's copy takes the place of the primary's;
-//   - a lower old save written later than the game that opened is cleaned up like the others;
 //   - a backup that reads but cannot start is replaced without a copy when the primary is ok, or when there was no room for one.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewPlayer, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';

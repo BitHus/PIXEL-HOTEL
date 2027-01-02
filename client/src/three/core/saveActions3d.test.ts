@@ -55,6 +55,18 @@ it.each(['the game now cannot be written', 'the file does not fit'])('a refused 
   expect(rest(r.storage.get(saveKey()))).toBe(777);
 });
 
+it('a file that reads but cannot start is refused before anything is replaced', async () => {
+  const r = rig(memoryStorage(), toSaveText(createNewPlayer(undefined, 1), 1));
+  r.api.save();
+  const before = new Map((r.storage as ReturnType<typeof memoryStorage>).data);
+  vi.spyOn(r.api, 'canStart').mockReturnValue(false);
+  r.on.get('change')!();
+  await new Promise((done) => setTimeout(done, 0));
+  expect(r.alert).toHaveBeenCalledWith(expect.stringContaining('damaged'));
+  expect(r.reload).not.toHaveBeenCalled();
+  expect((r.storage as ReturnType<typeof memoryStorage>).data).toEqual(before);
+});
+
 it('the later play of an older version loads from its own row', () => {
   const file = (at: number, version: number) => JSON.stringify({ ...JSON.parse(toSaveText({ ...createNewPlayer(undefined, 1), playerCreated: true }, at)), version });
   const later = file(3000, SAVE_VERSION - 1);

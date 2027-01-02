@@ -38,7 +38,7 @@ import { recoverGroundRewards, bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABL
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, LATER_PLAY_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
+  cleanupOldSaves, damagedKeys, hasNewerSave, keepCopy, lastCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
@@ -192,10 +192,20 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     // The current key is the only save text that playing writes over: if it must be kept and cannot be copied, nothing is written.
     let locked = false;
     let failed = false;
+    const works = (text: string | null): boolean => {
+      const r = readSave(text ?? '');
+      try {
+        return r.ok && !!new LocalGameAPI(memoryStorage(), now, r.state, rng);
+      } catch {
+        return false;
+      }
+    };
     const keep = (text: string): void => {
-      if (!keepCopy(storage, text) && text === current) locked = true;
+      // The current key must be written over, so its copy may take the last place. The backup's may not when a game that works lies there.
+      if (!keepCopy(storage, text, text === current || !works(lastCopy(storage))) && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
+      setRecipeViewer(() => api.state.player); // a trial start (works) may have taken the lists over
       api.writeLocked = locked;
       api.tabMark = tabMark;
       // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).
@@ -261,7 +271,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     if (!this.save()) return;
     this.pendingBackup = null;
     if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage);
-    else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();
+    // All places for copies taken = the backup was left alone on purpose, and the game itself was saved: nothing to tell.
+    else if (!hasNewerSave(this.storage) && damagedKeys().some((k) => this.storage.get(k) === null)) this.reportSaveTrouble();
   }
 
   /** A write that fails is told to the player ONCE; a listener that comes later still hears it. */

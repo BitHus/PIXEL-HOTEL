@@ -40,6 +40,9 @@ export function damagedKeys(): string[] {
   return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
 }
 
+/** The one copy that is used again when all places are taken. */
+export const lastCopy = (storage: SaveStorage): string | null => storage.get(damagedKeys().at(-1)!);
+
 /** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay), or none with `rotate` off. */
 export function keepCopy(storage: SaveStorage, text: string, rotate = true): boolean {
   const keys = damagedKeys();
@@ -77,7 +80,9 @@ export function olderSaves(storage: SaveStorage): { key: string; text: string }[
 
 /**
  * Replaces the automatic backup with `text` (a save the game started from). A backup from a newer build stays. A backup this build
- * cannot read is copied away first; one it reads only in part stays when there is no free place for a copy. False = the backup was not replaced.
+ * cannot read whole is copied away first. With every place taken it may only push out a copy that does not read either (never the only copy of
+ * an earlier game); one that reads in part pushes out nothing. Without a place it stays.
+ * False = the backup was not replaced.
  */
 export function writeBackup(storage: SaveStorage, text: string): boolean {
   const old = storage.get(SAVE_BACKUP_KEY);
@@ -85,7 +90,7 @@ export function writeBackup(storage: SaveStorage, text: string): boolean {
   if (old !== null) {
     if ((textVersion(old) ?? 0) > SAVE_VERSION) return false;
     const r = readSave(old);
-    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old, !r.ok)) return false;
+    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old, !r.ok && !readSave(lastCopy(storage) ?? '').ok)) return false;
   }
   return storage.set(SAVE_BACKUP_KEY, text);
 }

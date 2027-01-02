@@ -32,10 +32,12 @@ function download(text: string): void {
   window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export function setupSaveFile3d(menu: Pick<GameMenu, 'addSetting'>, api: Pick<LocalGameAPI, 'storage' | 'save' | 'halt' | 'exportSave'>): void {
+export function setupSaveFile3d(menu: Pick<GameMenu, 'addSetting'>, api: Pick<LocalGameAPI, 'storage' | 'save' | 'halt' | 'exportSave' | 'canStart'>): void {
   const { storage } = api;
   /** Puts `text` in place of the running game and reloads. Refused = the game plays on. */
   const replaceWith = (text: string, done?: () => void): void => {
+    const r = readSave(text);
+    if (!r.ok || !api.canStart(r.state)) return void alert(PROBLEM_TEXT.invalid + ' Nothing was changed.');
     // The copy of the current game is made from the device: the last changes must be there first.
     if (!api.save() || !replaceSave(storage, text)) return void alert('There is no room to keep your current save, or storage is blocked. Nothing was changed.');
     api.halt(); // the running game may not write over the new save before the reload
