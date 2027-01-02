@@ -49,7 +49,7 @@ function sculpt(id, p) {
   // Do not fatten the thin membranes of the tail. Give the shoulder a fuller
   // cross section, tapering from gill cover to peduncle.
   const trunk = ramp((x+.38)/.22) * ramp((.5-x)/.18);
-  const girth = /puffer|angelfish|cask|bootfish|tipper/.test(id) ? .035 :
+  const girth = /puffer|angelfish|cask|bootfish/.test(id) ? .035 :
     /catfish|stormwhisker|goby|loach/.test(id) ? .18 : .12;
   p.z *= 1 + girth * trunk * bell(y/.18);
   if (id === 'stripe_pike') {
@@ -210,7 +210,8 @@ function read(id){
 
 const stallIds=['lantern_carp','pebble_perch','stripe_pike','copper_trout','silver_dace','glowgill','sunspot_bream','northlight_char'];
 const skins=new Map();
-const ids=fs.readdirSync(source).filter(f=>f.endsWith('.glb')&&f!=='stall.glb').map(f=>f.slice(0,-4));
+// Big tipper keeps its original mesh and opaque sunglasses. Never read or rewrite it.
+const ids=fs.readdirSync(source).filter(f=>f.endsWith('.glb')&&f!=='stall.glb'&&f!=='big_tipper.glb').map(f=>f.slice(0,-4));
 for(const id of [...ids,'small/silver_dace']){
   const {file,array,image,json}=read(id);
   const p=array(0),n=array(1),uv=array(2),ix=array(3,Uint16Array);
@@ -245,16 +246,14 @@ for(const id of [...ids,'small/silver_dace']){
   }
   // Update accessor bounds without changing binary offsets inside the chunk.
   json.asset.extras={skin:'round'};
-  // The original cave fish has blank skin and the sunglasses have opaque
-  // lenses. Give each a small pupil in the shared flank texture.
   let binary=file.subarray(20+file.readUInt32LE(12));
-  if(id==='grotto_blindfish'||id==='big_tipper'){
+  if(id==='grotto_blindfish'){
     const [u,v]=eyes[id], cx=u*width/500, cy=v*height/200;
-    const cave=id==='grotto_blindfish', radius=cave?10:12;
+    const radius=10;
     const iris=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
       <g transform="translate(${cx} ${cy})">
-        <circle r="${radius}" fill="${cave?'#597890':'#c69746'}"/>
-        <circle r="${radius*.78}" fill="${cave?'#b9dbe5':'#ffd78a'}"/>
+        <circle r="${radius}" fill="#597890"/>
+        <circle r="${radius*.78}" fill="#b9dbe5"/>
         <circle r="${radius*.56}" fill="#192735"/>
         <circle cx="2" cy="-2" r="2" fill="white"/>
       </g></svg>`);

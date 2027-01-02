@@ -1,6 +1,6 @@
 // FISHING FEEL 17 DEC: the fish on the line breaks the surface. A FIGHT LEAP (a dash in the reel) arcs the fish clear of the water and
 // back in; the CATCH LEAP flies it out of the water to the angler (the catch card then holds it up). It is a wet dark silhouette (what it
-// is stays a surprise until the card), glowing in its rank colour from rare up. One draw call while shown.
+// is stays a surprise until the card), glowing in its rank colour from rare up. Big tipper retains the original two-part silhouette.
 // Arcs and timings: fishFeel.ts (pure, tested).
 import * as THREE from 'three';
 import { PALETTE, RANK_COLORS, type Rank } from '@pixel-hotel/shared';
@@ -13,6 +13,11 @@ type V3 = { x: number; y: number; z: number };
 export function createFishLeap() {
   const mat = new THREE.MeshStandardMaterial({ color: 0x2a3440, roughness: 0.35, metalness: 0.1, emissive: 0x000000 });
   const fish = new THREE.Group();
+  const oval = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8).scale(1, 0.42, 0.28), mat);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.3, 4).rotateZ(Math.PI / 2).scale(1, 1, 0.3), mat);
+  tail.position.x = -0.58;
+  oval.visible = tail.visible = false;
+  fish.add(oval, tail);
   let shape = 'mudfin';
   const body = new THREE.Mesh(jumpFishGeometry(shape), mat);
   body.rotation.y = Math.PI;
@@ -31,6 +36,7 @@ export function createFishLeap() {
   let real: THREE.Object3D | null = null;
   const dropReal = (): void => {
     body.visible = true;
+    oval.visible = tail.visible = false;
     if (!real) return;
     fish.remove(real);
     freeFish(real);
@@ -61,13 +67,15 @@ export function createFishLeap() {
     },
     /** A fight leap from the bobber `at` toward `dir` (a unit heading on the water, x/z); `size` = the shadow length. */
     fight(at: V3, dir: { x: number; z: number }, size: number, rank: Rank, land: (at: THREE.Vector3) => void, id = 'mudfin'): void {
-      if (shape !== id) {
+      if (id !== 'big_tipper' && shape !== id) {
         body.geometry.dispose();
         body.geometry = jumpFishGeometry(id);
         shape = id;
       }
       const d = 0.5 + size * 0.4;
       start(at, { x: at.x + dir.x * d, y: at.y, z: at.z + dir.z * d }, FIGHT_LEAP_HEIGHT + size * 0.15, FIGHT_LEAP_MS, size, rank, land);
+      oval.visible = tail.visible = id === 'big_tipper';
+      body.visible = !oval.visible;
     },
     /** The catch: out of the water at `at` up to `hand` (the angler); `model` = the fish itself, head to -x, at the size it is held (`scale`). */
     landed(at: V3, hand: V3, size: number, rank: Rank, model: THREE.Object3D | null = null, scale = 1): void {

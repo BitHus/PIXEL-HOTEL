@@ -84,7 +84,7 @@ export function buildFish3d(id: string, colors: readonly string[]): THREE.Group 
     return { parts: shape.parts(find[1]), roll: shape.roll ?? 0 };
   });
   for (const p of parts) {
-    if (!find) evenSides(p.geo);
+    if (!find) evenSides(p.geo, id);
     const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
@@ -431,9 +431,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         // From the hand by its mouth, head up, side to the camera; it swings out and comes to rest.
         root.position.copy(h.hand());
         const swing = still ? 0 : 0.5 * Math.exp(-age / 420) * Math.sin(age / 85) + Math.sin(t * 2.2) * 0.05;
-        // Tip the flank towards the elevated camera. Pivot at the lip even when the camera turns.
-        fishObj.rotation.set(-0.26, yaw, swing - Math.PI / 2, 'YXZ');
-        fishObj.position.set(-mouthAt, 0, 0).applyQuaternion(fishObj.quaternion);
+        if (now?.id === 'big_tipper') {
+          fishObj.rotation.set(0, yaw, swing - Math.PI / 2);
+          fishObj.position.set(-mouthAt * Math.sin(swing) * Math.cos(yaw), mouthAt * Math.cos(swing), mouthAt * Math.sin(swing) * Math.sin(yaw));
+        } else {
+          // Tip the flank towards the elevated camera. Pivot at the lip even when the camera turns.
+          fishObj.rotation.set(-0.26, yaw, swing - Math.PI / 2, 'YXZ');
+          fishObj.position.set(-mouthAt, 0, 0).applyQuaternion(fishObj.quaternion);
+        }
       } else if (fishObj && now?.treasure) {
         // It turns slowly and breathes; the light round it comes in at once and stays.
         fishObj.rotation.y = yaw + (still ? 0 : Math.sin(t * 0.9) * 0.6);
@@ -443,7 +448,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         if (shaft) shaft.material.opacity = k * (still ? 1 : 0.8 + Math.sin(t * 2.4) * 0.2) * Math.min(1, (life - age) / 600);
       } else if (fishObj) {
         // Show both the rounded back and the markings. Keep bottles and other finds upright.
-        fishObj.rotation.set(now?.cm == null ? 0 : -0.42, yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35),
+        fishObj.rotation.set(now?.cm == null || now.id === 'big_tipper' ? 0 : -0.42, yaw + (still ? 0 : Math.sin(t * 1.6) * 0.35),
           still ? 0 : Math.sin(t * 3) * 0.08, 'YXZ');
       }
       if (!still && (now?.treasure || now?.trophy) && burst === 0 && age % 1400 < dtMs) {

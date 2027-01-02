@@ -28,13 +28,14 @@ export const fishLate = (id: string): boolean => fileOf(id) !== undefined && !re
  *  at the sun or straight away from it. Every normal leans to the fish's own back (the plane between its sides), so the flanks get nearly the
  *  same light while back and belly keep their shape. */
 export const SIDE_K = 0.32;
-export function evenSides(geo: THREE.BufferGeometry): void {
+export function evenSides(geo: THREE.BufferGeometry, id: string): void {
+  const [x, y, z] = id === 'big_tipper' ? [0.7, 0.6, 0.26] as const : [0.85, 0.84, SIDE_K] as const;
   const n = geo.getAttribute('normal');
   if (!n) return;
   const v = new THREE.Vector3();
   for (let i = 0; i < n.count; i++) {
     v.fromBufferAttribute(n, i);
-    v.set(v.x * 0.85, v.y * 0.84 + 0.7, v.z * SIDE_K).normalize();
+    v.set(v.x * x, v.y * y + 0.7, v.z * z).normalize();
     n.setXYZ(i, v.x, v.y, v.z);
   }
 }
@@ -49,7 +50,7 @@ export function onFishIn(f: (id: string) => void): () => void {
 /** Takes the shape and picture of a species in: head to -x, back up, FISH_LONG long, even light on both flanks. */
 export function putFish(id: string, file: THREE.BufferGeometry, map: THREE.Texture | null): void {
   const geo = file.clone().rotateY(Math.PI).scale(FISH_LONG, FISH_LONG, FISH_LONG);
-  evenSides(geo);
+  evenSides(geo, id);
   ready.set(id, { geo, mat: fishShine(new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0 }), shineRank(id)) });
   for (const f of [...watchers]) f(id);
 }

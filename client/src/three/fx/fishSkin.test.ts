@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -45,7 +46,11 @@ it('each species has its own solid profile and paint that wraps around the body'
     }
     expect(Math.max(...widths.slice(3, 8)), id).toBeGreaterThan(0.05);
     profiles.add(widths.map(w => w.toFixed(3)).join());
-    expect(await stretchedArea(id, geo), id).toBeLessThan(0.025);
+    if (id === 'big_tipper') {
+      // The approved sunglasses and original UVs are locked to the bundle, including its stretch.
+      const bytes = fs.readFileSync(path.join(FISH_DIR, id + '.glb'));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe('c8914dbc59fe029998c99c32d26e474e62cdc9064bf290030e256d8a821e84bb');
+    } else expect(await stretchedArea(id, geo), id).toBeLessThan(0.025);
   }
   expect(profiles.size).toBe(FISH_MODEL_IDS.length);
 });

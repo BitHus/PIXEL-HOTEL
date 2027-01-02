@@ -45,7 +45,7 @@ it.each([
   }
 });
 
-it('maps the eye exactly once to each flank, including the smoking rack', async () => {
+it('maps the eye or sunglasses lens exactly once to each flank, including the smoking rack', async () => {
   for (const id of [...FISH_MODEL_IDS, 'small/silver_dace']) {
     const geo = readFish(id);
     const uv = geo.getAttribute('uv'), p = geo.getAttribute('position'), ix = geo.index!;

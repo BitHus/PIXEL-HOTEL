@@ -16,9 +16,9 @@ De bredere kop uit 1405 versterkte de bestaande bult. De aanpassing van de huidt
 
 De huid werd op de kop teruggevouwen tot over de geschilderde iris. Daardoor kon dezelfde pupil nogmaals op het voorhoofd verschijnen. De geladen vis krijgt geen extra losse ogen. De tijdelijke vis en de kleine sprong hebben een eigen paar ogen en geen huidfoto.
 
-`eyes.json` geeft per bron de plaats van de iris op een raster van 500 bij 200 en de straal in horizontale eenheden. `round.mjs` houdt de vouwranden buiten de iris, ook op de vereenvoudigde modellen in de kraam. De grondel heeft in de brontekening een stukje van het verre oog boven de snuit. De zwaardvis had al een dubbele projectie voor het ronder maken. De grotvis kreeg twee bleke ogen en de zonnebril van Big tipper laat de ogen zien.
+`eyes.json` geeft per bron de plaats van de iris op een raster van 500 bij 200 en de straal in horizontale eenheden. `round.mjs` houdt de vouwranden buiten de iris, ook op de vereenvoudigde modellen in de kraam. De grondel heeft in de brontekening een stukje van het verre oog boven de snuit. De zwaardvis had al een dubbele projectie voor het ronder maken. De grotvis kreeg twee bleke ogen. Bij Big tipper meet de test de plek van het brillenglas. De bril blijft dicht. `round.mjs` slaat Big tipper helemaal over. Controleer met `node art-src/fish-30dec/check-tipper.mjs` of het model, het ontwerpblad en beide pictogrammen bij herbouw gelijk blijven aan `claude/bundel-30dec`.
 
-De vergelijking met c59579391 is minder groot dan de kleurverschillen doen vermoeden. Van opzij veranderden alleen Stripe pike, Glass sturgeon, Lodestone gar, Squire swordfish, Dune goby, Moss catfish en Stormwhisker van vorm. Bij de overige 35 veranderde alleen de diepte. Bij Bumble angelfish, Bootfish, Big tipper en Cask carp verschoof zelfs het verst verplaatste punt hooguit 0,75% van de lichaamslengte. De oogcorrectie zelf verplaatst geen punten.
+De vergelijking met c59579391 is minder groot dan de kleurverschillen doen vermoeden. Van opzij veranderden alleen Stripe pike, Glass sturgeon, Lodestone gar, Squire swordfish, Dune goby, Moss catfish en Stormwhisker van vorm. Bij 34 andere vissen veranderde alleen de diepte. Bij Bumble angelfish, Bootfish en Cask carp verschoof zelfs het verst verplaatste punt hooguit 0,75% van de lichaamslengte. Big tipper houdt zijn oorspronkelijke vorm, belichting en ogen.
 
 Het blad `Beelden/vissen-ogen-01jan.png` vergelijkt het oorspronkelijke model met de nieuwe versie. De vijf koppen daarnaast tonen dezelfde nieuwe vis. Bij recht bovenaanzicht kan de kop de ogen aan weerszijden afdekken.
 
@@ -39,9 +39,9 @@ Bronnen op c59579391 zijn `shared/data/fish.json`, de modellen in `client/src/as
 
 ## Wat is aangepast
 
-De 42 bestaande soortmodellen behouden hun eigen vinnen, staart en tekening. In `art-src/fish-30dec/round.mjs` verandert de doorsnede langs het lijf. De snoek krijgt een langere, lagere bek en een slankere romp. De aal houdt zijn bochten, de meervallen en grondel krijgen een bredere, lagere kop. De tekening volgt nu de afstanden over de huid. Beide flanken delen dezelfde aanpassingen. De belichting laat meer ronding zien.
+De 42 bestaande soortmodellen behouden hun eigen vinnen, staart en tekening. In `art-src/fish-30dec/round.mjs` verandert bij 41 soorten de doorsnede langs het lijf. De snoek krijgt een langere, lagere bek en een slankere romp. De aal houdt zijn bochten, de meervallen en grondel krijgen een bredere, lagere kop. De tekening volgt nu de afstanden over de huid. Beide flanken delen dezelfde aanpassingen. De belichting laat meer ronding zien.
 
-Het visboek, de landing, de hand, de bakken, de wand en de vitrine gebruiken de aangepaste bestanden. De vis draait bij het tonen iets naar de camera. Ook het kleine model op het rookrek is aangepast. De ingebakken vissen van de kraam en de rookhut behouden hun vereenvoudigde vormen. Hun kleurcoördinaten volgen de nieuwe modellen. De sprongen gebruiken een lichte versie van de zes bestaande lichaamsvormen. Schaduwen op het water blijven schaduwen.
+Het visboek, de landing, de hand, de bakken, de wand en de vitrine gebruiken de aangepaste bestanden. De vis draait bij het tonen iets naar de camera. Ook het kleine model op het rookrek is aangepast. De ingebakken vissen van de kraam en de rookhut behouden hun vereenvoudigde vormen. Hun kleurcoördinaten volgen de nieuwe modellen. De sprongen gebruiken een lichte versie van de zes bestaande lichaamsvormen. Big tipper houdt ook bij de sprong en in de hand de houding uit de bundel. Schaduwen op het water blijven schaduwen.
 
 De tien voorwerpen staan nu als eigen model in de handen en op de vitrineplank. De kaart en de pixeliconen blijven gelijk.
 
@@ -54,7 +54,7 @@ Gemeten per driehoek met de verhouding tussen de grootste en kleinste singuliere
 | Vis | Breedte (%) | Oppervlak met ≥3× rek oud (%) | Breedte nieuw (%) | ≥3× rek nieuw (%) |
 |---|---:|---:|---:|---:|
 | bark_chub | 30 | 26 | 33 | 0 |
-| big_tipper | 41 | 22 | 42 | 0 |
+| big_tipper | 41 | 22 | 41 | 22 |
 | bootfish | 38 | 23 | 38 | 0 |
 | bumble_angelfish | 26 | 9 | 27 | 0 |
 | cask_carp | 48 | 34 | 49 | 1 |

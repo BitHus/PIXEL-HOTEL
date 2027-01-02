@@ -29,6 +29,8 @@ export interface FishSpec {
   readonly whiskers?: number;
   /** Pike type only: a short nose instead of the long snout (trout, minnows). */
   readonly blunt?: boolean;
+  /** Original sculpted eyes on the untextured Big tipper stand-in and dish art. */
+  readonly raisedEyes?: boolean;
   readonly blind?: boolean;
   readonly crown?: boolean;
   /** For a 32 px picture: the same fish with a big eye, a fuller body, larger marks and clearer colours (small details would turn to mud). */
@@ -290,10 +292,10 @@ export function fishBodyGeometry(o: FishSpec, jumping = false): THREE.BufferGeom
     }
   }
   const skinEnd = B.pos.length;
-  const [ex, ev, er] = def.eye;
+  const [ex, ev, er0] = def.eye;
   // Keep the small jumping pupil on the broad cheek below the coarse dorsal edge.
   const eye = skin(o.blunt ? 0.12 : ex, Math.asin(jumping ? ev * 0.5 : ev), 1);
-  const radius = er * (jumping ? 0.52 : o.bold ? 1.15 : 0.9);
+  const radius = er0 * (jumping ? 0.52 : o.bold ? 1.15 : 0.9);
   const cap = (r: P[], x: number, c: THREE.Color, front: boolean): void => {
     const m: P = [x, (r[0]![1] + r[SIDES / 2]![1]) / 2, 0];
     for (let f = 0; f < SIDES; f++) (front ? B.tri(r[(f + 1) % SIDES]!, r[f]!, m, c) : B.tri(r[f]!, r[(f + 1) % SIDES]!, m, c));
@@ -371,6 +373,47 @@ export function fishBodyGeometry(o: FishSpec, jumping = false): THREE.BufferGeom
         if (s > 0) B.quad(p[u], p[w], q[w], q[u], c);
         else B.quad(q[u], q[w], p[w], p[u], c);
       }
+    }
+  }
+
+  // ---- the eyes: a dark rim, a bright ring, a black pupil and a glint; a lid over it (the sheet's grumpy look) ----
+  if (o.raisedEyes) {
+    const er = er0 * (o.blunt ? 1.15 : 1) * (o.bold ? (puff ? 1.2 : 1.6) : 1.12);
+    const iris = col(o.eye ?? '#feae34');
+    const rim = mix(cd, BLACK, 0.55);
+    for (const s of [1, -1]) {
+      const a = Math.asin(ev);
+      const c = new THREE.Vector3(...skin(o.blunt ? 0.12 : ex, a, s, -er * 0.28));
+      const n = new THREE.Vector3(-0.3, o.body === 'catfish' ? 0.75 : 0.22, s).normalize();
+      const u = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize();
+      const w = u.clone().cross(n);
+      const e = (k: number, r: number, h: number): P => c.clone().addScaledVector(w, Math.cos(k) * r * er).addScaledVector(u, Math.sin(k) * r * er).addScaledVector(n, h * er).toArray() as unknown as P;
+      const N = 7;
+      for (let k = 0; k < N; k++) {
+        const [p, q] = [(k / N) * Math.PI * 2, ((k + 1) / N) * Math.PI * 2];
+        B.quad(e(p, 1.12, -0.1), e(q, 1.12, -0.1), e(q, 0.9, 0.62), e(p, 0.9, 0.62), rim);
+        const sh = iris.clone().multiplyScalar(Math.sin((p + q) / 2) > 0.3 ? 0.72 : 1.08);
+        B.quad(e(p, 0.9, 0.62), e(q, 0.9, 0.62), e(q, 0.55, 0.82), e(p, 0.55, 0.82), sh);
+        B.tri(e(p, 0.55, 0.82), e(q, 0.55, 0.82), c.clone().addScaledVector(n, er * 0.92).toArray() as unknown as P, BLACK);
+      }
+      // the glint sits up and to the front, on both sides
+      const g = (x: number, y: number): P => c.clone().addScaledVector(w, (x * s) * er).addScaledVector(u, y * er).addScaledVector(n, 0.97 * er).toArray() as unknown as P;
+      const gl: [P, P, P, P] = [g(-0.42, 0.12), g(-0.1, 0.12), g(-0.1, 0.46), g(-0.42, 0.46)];
+      if (s > 0) B.quad(gl[0], gl[1], gl[2], gl[3], WHITE);
+      else B.quad(gl[1], gl[0], gl[3], gl[2], WHITE);
+      // the lid: a wedge over the upper rim, lower at the nose; its back runs into the skull (no slab in the air from the other side)
+      const lid = (x: number, y: number, h: number): P => c.clone().addScaledVector(w, x * s * er).addScaledVector(u, y * er).addScaledVector(n, h * er).toArray() as unknown as P;
+      const L0: [P, P] = [lid(-1.2, 0.55, 0.95), lid(1.15, 1.0, 0.95)];
+      const L1: [P, P] = [lid(-1.25, 1.05, 0.35), lid(1.1, 1.5, 0.35)];
+      const L2: [P, P] = [lid(-1.1, 0.2, -1.5), lid(1.05, 0.4, -1.5)];
+      const lc = mix(cd, cm, 0.35);
+      const face = (p: P, q: P, r: P, t: P, k: number): void => (s > 0 ? B.quad(p, q, r, t, lc.clone().multiplyScalar(k)) : B.quad(t, r, q, p, lc.clone().multiplyScalar(k)));
+      if (o.bold) continue; // the lid would close the eye at 32 px
+      face(L0[0], L0[1], L1[1], L1[0], 1.1);
+      face(L1[0], L1[1], L2[1], L2[0], 1);
+      face(L2[0], L2[1], L0[1], L0[0], 0.6);
+      if (s > 0) { B.tri(L0[0], L1[0], L2[0], lc); B.tri(L0[1], L2[1], L1[1], lc); }
+      else { B.tri(L2[0], L1[0], L0[0], lc); B.tri(L1[1], L2[1], L0[1], lc); }
     }
   }
 
@@ -514,7 +557,7 @@ function finishBody(B: Builder, o: FishSpec, long: number, skinEnd: number, eye:
   for (let i = 0; i < pos.length; i += 3) {
     [pos[i], pos[i + 1], pos[i + 2]] = transform(pos[i]!, pos[i + 1]!, pos[i + 2]!);
   }
-  if (!o.blind) {
+  if (!o.blind && !o.raisedEyes) {
     const [x, y] = transform(...eye);
     const r = radius * long;
     const lift = 0.00065 * long;

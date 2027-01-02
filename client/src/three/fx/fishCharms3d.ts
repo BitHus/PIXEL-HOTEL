@@ -55,7 +55,7 @@ const BUILDS: Readonly<Record<string, Build>> = {
   knightfin: { body: 'perch', deep: 0.9, dorsal: 'plates', tail: 'fan', fin: C.red },
   squire_swordfish: { body: 'pike', long: 2.5, dorsal: 'sail', tail: 'shark', fins: 1.2 },
   cask_carp: { body: 'bream', deep: 0.92, long: 2, marks: 'stripes', tail: 'fork', fin: C.red },
-  big_tipper: { body: 'bream', deep: 0.92, marks: 'scales', tail: 'fan', fins: 1.2, fin: C.green },
+  big_tipper: { raisedEyes: true, body: 'bream', deep: 0.92, marks: 'scales', tail: 'fan', fins: 1.2, fin: C.green },
   rainbow_wrasse: { body: 'bream', deep: 0.74, long: 2, marks: 'aurora', dorsal: 'sail', fins: 1.4 },
   nightsky_betta: { body: 'bream', deep: 0.74, long: 2, marks: 'spots', tail: 'veil', dorsal: 'sail', fins: 1.5 },
 };
