@@ -7,7 +7,7 @@
 // glint are ONE InstancedMesh of unit boxes (1 draw call, no shadow pass, <= 25 instances = 300 tris). Pure part: realmArrivalPlan.ts.
 // Behind lifeFlags().life (REALM_LIFE_ENABLED / ?life=1). Draw + camera only; no rule, no save (device memory in localStorage).
 import * as THREE from 'three';
-import { getCell, kindOf, type PaletteName, R_AIR, type RealmGrid, realmLandmarks, utcDay } from '@pixel-hotel/shared';
+import { getCell, kindOf, type PaletteName, R_AIR, type RealmGrid, realmLandmarks, SHOWPIECES_ON_OWN_LAND, utcDay } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -203,7 +203,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
       // Terrain kinds carry a 't:' prefix ('t:dirt', 't:stone'): PUNCH_EDGE_KINDS are the plain names.
       if (!punchDone) edge = punchEdge(door, (x, y, z) => { const k = kindOf(g, x, y, z); return k === 'air' ? '' : k.startsWith('t:') ? k.slice(2) : k; }, (x, z) => groundY(g, x, z));
       awayZ = spot.side === 'south' ? 1 : -1;
-      const marks = realmLandmarks(g.gen, g.seed);
+      const marks = SHOWPIECES_ON_OWN_LAND.landmarks ? realmLandmarks(g.gen, g.seed) : []; // gone = no signpost that points at them
       const at = signSpot(door, awayZ, (x, z) => groundY(g, x, z), (x, y, z) => getCell(g, x, y, z) === R_AIR);
       const arms = at ? signArms(marks, at) : [];
       if (at && arms.length > 0) {
