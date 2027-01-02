@@ -5,7 +5,7 @@ import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 import { calmControls, loadCalmControls } from '../core/calmControls.ts';
-import { CALM_TAP, TAP_MS as BREAK_AFTER_MS } from '../core/mouseFeel.ts';
+import { CALM_TAP, classifyPress, DEFAULT_TAP, TAP_MS as BREAK_AFTER_MS } from '../core/mouseFeel.ts';
 
 const showTag = vi.hoisted(() => vi.fn());
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class { hide() {} }, GhostTag: class { hide() {} show = showTag; } }));
@@ -426,7 +426,8 @@ function sweepRow(ground: number[]) {
     slideTree, pointerClock: () => time + betweenFrames,
     releaseTree: () => hooks.releaseTree?.(), grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
-    moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0),
+      pan: () => hits.push('camera'), panEnd() {} },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     harvest: { now: () => 5, pick: async (c: RealmCell) => { picks.push(`${c.x}`); delete plants[`${c.x},${c.y},${c.z}`]; } },
     act: async (_kind: string, c: RealmCell) => { actions.push(_kind); hits.push(`act ${c.x}`); return null; },
@@ -544,6 +545,58 @@ it.each(['tap', 'cancel', 'slide', 'hold', 'mouse', 'pen'])('1479: calm controls
     r.tick(REPEAT_MS + CALM_TAP.ms);
     expect(r.actions).toEqual(gesture === 'cancel' ? [] : ['place']);
     expect(getCell(r.grid, 5, 3, 4)).not.toBe(R_AIR);
+  } finally {
+    setCalm(before);
+  }
+});
+
+// A row owns the press once started, even if the player releases after the deadline.
+const blockPresses = [
+  // controls, pointer, hold ms, early move at 0–7 / 8–11 / 12+ px
+  [false, 'mouse', 300, ['tap', 'row', 'row']],
+  [false, 'touch', 300, ['tap', 'row', 'row']],
+  [true,  'mouse', 300, ['tap', 'row', 'row']],
+  [true,  'touch', 450, ['tap', 'tap', 'row']],
+] as const;
+it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
+  [0, 7, 8, 11, 12, 24].flatMap(px => {
+    const early = moves[px < 8 ? 0 : px < 12 ? 1 : 2];
+    return [
+      { move: hold - 1, up: hold - 1, outcome: early },
+      { move: hold - 1, up: hold + 1, outcome: early === 'row' ? 'row' : 'break' },
+      { move: hold + 1, up: hold + 1, outcome: 'break' },
+      { move: null, up: hold, outcome: 'break' },
+      { move: null, up: hold - 1, outcome: 'tap' },
+      ...(early === 'row' ? [hold - 1, hold + 1].map(up => ({ move: up, up, outcome: 'camera' })) : []),
+    ].map(test => ({ calm, pointer, hold, px, ...test }));
+  })
+))('1489 calm=$calm $pointer $px px, move=$move up=$up → $outcome', ({ calm, pointer, hold, px, move, up, outcome }) => {
+  const before = calmControls();
+  const setCalm = (on: boolean) => loadCalmControls({ get: () => on ? '1' : null, set: () => true, remove() {} });
+  try {
+    setCalm(calm);
+    const r = sweepRow([]);
+    const start = { x: r.px(outcome === 'camera' ? 14 : 5), y: 320 };
+    const end = { ...start, x: start.x + px };
+    r.input.select('stone');
+    r.canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: pointer }));
+    const delay = pointer === 'touch' ? 80 : 0; // router waits for a second finger
+    r.elapse(delay);
+    r.input.press(start);
+    r.elapse((move ?? up) - delay);
+    if (move !== null) {
+      r.input.move(end);
+      if (move < hold && outcome !== 'camera') {
+        expect(r.hits).toEqual(outcome === 'row' ? ['act 5'] : []);
+      }
+      r.elapse(up - move);
+    }
+    const limits = calm && pointer === 'touch' ? CALM_TAP : DEFAULT_TAP;
+    r.input.release(end, classifyPress(px, up, true, limits) === 'tap');
+    r.tick(REPEAT_MS + CALM_TAP.ms);
+    const place = outcome === 'tap' || outcome === 'row';
+    expect(r.hits).toEqual([place ? 'act 5' : outcome === 'camera' ? 'camera' : '5']);
+    expect(r.actions).toEqual(place ? ['place'] : []);
   } finally {
     setCalm(before);
   }
