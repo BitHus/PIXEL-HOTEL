@@ -74,6 +74,10 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   }
   // SAVE 72: a missing or damaged Player.equipped is made readable (settings only: nothing is owned there, so nothing is counted as dropped).
   if (layers && isObj(next.player)) next.player = { ...next.player, equipped: cleanEquipped(next.player.equipped) };
+  // Retired trial tool. Keep ownership and the ledger intact, clearing only its shortcut.
+  if (layers && Array.isArray(next.hotbar) && next.hotbar.includes('tool:can')) {
+    next.hotbar = next.hotbar.map((id) => id === 'tool:can' ? null : id);
+  }
   // SAVE 74: a damaged recipe list gives every old recipe back (better one too many than one lost); an id this build does not know stays.
   if (layers && isObj(next.player)) next.player = { ...next.player, recipes: Array.isArray(next.player.recipes) ? next.player.recipes.filter((r) => typeof r === 'string') : [...OLD_RECIPES] };
   if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.renownSteps)) next.tavern = { ...next.tavern, renownSteps: [] };

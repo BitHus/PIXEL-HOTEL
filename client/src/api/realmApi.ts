@@ -4,9 +4,6 @@
 
 import { mergeGains, takeDropsAlong,
   REALM_MAX_DROP,
-  feetCell,
-  waterRealmPlant,
-  ownsWateringCan,
   undoRealmLine,
   type UndoCell,
   type RealmChunkList,
@@ -374,22 +371,6 @@ export const realmApi = {
     const changed = changedChunks(host);
     for (const c of extra) for (const k of changedChunks(c)) if (!changed.some((o) => o.cx === k.cx && o.cz === k.cz)) changed.push(k);
     return { kind: splice ? 'spliced' : 'planted', cell: host, changed, gains, ...(extra.length > 0 ? { extra } : {}) };
-  },
-
-  /** FV7 WATERING: one young plant, once per stage, on the block hit clock (shared/src/watering.ts; WATERING_ENABLED off = 'off'). */
-  async realmWater(h: LocalGameAPI, host: RealmCell): Promise<RealmResult> {
-    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
-    const now = h.now();
-    const on = h.wateringOn(); // FV7 trial: ?water=1 (LocalGameAPI.watering) or the config flag
-    if (on && !ownsWateringCan(h.land.player.gear)) return { kind: 'refused', problem: 'no_can' };
-    const first = waterRealmPlant(h.land, realmKey(host), now, -Infinity, on); // the plant's own answer first: never walk to a ripe plant
-    if (!first.ok) return { kind: 'refused', problem: first.problem };
-    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.land.player))) return realmApi.walkCloser(h, host);
-    const res = waterRealmPlant(h.land, realmKey(host), now, h.lastBlockHitAt, on);
-    if (!res.ok) return { kind: 'refused', problem: res.problem };
-    h.lastBlockHitAt = now;
-    realmApi.commitRealm(h, res.state);
-    return { kind: 'watered', cell: host, stage: res.plant.watered ?? 'sprout', leftMs: Math.max(0, res.plant.readyAt - now), changed: changedChunks(host) };
   },
 
   // ---------- WG1 trees (shared/src/realm/trees.ts) ----------

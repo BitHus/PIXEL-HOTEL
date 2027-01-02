@@ -45,11 +45,6 @@ export type RealmProblem =
   | 'nothing_happens'
   | 'already_spliced'
   | 'ripe'
-  // FV7 watering (watering.ts)
-  | 'off' // the slice is switched off (WATERING_ENABLED)
-  | 'watered' // already watered in this growth stage
-  | 'spliced' // a spliced plant is not watered
-  | 'no_can' // forge a watering can first
   // WG1 trees (trees.ts)
   // WG8 pond stocking (pondStock.ts)
   | 'not_fish' // not a stockable fish (a thing, a legendary, not a fish at all)
@@ -78,6 +73,7 @@ export type RealmProblem =
   | 'bucket_empty' // fill the bucket at any water first
   | 'bucket_full' // pour it out first
   // OWN WORLDS (worlds.ts)
+  | 'off' // world locks disabled
   | 'lock_home' // the world lock does nothing on the home land: it is always yours
   | 'lock_there' // this world has its lock already, and a lock never comes loose
   | 'kept_max' // WORLDS_KEPT_MAX worlds are locked already

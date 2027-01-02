@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const CHEATS = '?carnival=1&stage=0&season=midwinter&square=1&park=1&life=1&packsonly=1&trophies=1&plate=1&e2e&water=1';
+const CHEATS = '?carnival=1&stage=0&season=midwinter&square=1&park=1&life=1&packsonly=1&trophies=1&plate=1&e2e';
 
 describe('URL words (pageQuery)', () => {
   it('only local hosts are trusted', () => {

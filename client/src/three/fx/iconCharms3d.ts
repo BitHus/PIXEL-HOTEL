@@ -14,7 +14,7 @@ import { FIND_SHAPES } from './findCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
-import { axeParts, bucketParts, canParts, netParts, hammerParts, pickParts, rodIconParts, shovelParts } from './toolTiers3d.ts';
+import { axeParts, bucketParts, netParts, hammerParts, pickParts, rodIconParts, shovelParts } from './toolTiers3d.ts';
 import { weaponIconParts } from './weaponParts.ts';
 import { HAND_WEAPONS } from '@pixel-hotel/shared';
 
@@ -88,7 +88,6 @@ const SHAPES: Record<string, Shape> = {
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
   net: { pose: 'face', parts: () => netParts(true) },
-  watering_can: { pose: 'stand', turn: 0.62, parts: () => canParts() },
   ore: { pose: 'stand', parts: (k) => ore(k) },
   coal: { pose: 'stand', parts: (k) => ore(k, true) },
   nugget: { pose: 'stand', parts: (k) => nugget(k) },

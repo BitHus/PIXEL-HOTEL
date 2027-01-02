@@ -20,11 +20,18 @@ describe('tools in hand', () => {
   });
 
   it('every tool with a hand model is taken by a bar tap; armour keeps its card (S27c-1)', () => {
-    for (const id of ['starter_rod', 'starter_axe', 'starter_pickaxe', 'starter_sword', 'copper_shovel', 'bucket', 'watering_can']) expect(holdableTool(id)).toBe(true);
+    for (const id of ['starter_rod', 'starter_axe', 'starter_pickaxe', 'starter_sword', 'copper_shovel', 'bucket']) expect(holdableTool(id)).toBe(true);
     expect(holdableTool('leather_armor')).toBe(false);
   });
 
-  it.each(['@can', '@bucket'])('uses %s on one tap without putting it away on the second', id => {
+  it('hides the retired tool from old saves while keeping the bucket', () => {
+    const gear = ['watering_can', 'bucket'] as GearId[];
+    expect(shownTools(gear).map(g => g.id)).toEqual(['bucket']);
+    expect(holdableTool('watering_can')).toBe(false);
+  });
+
+  it('uses the bucket on one tap without putting it away on the second', () => {
+    const id = '@bucket';
     const tap = hotbarToolTaps();
     expect(tap(id, 10)).toBe(true);
     expect(tap(id, 250)).toBe(false);

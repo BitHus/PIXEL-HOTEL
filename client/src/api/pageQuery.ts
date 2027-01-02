@@ -49,7 +49,7 @@ export function pageSearch(): string {
   return honouredSearch(rawSearch(), urlWordsTrusted());
 }
 
-/** Like pageSearch, but '' on a public host: for a reader where a LIVE_WORDS word would reach a rule (?weather= and rain watering). */
+/** Like pageSearch, but '' on a public host: for a reader where a LIVE_WORDS word would reach a rule. */
 export function trialSearch(): string {
   return urlWordsTrusted() ? rawSearch() : '';
 }

@@ -45,7 +45,6 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['merrow_rod', 'rod_merrow', METALS.mithril!], ['star_rod', 'rod_star', METALS.gold!], // the fishmonger's rods (29 Dec)
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
-  ['watering_can', 'watering_can', METALS.copper!], // FV7
   ['starter_net', 'net', STARTER], // the insect net (29 Dec)
   ...HAND_WEAPONS.filter((w) => w.kind !== 'sword').map((w): [string, string, Ramp] => [w.id, `weapon_${w.id}`, METALS.iron!]), // WEAPONS IN THE HAND (fx/weaponParts.ts)
 ];
@@ -322,7 +321,7 @@ export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
   extra_mug: ['sk_mugs2', C.amber], thrifty_cook: ['sk_jar', C.green], taste_sense: ['sk_ladle', C.amber], cellar_racks: ['sk_winerack', C.green],
   patient_cellar: ['sk_cheese', C.butter], twin_barrel: ['sk_twinbarrel', C.steel], hot_stove: ['sk_stove', C.orange], master_kitchen: ['sk_chefhat', C.amber],
   // farm (green)
-  green_thumb: ['sk_wateringcan', C.sky], seed_keeper: ['sk_seedpacket', C.orange], strong_fist: ['sk_fist', C.peach], bountiful: ['sk_sheaf', C.butter],
+  green_thumb: ['sk_gardenGlove', C.oak], seed_keeper: ['sk_seedpacket', C.orange], strong_fist: ['sk_fist', C.peach], bountiful: ['sk_sheaf', C.butter],
   quick_splice: ['sk_splice', C.amber], long_arms: ['sk_rake', C.steel], lucky_sprout: ['sk_clover', C.butter], seed_lore: ['sk_leafbook', C.amber],
   big_garden: ['sk_picketfence', C.red], orchard_keeper: ['sk_appletree', C.red], wild_splicer: ['sk_flower', C.orchid], harvest_moon: ['sk_moonfield', C.butter],
   // fishing (sky)

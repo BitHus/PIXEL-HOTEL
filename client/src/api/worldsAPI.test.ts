@@ -13,12 +13,11 @@ const clock = (): number => t;
 
 function open(gen = 2) {
   const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
-  const s0: GameState = { ...n, realm: newRealm(41425, undefined, gen), player: { ...n.player, wallet: { ...n.player.wallet, gems: 20_000 }, gear: [...n.player.gear, 'bucket', 'watering_can'] as never } };
+  const s0: GameState = { ...n, realm: newRealm(41425, undefined, gen), player: { ...n.player, wallet: { ...n.player.wallet, gems: 20_000 }, gear: [...n.player.gear, 'bucket'] as never } };
   const s = applyChange(s0, { reason: 'debug', materials: { planks: 40, dirt: 40, turnip_seed: 20, clay_seed: 5, dirt_seed: 20, oak_sapling: 5, pebble_perch: 3 } }, 0)!;
   const storage = memoryStorage({ [saveKey()]: toSaveText(s, 0) });
   const { api } = LocalGameAPI.open(storage, clock, seededRng(7));
   api.worlds = true;
-  api.watering = true;
   return { api, storage };
 }
 
@@ -82,7 +81,6 @@ describe('own worlds through the GameAPI', () => {
     await act('soil', () => api.realmPlace(top(ground(0, 1)), 'dirt'));
     await act('plant', () => api.realmPlant(ground(0, 1), 'dirt_seed'));
     await act('splice', () => api.realmPlant(ground(0, 1), 'clay_seed'));
-    await act('water', () => api.realmWater(ground(0, 1)));
     await act('soil2', () => api.realmPlace(top(ground(-2, 0)), 'dirt'));
     await act('tree', () => api.realmPlantTree(ground(-2, 0), 'oak_sapling' as SeedId));
     await act('trees', () => api.getRealmTrees());
@@ -111,8 +109,6 @@ describe('own worlds through the GameAPI', () => {
     await act('pond', () => api.getPondStock());
     await act('ponds', () => api.getStockedPonds());
     await act('fishStart', () => api.fishStart());
-    api.weatherForce = 'rain';
-    await act('rain', () => api.realmRain());
     await act('forages', () => api.getRealmForage());
     await act('forage', () => api.realmForage(ground(1, 1)));
     await act('finds', () => api.getRealmFinds());

@@ -18,7 +18,6 @@ copper_reel_rod
 mithril_rod
 bucket
 bucket_full
-watering_can
 t_shirt
 long_sleeve
 vest

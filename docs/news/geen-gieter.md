@@ -1,0 +1,1 @@
+- 2 Jan (local). The watering can is gone. Crops grow on their own and the bucket still works.

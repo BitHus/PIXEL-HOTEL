@@ -878,7 +878,6 @@ wall_torch
 wardens_cowl
 warming_pan
 washstand
-watering_can
 wayfarer_cloak
 wayfarer_cloak_seed
 weapon_rack

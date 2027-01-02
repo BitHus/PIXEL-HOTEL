@@ -3,13 +3,18 @@ import { Group, OrthographicCamera, Vector3 } from 'three';
 import { CHOP_REPEAT_MS, createRealmTrees3d, type RealmTrees3dHooks } from './realmTrees3d.ts';
 import { createWildFinds3d, type WildFindsHooks } from './wildFinds3d.ts';
 import { baseCell, breakable, getCell, kindIndex, newGrid, PRECIOUS_HOLD_MS, R_AIR, R_BEDROCK, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
-import { createRealmInput3d, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
+import { createRealmInput3d, handTool, toolKind, PICK_REST_S, pressTreeOrNear, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 import { calmControls, loadCalmControls } from '../core/calmControls.ts';
 import { CALM_TAP, classifyPress, DEFAULT_TAP, TAP_MS as BREAK_AFTER_MS } from '../core/mouseFeel.ts';
 
 const showTag = vi.hoisted(() => vi.fn());
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class { hide() {} }, GhostTag: class { hide() {} show = showTag; } }));
 afterEach(() => { vi.unstubAllGlobals(); });
+
+it('uses the water controls for the bucket and leaves the fist free to punch', () => {
+  expect(handTool(toolKind('@bucket'))).toBe(true);
+  expect(handTool(toolKind(null))).toBe(false);
+});
 
 it('reserves the 22 px lantern and mushroom zones for misses, even for a tree against the sky', () => {
   const block = { x: 3, y: 1, z: 2, n: [0, 1, 0] as const };
@@ -217,7 +222,7 @@ it.each(['press', 'tapWalk'] as const)('uses %s on source water to place above i
   expect(realmPlaceProblem({ plants: {} }, grid, deck, body)).toBe('support');
 });
 
-it.each([null, '@bucket', '@can', 'turnip_seed'])('restores water controls when switching from planks to %s', tool => {
+it.each([null, '@bucket', 'turnip_seed'])('restores water controls when switching from planks to %s', tool => {
   const { input, water, act, at } = pier();
   input.select('dock_planks');
   input.select(tool);
