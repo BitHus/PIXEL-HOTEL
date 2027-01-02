@@ -1,1 +1,0 @@
-- 2 Jan (local). New shovel pictures: a real pointed spade with a wooden handle, and copper now looks like copper, not gold.

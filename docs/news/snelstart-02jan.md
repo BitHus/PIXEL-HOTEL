@@ -1,1 +1,0 @@
-- 2 Jan (local). Starting on a phone is quicker: Play goes to your tavern sooner on a slow line, and a saved crypt or mine run opens without building the tavern first.

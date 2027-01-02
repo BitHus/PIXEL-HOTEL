@@ -1,1 +1,0 @@
-- Hold to break: with a block in your hand, hold on a block and it breaks like with your fist (a short tap still places). Keep holding and slide to the next block or tree, or walk on with the keys or stick: the hold goes on there. A precious block only breaks if you started your long press on it.

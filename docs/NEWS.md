@@ -1,3 +1,7 @@
+- 2 Jan (local). Insects move like themselves: legs step with the distance they walk (no more racing legs), the cave spider runs instead of bouncing, the cricket makes one real leap, moths and butterflies flutter and sit down, dragonflies hang still and dart, fireflies light up as they rise.
+- 2 Jan (local). New shovel pictures: a real pointed spade with a wooden handle, and copper now looks like copper, not gold.
+- Hold to break: with a block in your hand, hold on a block and it breaks like with your fist (a short tap still places). Keep holding and slide to the next block or tree, or walk on with the keys or stick: the hold goes on there. A precious block only breaks if you started your long press on it.
+- 2 Jan (local). Starting on a phone is quicker: Play goes to your tavern sooner on a slow line, and a saved crypt or mine run opens without building the tavern first.
 - 2 Jan (local). Dropped things look like themselves: the rough jewel lies there as a broken pink stone with a gold seam in dark rock, crystal as a bunch of clear points, the crypt shard as a dark broken blade, wood as three logs, cloth as a folded length with a gold hem, and bones as real bones.
 - Vissen hebben rondere lijven en herkenbare vinnen, van de platte snoekensnuit tot de kronkelende aal. Ook opgeviste voorwerpen zie je nu in je handen.
 - 2 Jan (local). Blocks, drinks and dishes now fall as the real thing in small, the little pick-up cards are brown like the item cards, and the Find stone offer comes only once.
