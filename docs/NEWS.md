@@ -1,3 +1,4 @@
+- 2 Jan (local). The watering can is gone. Crops grow on their own and the bucket still works.
 - 2 Jan (local). New pictures for the other weapons after real ones: winged spear, boar spear, three axes, oak cudgel and two maces.
 - 2 Jan (local). New hammer picture on the Workshop button and tab, after a real cross-pein hammer.
 - Fifteen more ground drops now match their bag pictures, from the King's heart and dowsing lantern to flour and raw kroket.
