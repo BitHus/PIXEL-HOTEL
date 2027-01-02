@@ -18,9 +18,9 @@ const ART: Record<string, string> = { key: keyUrl };
 for (const [path, url] of [...Object.entries(ART_URLS), ...Object.entries(PIXEL_URLS)]) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 const currencyGems = ['gem-small', 'payGem', 'gem', 'gems'];
 for (const name of currencyGems) ART[name] = gemCrystalUrl();
-/** Drawn without pixelation: the gem (owner: perfect as it is), the large surprise chest, and the bag: pixel art on its own 50 px grid, shipped
+/** Drawn without pixelation: the gem (owner: perfect as it is), and the bag: pixel art on its own 50 px grid, shipped
  *  4x (200 px), because a 50 px picture has no whole-pixel size near 32 on most screens. */
-const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'surprise_chest_gold', 'bag']);
+const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'bag']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 
@@ -787,7 +787,7 @@ export type IconName =
   | 'shovel'
   // THE CALM MINE (29 Dec): the Book's insect page (ui/icons/insect.png, the glow beetle's bag picture).
   | 'insect'
-  // SURPRISE LADDER: the baked containers (ui/icons/surprise_<carrier>_<tier>.png).
+  // SURPRISE LADDER: 32 px pixel containers (ui/icons/surprise_<carrier>_<tier>.png).
   | `surprise_${'pouch' | 'chest' | 'geode'}_${'bronze' | 'silver' | 'gold' | 'diamond'}`;
 
 /** An inline SVG element for the icon (crisp edges, scaled by CSS). */

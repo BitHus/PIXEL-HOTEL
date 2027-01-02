@@ -8,7 +8,7 @@
    - the tray is a wooden TRAY with TRAY_MAX sockets: mugs drop in, empty sockets show the room left; Put back is a small disc;
    - a served card pops (gold check, coin sparks) and folds away; a guest who left fades grey; new cards grow in. Nothing jumps: cards
      fold their width; Grab all floats above the row while the tray is empty, Serve all is a button IN the tray (30 Dec).
-   Sizes match ordersStripLogic.ts (CARD_PITCH 56 = card 50 + gap 6, MORE_BADGE_W 50). Touch: every card 50 x 64
+   Sizes match ordersStripLogic.ts (CARD_PITCH 56 = card 50 + gap 6, MORE_BADGE_W 50). Touch: every card 50 x 80
    (plus the 6 px gap), mugs 44 x 44, Put back 44 hit. prefers-reduced-motion: no motion at all (ordersStrip.ts also skips the leave and land steps). */
 
 /* The face and the mark exist only in the everyday row; the learn cards stay as they are. */
@@ -37,13 +37,16 @@
 #ui .orders-strip.ev .orders-chips { display: flex; align-items: flex-end; gap: 0; overflow: visible; }
 
 /* ---- the card ---- */
+#ui:has(.orders-strip.ev:not([hidden]) .orders-chip) {
+  --order-card-height: 80px;
+}
 #ui .orders-strip.ev .orders-chip {
   --ring: #63c74d;
   position: relative;
   display: block;
   flex: none;
   width: 50px;
-  height: 64px;
+  height: var(--order-card-height, 80px);
   margin: 0 6px 0 0;
   padding: 0;
   border: 0;
@@ -129,19 +132,13 @@
 #ui .orders-strip.ev .orders-chip[data-state='ready'] .orders-verb { background: #8fdc6a; }
 #ui .orders-strip.ev .orders-chip[data-state='ready'][title^='Serve next'] .orders-verb { background: #ffd37a; }
 
-/* POLISH 9 DEC (manager: crowded edges): face and seat live in a FOOTER row inside the card, under the ring; nothing pokes out
-   sideways, so a card never touches its neighbour and the ring stays whole. The seat (stool = bar, table = table) lower right. */
+/* Centre the native 32 px seat under the patience ring. */
 #ui .orders-strip.ev .orders-chip[data-where] .orders-where {
   z-index: 2;
-  top: 47px;
-  left: auto;
-  right: 6px;
+  top: 46px;
+  left: 9px;
+  right: auto;
   bottom: auto;
-  width: 16px;
-  min-width: 16px;
-  height: 16px;
-  background-color: transparent;
-  background-size: 16px 16px;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -603,10 +600,10 @@
   --orders-next-h: 20px;
 }
 #ui:has(.orders-strip.ev:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
-  margin-bottom: var(--orders-next-h, 0px);
+  margin-bottom: calc(var(--order-card-height, 64px) - 64px + var(--orders-next-h, 0px));
 }
 #ui:has(.orders-strip.ev:not([hidden]) .grab-all:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
-  margin-bottom: calc(48px + var(--orders-next-h, 0px));
+  margin-bottom: calc(48px + var(--order-card-height, 64px) - 64px + var(--orders-next-h, 0px));
 }
 
 /* At 130% text size a ready tutorial card wraps to four lines. Keep the pour message above it. */
@@ -648,7 +645,6 @@
    row (three/station/brewRow3d.css), in a dark well so green and red read on every card colour. */
 .orders-needs { display: none; }
 #ui .orders-strip.ev .orders-chip.has-needs { --card-w: calc(58px + var(--needs, 1) * 30px); width: var(--card-w); }
-#ui .orders-strip.ev .orders-chip.has-needs[data-where] .orders-where { left: 28px; right: auto; }
 #ui .orders-strip.ev .orders-chip.has-needs .orders-needs {
   display: flex;
   position: absolute;

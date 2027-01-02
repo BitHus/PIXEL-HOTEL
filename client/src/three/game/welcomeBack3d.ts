@@ -58,7 +58,7 @@ export function readLastSeen(storage: SaveStorage): number {
 
 function picture(t: ReadyThing): Element {
   if (t.kind === 'commissions') return pixelIcon(HUD_ICON.commissions);
-  const i = el('img', 'home-pic-img');
+  const i = el('img', t.item ? 'home-pic-img' : 'home-pic-gift');
   i.src = t.item ? materialIconUrl(t.item) : giftUrl;
   i.alt = '';
   i.draggable = false;

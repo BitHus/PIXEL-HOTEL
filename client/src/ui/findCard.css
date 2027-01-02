@@ -10,8 +10,8 @@
   animation: fc-in 140ms ease-out both;
 }
 @keyframes fc-in { from { opacity: 0; transform: translateY(8px); } }
-#ui .find-card .fc-pic { flex: none; align-self: center; width: 96px; height: 96px; margin-top: 4px; object-fit: contain; image-rendering: pixelated; transition: width 120ms, height 120ms; }
-#ui .find-card.fc-opened .fc-pic { width: 56px; height: 56px; }
+#ui .find-card .fc-pic { flex: none; align-self: center; width: 96px; height: 96px; margin-top: 4px; object-fit: contain; image-rendering: pixelated; }
+#ui .find-card.fc-opened .fc-pic { width: 64px; height: 64px; }
 #ui .find-card .fc-note { flex: none; text-align: center; }
 #ui .find-card .fc-foot { flex: none; display: flex; gap: 8px; margin-top: 6px; }
 #ui .find-card .fc-foot > .btn.btn { flex: 1 1 0; min-width: 0; min-height: 48px; }
@@ -31,7 +31,7 @@
 @media (max-height: 520px) {
   #ui .confirm-shade:has(> .find-card) { padding-bottom: 8px; }
   #ui .confirm-shade > .surprise-card.find-card.ui-panel { max-height: calc(100dvh - 44px); }
-  #ui .find-card .fc-pic, #ui .find-card.fc-opened .fc-pic { width: 40px; height: 40px; }
+  #ui .find-card .fc-pic, #ui .find-card.fc-opened .fc-pic { width: 32px; height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #ui .confirm-shade > .surprise-card.find-card.ui-panel, #ui .find-card.fc-shake .fc-pic, #ui .find-card.fc-opened .sc-row { animation: none; }

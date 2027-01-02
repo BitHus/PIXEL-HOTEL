@@ -12,7 +12,7 @@ import { DISHES, dishArt, dishPicture } from '../drawn/dishDraw.ts';
 import { fitPixelSize, wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
-import { BRANCH_EMBLEM, CHAIN_PIXEL_ICONS, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, PIXEL_RAW, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
+import { BRANCH_EMBLEM, CHAIN_PIXEL_ICONS, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, PIXEL_RAW, TAB_CHARMS, bakeList } from './iconBakeList.ts';
 import { FAMILY_ITEM_ICONS } from '../core/familyIcons.ts';
 
 const PAL = new Set(PALETTE.map((c) => c.toLowerCase()));
@@ -221,8 +221,18 @@ describe('MATERIAL ICON FAMILY R10 + furniture rebake + FAVICON F6', () => {
       }
     }
   });
-  it('the seat badges exist (bar stool, table)', () => {
-    for (const w of Object.keys(WHERE_BADGES)) expect(fs.existsSync(path.join(ASSETS, `ui/icons/where_${w}.png`)), w).toBe(true);
+  it('keeps the 15 approved pixel icons out of the 3D bake', () => {
+    const files = ['ui/close_x.png', 'ui/icons/where_bar.png', 'ui/icons/where_table.png'];
+    for (const carrier of ['chest', 'pouch', 'geode']) {
+      for (const tier of ['bronze', 'silver', 'gold', 'diamond']) files.push(`ui/icons/surprise_${carrier}_${tier}.png`);
+    }
+    const outputs = new Set(list.map((item) => item.out));
+    for (const file of files) {
+      expect(outputs.has(file), file).toBe(false);
+      const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(ASSETS, file)));
+      expect([width, height], file).toEqual([32, 32]);
+      expect(data.every((v, i) => i % 4 !== 3 || v === 0 || v === 255), file).toBe(true);
+    }
   });
   it('the favicon set has its sizes (16 / 32 / 48 tab, 180 apple touch on an opaque card)', () => {
     for (const s of FAVICON_SIZES) {

@@ -20,6 +20,7 @@
 #ui .finds-set [role='button']:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 1px; }
 #ui .finds-set .book-icon { width: 40px; height: 40px; }
 #ui .finds-set .book-icon img { width: 40px; height: 40px; object-fit: contain; }
+#ui .finds-set .finds-tier .book-icon img { width: 32px; height: 32px; image-rendering: pixelated; }
 #ui .finds-text { display: grid; gap: 1px; min-width: 0; justify-items: start; font-size: 14px; line-height: 1.25; text-align: left; }
 #ui .finds-sub { margin: 8px 0 3px; color: var(--ui-accent, #feae34); font-size: 14px; }
 /* The odds are a long list: a real height limit (the house 45% has no fixed parent height to count from), the rest scrolls in the sheet. */

@@ -52,6 +52,7 @@
 }
 #ui .home-tile:active { transform: scale(0.96); }
 #ui .home-pic { display: grid; place-items: center; width: 56px; height: 56px; }
+#ui .home-pic-gift { width: 32px; height: 32px; image-rendering: pixelated; }
 #ui .home-pic-img, #ui .home-pic .pixel-icon { width: 56px; height: 56px; object-fit: contain; }
 #ui .home-name { font-size: 14px; line-height: 17px; text-align: center; }
 #ui .home-state { margin-top: auto; font-size: 13px; line-height: 16px; color: var(--ui-accent, #feae34); }

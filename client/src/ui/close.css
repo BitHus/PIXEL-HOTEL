@@ -1,7 +1,4 @@
-/* PANEL CLOSE (19 Nov, owner: "the close button is not good looking"): the PixelLab round dark-disc X
-   (client/src/assets/ui/close_x.png = art-src/pixellab/ui/icon_close_s.png, 31 x 31 art px) at 1x, whole art pixels
-   (image-rendering: pixelated), centred in a 45 x 45 hit box (odd box so the odd art stays on whole pixels).
-   One rule for every .panel-close (panelShell via panels.ts, confirm dialog). Loaded last in ui/layout.ts. */
+/* 32 px pixel cross at native size. One rule for every .panel-close (panelShell via panels.ts, confirm dialog). Loaded last in ui/layout.ts. */
 .panel-close,
 :is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel .panel-close {
   position: absolute;
@@ -19,7 +16,7 @@
   line-height: 0;
   color: transparent;
   text-shadow: none;
-  background: url('../assets/ui/close_x.png') center / 31px 31px no-repeat;
+  background: url('../assets/ui/close_x.png') center / 32px 32px no-repeat;
   image-rendering: pixelated;
   box-shadow: none;
   cursor: pointer;
@@ -36,7 +33,7 @@
 
 @media (hover: hover) {
   .panel-close:hover:not(:disabled) {
-    background: url('../assets/ui/close_x.png') center / 31px 31px no-repeat;
+    background: url('../assets/ui/close_x.png') center / 32px 32px no-repeat;
     filter: brightness(1.25);
     color: transparent;
   }
@@ -48,7 +45,7 @@
   filter: brightness(0.8);
 }
 
-/* Keyboard / mouse focus ring: a 2 px butter ring round the 31 px disc (outline would follow the 45 px box). */
+/* Keyboard / mouse focus ring: a 2 px butter ring round the 32 px disc (outline would follow the 45 px box). */
 .panel-close:focus-visible {
   outline: 0;
 }

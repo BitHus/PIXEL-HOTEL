@@ -281,9 +281,6 @@ export function iconPitch(id: string): number {
 /** ICON AUDIT R5: a furniture icon built by fx/objectCharms3d.ts instead of the bare world model (the model stays as it is): the
  *  Best-Catch Plaque's model is empty (the room mounts the record fish live), so its picture mounts a fish (fx/showcaseCharm3d.ts). */
 export const ICON_OBJ: Readonly<Record<string, string>> = { best_catch_plaque: 'plaque:best_catch_plaque', hunters_table: 'short:hunters_table' };
-/** The orders-strip seat badges (bar = a stool, table = a table; skin.css .orders-where), baked from the world models. */
-// ICONS R11: the table badge = the chunky square plank piece (thick top, 4 legs): at 16-18 px the long 'table' model was a thin sliver.
-export const WHERE_BADGES: Readonly<Record<string, string>> = { bar: 'bar_stool', table: 'plank_stool' };
 /** FAVICON F6: the site mark = the world barrel's body (models/chunky.ts fatBarrel, dusk hoops, brass spigot; iconBake 'barrel_mark');
  *  sizes for the tab (16 / 32 / 48) and the apple touch icon (180). */
 export const FAVICON_MODEL = 'barrel_mark';
@@ -404,10 +401,8 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
   for (const id of SEED_POD_ICONS) if (!id.endsWith('_sapling')) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture', ...(ICON_OBJ[id] ? { obj: ICON_OBJ[id] } : {}) });
-  for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
+  // Job 1509: where_bar, where_table, closed surprise carriers and close_x are original pixel art.
   for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });
-  // SURPRISE LADDER V0: pouch, chest and geode in four tiers, 96 px (pixelIcon 'surprise_<carrier>_<tier>')
-  for (const c of SURPRISE_CARRIERS) for (const t of SURPRISE_TIERS) out.push({ out: `ui/icons/surprise_${c}_${t}.png`, shape: 'obj', obj: `surprise:${c}:${t}`, ramp: NO_RAMP, size: 96, group: 'object' });
   for (const s of FAVICON_SIZES) {
     out.push({ out: s === 180 ? 'favicon/apple-touch-icon.png' : `favicon/favicon-${s}.png`, shape: 'model', model: FAVICON_MODEL, ramp: NO_RAMP, size: s, group: 'site' });
   }
