@@ -6,7 +6,7 @@
 
 import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, saveSummary, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
 import { gzipSync, gunzipSync, strFromU8, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { forgetCloudSync } from './cloudSave.ts';
+import { requireCloudChoice } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 export { SAVE_TAB_KEY } from './saveStorage.ts';
@@ -163,7 +163,7 @@ export function cleanupOldSaves(storage: SaveStorage): void {
 }
 
 // LATER PLAY (2 Jan): the website went back to an older version for a while and the game was opened there: it wrote its own, older key. The date
-// alone cannot tell which game is the better one (only opening it stamps it too), so nothing is switched: the player is told once and may load it.
+// alone cannot tell which game is the better one. Ask once before switching and keep the alternative available in Settings.
 const LATER_PLAY_KEY = 'pixel-hotel.save.laterplay';
 const savedAtOf = (text: string): number => saveSummary(text)?.savedAt ?? 0;
 const laterMark = (o: { key: string; text: string }): string => `${o.key}|${savedAtOf(o.text)}`;
@@ -174,19 +174,19 @@ export function laterPlay(storage: SaveStorage): string | null {
   return mark === null ? null : (olderSaves(storage).find((o) => laterMark(o) === mark)?.text ?? null);
 }
 
-/** On opening the game saved at `openedAt`: marks the last older save written after it. True = a new one, tell the player. */
-export function noteLaterPlay(storage: SaveStorage, openedAt: number): boolean {
+/** Return the new offer even when a full device cannot store its Settings mark. */
+export function noteLaterPlay(storage: SaveStorage, openedAt: number): { text: string; read: Extract<LoadResult, { ok: true }> } | null {
   const later = olderSaves(storage).filter((o) => savedAtOf(o.text) > openedAt).sort((a, b) => savedAtOf(b.text) - savedAtOf(a.text));
-  const found = later.find((o) => {
-    const r = readSave(o.text);
-    return r.ok && r.state.playerCreated;
-  });
-  if (!found) return false;
-  const mark = laterMark(found);
   const known = storage.get(LATER_PLAY_KEY);
-  if (known === mark || known === `${mark}|loaded`) return false;
-  storage.set(LATER_PLAY_KEY, mark);
-  return true;
+  for (const old of later) {
+    const read = readSave(old.text);
+    if (!read.ok || !read.state.playerCreated) continue;
+    const mark = laterMark(old);
+    if (known === mark || known === `${mark}|loaded`) return null;
+    storage.set(LATER_PLAY_KEY, mark);
+    return { text: old.text, read };
+  }
+  return null;
 }
 
 /** The offered save was loaded: it is not offered again. */
@@ -307,6 +307,6 @@ export function replaceSave(storage: SaveStorage, text: string): boolean {
     (current === null || keepCopy(copies, current)) &&
     (!r.ok || !r.dropped || keepCopy(copies, text)) &&
     storage.set(saveKey(), text))) return false;
-  forgetCloudSync(storage); // not the game that was synced: the cloud save is only replaced after a question
+  requireCloudChoice(storage);
   return true;
 }

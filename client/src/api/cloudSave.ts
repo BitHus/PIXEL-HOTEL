@@ -197,7 +197,21 @@ interface Session {
 export function forgetCloudSync(storage: SaveStorage): void {
   const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
   if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
-  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_PROOF_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_PROOF_KEY]) {
+    if (storage.get(k) !== NEEDS_CHOICE) storage.remove(k);
+  }
+}
+
+// Matching a backup is not consent after a failed start. Keep the pending choice
+// across reloads and sign-in until writeLast records a successful sync.
+const NEEDS_CHOICE = 'choice';
+// If the device is full, keep the same guard for this open game.
+const unsavedChoices = new WeakSet<SaveStorage>();
+export function requireCloudChoice(storage: SaveStorage): void {
+  forgetCloudSync(storage);
+  // Neither slot contains a valid sync after recovery. readLast ignores non-numeric values.
+  if (!storage.set(CLOUD_PROOF_KEY, NEEDS_CHOICE) && !storage.set(CLOUD_LASTSYNC_KEY, NEEDS_CHOICE)) unsavedChoices.add(storage);
 }
 
 /** This version reads the save, but leaves things out: the game here is then less than that save. */
@@ -286,6 +300,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
   const writeLast = (at: number, by: Session | null, proof: string): void => {
     const s = readSession();
     if (!s || s.token !== by?.token) return;
+    unsavedChoices.delete(storage);
     storage.remove(CLOUD_PROOF_KEY);
     if (storage.set(CLOUD_LASTSYNC_KEY, String(at)) && proof) storage.set(CLOUD_PROOF_KEY, JSON.stringify({ savedAt: at, proof }));
     storage.remove(CLOUD_SENT_KEY);
@@ -312,6 +327,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (r?.status !== 200 || typeof at !== 'number') return { ok: false, error: errorOf(r) };
     const proof = proofOf(r.body);
     if (proof === null || (!proof && r.body.base !== true)) return { ok: false, error: 'network' };
+    const tooNew = typeof r.body.version === 'number' && r.body.version > SAVE_VERSION;
+    if (unsavedChoices.has(storage) || storage.get(CLOUD_PROOF_KEY) === NEEDS_CHOICE || storage.get(CLOUD_LASTSYNC_KEY) === NEEDS_CHOICE) {
+      return { ok: true, remoteAt: at, proof, tooNew, conflict: true };
+    }
     const prior = readProof();
     const previousAt = readLast();
     const restored = previousAt !== null && at < previousAt;
@@ -354,7 +373,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (opened !== null && last !== null && at <= last && typeof r.body.version === 'number' && r.body.version > Number(opened) && readSession()?.token === s?.token) forgetSync();
     const base = readProof();
     conflict ||= restored || differentAccount || (!!proof && at === readLast() && base !== null && base !== proof);
-    return { ok: true, remoteAt: at, proof, tooNew: typeof r.body.version === 'number' && r.body.version > SAVE_VERSION, conflict };
+    return { ok: true, remoteAt: at, proof, tooNew, conflict };
   }
   type Meta = Extract<Awaited<ReturnType<typeof readMeta>>, { ok: true }>;
   function planFor(s: Session | null, localAt: number | null, meta: Meta): SyncPlan {
@@ -522,7 +541,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       const at = savedAtOf(text);
       if (at === null || fetched?.text !== text) return;
       loads++;
-      if (readsInPart(text)) forgetSync(); // less than the cloud's: it asks before anything goes up
+      if (readsInPart(text)) requireCloudChoice(storage);
       else writeLast(at, fetched.session, fetched.proof);
     },
     otherOwner: () => otherOwner(),

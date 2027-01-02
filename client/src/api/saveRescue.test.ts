@@ -399,6 +399,63 @@ it.each(['pushIfAhead', 'syncNow', 'resolve', 'uploadLocal'] as const)('%s sends
   expect(w.puts).toBe(0);
 });
 
+it('restoring the backup during play also stops automatic uploads', async () => {
+  const current = game(1000);
+  const st = memoryStorage({ ...synced(1000), [saveKey()]: current, [SAVE_BACKUP_KEY]: game(500) });
+  const { w, fetchFn } = server(current);
+  const cloud = createCloudSave(cfg, st, fetchFn);
+  const { api } = LocalGameAPI.open(st, now);
+  expect(api.restoreBackup().ok).toBe(true);
+  expect(await cloud.pushIfAhead(st.get(saveKey()))).toMatchObject({ action: 'behind' });
+  expect(w.puts).toBe(0);
+});
+
+it.each([true, false])('two old versions with no current game: ask before writing, choose later=%s', choose => {
+  const first = game(1000, { version: SAVE_VERSION - 1, turnips: 1 });
+  const later = game(2000, { version: SAVE_VERSION - 2, turnips: 2 });
+  const key = saveKey(SAVE_VERSION - 2);
+  const st = memoryStorage({ [oldKey]: first, [key]: later });
+  const ask = vi.fn(() => {
+    expect(st.get(saveKey())).toBeNull();
+    return choose;
+  });
+  const { api } = LocalGameAPI.open(st, now, Math.random, ask);
+  expect(ask).toHaveBeenCalledWith(first, later, false);
+  expect(api.state.player.materials.turnip).toBe(choose ? 2 : 1);
+  api.confirmStarted();
+  expect(st.get(oldKey)).toBe(first);
+  expect(st.get(key)).toBe(later);
+});
+
+it('warns before selecting a partially readable later game and keeps both originals', () => {
+  const current = game(1000);
+  const later = game(2000, { version: SAVE_VERSION - 1, partial: true, turnips: 3 });
+  const st = memoryStorage({ [saveKey()]: current, [oldKey]: later });
+  const ask = vi.fn(() => true);
+  const { api, notice } = LocalGameAPI.open(st, now, Math.random, ask);
+  expect(ask).toHaveBeenCalledWith(current, later, true);
+  expect(notice).toMatch(/left out/);
+  api.confirmStarted();
+  expect(api.state.player.materials.turnip).toBe(3);
+  expect(st.get(oldKey)).toBe(later);
+  expect(recoveryKeys().map(st.get)).toContain(current);
+});
+
+it.each([true, false])('switching from a current game requires a safe copy, writable=%s', writable => {
+  const current = game(1000, { turnips: 1 });
+  const other = game(2000, { version: SAVE_VERSION - 1, turnips: 2 });
+  const st = memoryStorage({ [saveKey()]: current, [oldKey]: other });
+  const write = st.set;
+  const slots = recoveryKeys();
+  if (!writable) st.set = (key, value) => !slots.includes(key) && write(key, value);
+  const { api, notice } = LocalGameAPI.open(st, now, Math.random, () => true);
+  api.confirmStarted();
+  expect(api.state.player.materials.turnip).toBe(writable ? 2 : 1);
+  expect(Object.values(presentSaveKeys(st))).toContain(current);
+  expect(st.get(oldKey)).toBe(other);
+  if (!writable) expect(notice).toMatch(/Could not switch/);
+});
+
 it('play in an older version: this game stays the one that opens, the other is offered until it is loaded', () => {
   const later = game(3000, { version: SAVE_VERSION - 1, turnips: 7 });
   const st = memoryStorage({ [saveKey()]: game(1000, { turnips: 50 }), [oldKey]: later });

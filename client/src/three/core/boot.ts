@@ -1,7 +1,7 @@
 // 3D boot: opens the real game (LocalGameAPI, the shared rules) on the 3D page's OWN save (storage3d.ts). When the 3D save is
 // new it asks `makeChoice` (the 3D character maker, charMaker/) until createPlayer accepts, or makes the default player
 // (tests, no maker). Then it enters the tavern. The clock is started by main.ts.
-import { behindPoint, defaultShape, getFurnitureType, START_LOOK, type NewPlayerChoice, type RoomState, type Rng, type StartVariant } from '@pixel-hotel/shared';
+import { behindPoint, defaultShape, getFurnitureType, saveSummary, summaryLines, START_LOOK, type NewPlayerChoice, type RoomState, type Rng, type StartVariant } from '@pixel-hotel/shared';
 import { prepareInn } from '../../api/roomsApi.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { hasNewerSave } from '../../api/safeLoad.ts';
@@ -41,7 +41,11 @@ export async function openGame3d(
   // The blocky figures need no file, so the game does not wait for body.glb (it loads lazily only if the smooth body is switched on).
   if (!BLOCKY_CHARACTERS) await loadBody();
   refuseNewerSave(storage);
-  const { api, notice } = LocalGameAPI.open(storage, now, rng);
+  const { api, notice } = LocalGameAPI.open(storage, now, rng, (usual, later, partial) => {
+    const side = (text: string) => summaryLines(saveSummary(text), now()).join(', ');
+    const warning = partial ? ' Some items in that save cannot be loaded. The original will be kept.' : '';
+    return window.confirm(`Open the game saved later in an older version?${warning}\n\nOK — ${side(later)}\n\nCancel — ${side(usual)}`);
+  });
   onOpen(api);
   let fresh: StartVariant | null = null;
   if (await api.needsNewPlayer()) {
