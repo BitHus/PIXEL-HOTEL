@@ -134,11 +134,11 @@ export function nextQualityPref(p: QualityPref): QualityPref {
 }
 
 /**
- * FLAGS. QUALITY_AUTO_ENABLED (on since 2 Jan 2027): Auto starts on High everywhere (the approved look) and goes down only on a device whose own frames
+ * FLAGS. QUALITY_AUTO_ENABLED (off: waits for the owner, 2 Jan 2027): Auto starts on High everywhere (the approved look) and goes down only on a device whose own frames
  * are measured slow; off = Auto is High for good. Medium is softer and loses the thin floor lines, so a smooth device never gets it by itself. With
  * SHADOW_ON_CHANGE_ENABLED off the casters are not compared (core/shadowDirty3d.ts unused): High redraws the shadow every frame, Medium every 2nd.
  */
-export const QUALITY_AUTO_ENABLED = true;
+export const QUALITY_AUTO_ENABLED = false;
 export const SHADOW_ON_CHANGE_ENABLED = false;
 
 /** The tier to start in: the player's own choice; Auto = what was measured on this device before, else High. */
