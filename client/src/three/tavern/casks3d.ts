@@ -23,6 +23,7 @@ import type { Place3d } from '../game/places3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { collectGuard } from './collectGuard.ts';
+import { maybeStartRats } from './ratsRun3d.ts';
 import { CaskHeads3d, type CaskLook } from './caskHeads3d.ts';
 import { CaskLife, caskNear, type LivingCask } from './caskLife.ts';
 import { LedgerBoard3d } from './ledgerBoard3d.ts';
@@ -370,6 +371,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     },
     update,
     cellarPlace(fallback) {
+      let rats: AbortController | undefined;
       return {
         tap(ray: THREE.Raycaster, ground: Point | null) {
           const item = h.room.pick(ray);
@@ -383,12 +385,19 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
         },
         enter: (room) => {
           fallback.enter?.(room);
+          rats?.abort();
+          rats = new AbortController();
+          void maybeStartRats(h, rats.signal);
           const trip = visit;
           void store.refresh().then(() => {
             if (trip === visit && h.room.room.kind === 'cellar') tellNews();
           });
         },
-        leave() { visit++; fallback.leave?.(); },
+        leave() {
+          rats?.abort();
+          visit++;
+          fallback.leave?.();
+        },
       };
     },
   };

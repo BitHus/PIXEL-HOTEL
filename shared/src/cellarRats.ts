@@ -40,14 +40,14 @@ export function ratsSeed(state: Pick<GameState, 'player' | 'tavern'>): number {
 /** Why rats cannot come now (null = they may). */
 export type RatsRefusal = 'off' | 'no_night' | 'no_cellar' | 'level' | 'early' | 'last_round' | 'done';
 
-/** May the rats come now? Once per night, only in a running night after RATS_AFTER_NIGHT_MS and before the last round, only with a built cellar. */
+/** May the rats come now? Once per night, after RATS_AFTER_NIGHT_MS and before the last round, while in the cellar. */
 export function ratsRefusal(state: GameState): RatsRefusal | null {
   if (!CELLAR_RATS_ENABLED) return 'off';
   const t = state.tavern;
   if (!nightActive(t)) return 'no_night';
   if (t.night!.rats !== undefined) return 'done';
   const cellar = state.player.cellarRoomId;
-  if (cellar === undefined || !state.rooms.some((r) => r.id === cellar)) return 'no_cellar';
+  if (cellar === undefined || state.currentRoomId !== cellar || !state.rooms.some((r) => r.id === cellar)) return 'no_cellar';
   if (state.player.level < RATS_MIN_LEVEL) return 'level';
   const left = t.night!.leftMs;
   if (left <= NIGHT_LAST_ROUND_MS) return 'last_round';

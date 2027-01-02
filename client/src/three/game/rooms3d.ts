@@ -16,7 +16,6 @@ import type { PlaceKey } from '../core/placeBeat.ts';
 import type { Screen } from '../core/input.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { maybeStartRats } from '../tavern/ratsRun3d.ts';
 import { maybeAskLayout } from '../tavern/layoutOffer3d.ts';
 import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
@@ -113,7 +112,6 @@ export function setupRooms3d(h: Rooms3dHooks) {
       h.hud.showOpenSign(state.room.kind === 'shop');
       h.hud.setHotelPill(places.keyNow());
       audio3d.setPlace(roomSound(state.room));
-      if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
       // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms; the stairs card once (tavern/layoutOffer3d.ts).
       if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, storage: h.storage, guideOn: h.guideOn, reopen: (room) => places.open(room.id) });
       h.first.arrived(state.room);

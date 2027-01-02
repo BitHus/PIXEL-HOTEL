@@ -19,6 +19,7 @@ import {
 } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
+import { serveAllRefusal } from '../ui/ordersStripLogic.ts';
 
 function seeded(seed: number): Rng {
   let a = seed;
@@ -95,9 +96,12 @@ describe('bar guests through the GameAPI (TF-5)', () => {
     }
     expect((await api.getTavern()).tray).toHaveLength(2);
     expect(await api.serveAll()).toBe(true);
+    expect(await api.serveAll()).toBe(false); // tap Serve 2 again during the walk
+    expect(serveAllRefusal(await api.getTavern())).toBeNull();
     expect(await until(() => events.filter((e) => e.t === 'served').length >= 2)).toBe(true);
     const guests = (await api.getTavern()).guests;
     expect(guests.filter((g) => g.phase === 'bar_drink')).toHaveLength(2);
     expect(await api.serveAll()).toBe(false); // empty tray
+    expect(serveAllRefusal(await api.getTavern())).toBe('Nothing on the tray matches an open order.');
   });
 });

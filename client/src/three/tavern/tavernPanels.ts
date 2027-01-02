@@ -10,7 +10,7 @@ import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createHouseSlate } from '../../ui/houseSlate.ts';
 import { textButton } from '../../ui/dom.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
-import { grabAllSay, needsTapRefill, orderMakes, ordersLearning } from '../../ui/ordersStripLogic.ts';
+import { grabAllSay, needsTapRefill, orderMakes, ordersLearning, serveAllRefusal } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createAgainMemory } from '../../ui/againMemory.ts';
 import { slotNeedText, type EmptySlot } from '../../ui/slotNeedText.ts';
@@ -559,7 +559,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         toast(grabAllSay(added.length, item ? getMaterialType(item).name : '', item !== undefined && isDrinkId(item)));
       });
     },
-    onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
+    onServeAll: () => void api.serveAll().then(async (ok) => {
+      if (ok) return;
+      const line = serveAllRefusal(await api.getTavern());
+      if (line) toast(line);
+    }),
     onPutBack: () =>
       void api.returnTray().then(async (ok) => {
         if (ok) toast('The tray is back in the bag.');

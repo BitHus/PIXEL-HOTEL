@@ -217,6 +217,17 @@ describe('stir the pan (K3)', () => {
     expect(stirCook(s, uid + 999, good, 30 * SEC)).toBeNull();
   });
 
+  it('checks the window on press and saves only the time left on release', () => {
+    const { uid, s } = cooking();
+    const release = 48 * SEC - 100 + good;
+    const r = stirCook(s, uid, good, release)!;
+    expect(r).toMatchObject({ grade: 'good', savedMs: 60 * SEC - release });
+    expect(cookOf(r.state.tavern.cooks, uid)).toMatchObject({ readyAt: release, stirred: true });
+    expect(stirCook(s, uid, good, 48 * SEC + 1 + good)).toBeNull();
+    expect(stirCook(s, uid, good, 15 * SEC - 1 + good)).toBeNull();
+    expect(stirCook(s, uid, 13 * SEC, 60 * SEC)).toBeNull();
+  });
+
   it('a good stir saves time once; dishes, bag and ledger stay the same', () => {
     const { uid, s } = cooking();
     const r = stirCook(s, uid, good, 30 * SEC)!;
