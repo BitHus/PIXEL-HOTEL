@@ -1,10 +1,12 @@
 import { Vector4, type OrthographicCamera, type Scene, type WebGLRenderer } from 'three';
+import { CLOUD_SESSION_KEY } from '../../api/cloudSave.ts';
 import { HOTEL_PICTURE_KEY, LEGACY_HOTEL_PICTURE_KEY } from '../../api/hotelPicture.ts';
 import { THREE_SAVE_PREFIX } from '../core/storage3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { U } from '../kit.ts';
 
 const key = THREE_SAVE_PREFIX + HOTEL_PICTURE_KEY;
+const sessionKey = THREE_SAVE_PREFIX + CLOUD_SESSION_KEY;
 export const SUITE_PHOTO_EVENT = 'suite-photo-updated';
 let lastLayout = '';
 let turn = 0;
@@ -77,8 +79,10 @@ export function rememberRoom(renderer: WebGLRenderer, scene: Scene, camera: Orth
       renderer.setScissor(scissor);
       renderer.setViewport(viewport);
     }
+    const session = localStorage.getItem(sessionKey);
     void encodePhoto(small).then((photo) => {
-      if (!photo || mine !== turn) return; // a newer picture is on its way
+      // A session change clears the picture even when no newer photo was taken.
+      if (!photo || mine !== turn || session !== localStorage.getItem(sessionKey)) return;
       localStorage.setItem(key, photo);
       lastLayout = layout;
       globalThis.dispatchEvent?.(new Event(SUITE_PHOTO_EVENT));

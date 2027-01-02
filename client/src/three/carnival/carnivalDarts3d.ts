@@ -20,7 +20,10 @@ export function dartMark(aim: { x: number; y: number }, power: number, score: nu
   const dx = aim.x;
   const dy = DART_SWEET_POWER - aim.y * power;
   const distance = Math.hypot(dx, dy);
-  const scale = distance ? (1 - score / 50) * 42 / distance : 0;
+  const radius = (1 - score / 50) * 42;
+  // A straight swipe at sweet power has no direction of error, but luck can still cost points.
+  if (!distance) return { left: 50, top: 50 + radius };
+  const scale = radius / distance;
   return { left: 50 + dx * scale, top: 50 + dy * scale };
 }
 
