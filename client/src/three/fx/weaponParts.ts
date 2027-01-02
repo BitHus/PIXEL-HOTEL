@@ -7,7 +7,7 @@
 import type { WeaponId } from '@pixel-hotel/shared';
 import { C, type V3 } from './charmGeo.ts';
 import { bar, block, col, cutSq, leaf, ngon, wrap } from './toolGeo.ts';
-import { blade, put, type ToolPart } from './toolTiers3d.ts';
+import { swordParts, blade, put, type ToolPart } from './toolTiers3d.ts';
 
 /** Where the fist closes (tool units): the middle of the binding. */
 export const WEAPON_FIST = -0.68;
@@ -39,8 +39,6 @@ const p = (h: Hue, geo: ToolPart['geo'], at?: V3, r?: V3, glow?: number): ToolPa
 const binding = (h: Hue, r = 0.125, y0 = -0.98, y1 = -0.38): ToolPart => p(h, wrap(y0, y1, r, y1 > -0.2 ? 6 : 4));
 /** Long enough to show above the fist: on the hafted ones this is where the colour is. */
 const LONG = [-0.98, 0.14] as const;
-/** Two strips of the same leather hanging from a sword's pommel: the fist covers the rest of its colour. */
-const tails = (h: Hue): ToolPart[] => [0.16, -0.12].map((x, i) => p(h, bar([[x * 0.4, -1.2, 0.07, 0.05, 1.1], [x, -1.42, 0.085, 0.04, 1], [x * 1.5, -1.62 - i * 0.12, 0.09, 0.035, 0.9]])));
 /** A stout haft with an iron (or brass) butt. */
 const haft = (y0: number, y1: number, r: number, butt: Hue, wood: Hue = OAK): ToolPart[] => [
   p(wood, col([[y0 + 0.1, r, r, 0.85], [y1, r * 0.94, r * 0.94, 1.05]], cutSq(0.6), { hollow: true, crease: 1 })),
@@ -49,9 +47,6 @@ const haft = (y0: number, y1: number, r: number, butt: Hue, wood: Hue = OAK): To
 const collar = (h: Hue, y: number, r: number, tall = 0.12): ToolPart =>
   p(h, col([[y - tall / 2, r * 0.86, r * 0.86, 0.75], [y - tall / 4, r, r, 1], [y + tall / 4, r, r, 1.1], [y + tall / 2, r * 0.86, r * 0.86, 1.25]], cutSq(0.62)));
 const pommel = (h: Hue, y: number, r: number): ToolPart => p(h, col([[y - r, r * 0.5, r * 0.5, 0.75], [y - r * 0.4, r, r * 0.92, 0.95], [y + r * 0.4, r, r * 0.92, 1.1], [y + r, r * 0.6, r * 0.6, 1.2]], ngon(8), { crease: 0.9 }));
-const guardArm = (h: Hue, s: number, reach: number, lift: number): ToolPart =>
-  p(h, bar([[s * 0.1, -0.34, 0.085, 0.11, 0.9], [s * reach * 0.8, -0.34 + lift, 0.07, 0.09, 1], [s * reach, -0.34 + lift, 0.12, 0.13, 1.1], [s * (reach + 0.1), -0.34 + lift, 0.07, 0.08, 1.2]]));
-
 /** A cut crystal: six sides, a flat table; it lights up a little by itself. `r` turns it out of the picture plane. */
 const gem = (icon: string, hue: string, at: V3, size: number, glow = 0.45, r?: V3): ToolPart =>
   p([icon, hue], col([[-size, 0.012, 0.012, 0.75], [-size * 0.1, size * 0.8, size * 0.8, 1], [size, size * 0.3, size * 0.3, 1.35]], ngon(6), { crease: 0.1 }), at, r, glow);
@@ -86,37 +81,9 @@ function axeHead(s: 1 | -1, eye: readonly [number, number, number], mid: readonl
 const thorn = (h: Hue, y: number, from: number, long: number, thick: number, rz: number, ry: number): ToolPart =>
   p(h, col([[from, thick, thick, 0.85], [from + long, 0.008, 0.008, 1.25]], ngon(5)).rotateZ(rz).rotateY(ry), [0, y, 0]);
 
-/** A curved cutlass blade: the edge at +x sweeps back to the point. */
-function cutlass(): ToolPart[] {
-  const N = 7;
-  const at = (k: number, half: number, shade: number) => Array.from({ length: N + 1 }, (_, i) => {
-    const t = i / N;
-    const back = -0.15 - 0.3 * t * t; // the back bows away
-    const wide = i === N ? 0 : (0.3 + 0.12 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 * 0.85 : 1);
-    return [back + wide * k, -0.24 + 1.62 * t, i === N ? 0.012 : half, shade] as const;
-  });
-  return [
-    p(STEEL, leaf([at(0, 0.055, 0.85), at(0.35, 0.07, 1), at(0.68, 0.055, 1.05)], 'r', { crease: 0.5 }), undefined, undefined, 0.3),
-    p(EDGE, leaf([at(0.68, 0.055, 1), at(1, 0.01, 1.12)], 'l', { crease: 0.5 }), undefined, undefined, 0.3),
-    p(GOLD, leaf([at(-0.12, 0.085, 0.95), at(0.16, 0.085, 1.15)], 'r', { crease: 0.5 }), undefined, undefined, 0.3),
-  ];
-}
-
 const BUILD: Readonly<Record<WeaponId, () => ToolPart[]>> = {
-  // Broad and plain, a straight iron cross, deep red leather.
-  tavern_sword: () => [
-    ...blade([[-0.26, 0.22], [0.98, 0.2], [1.36, 0]], { inset: 0.08, t: 0.075, drop: 0.18, face: C.steel, edge: C.silver }).map((q, i) => world(i === 2 ? STEEL[1] : EDGE[1], q)),
-    p(IRON, block(0.3, 0.24, 0.28, 0.06), [0, -0.34, 0]), guardArm(IRON, -1, 0.44, 0), guardArm(IRON, 1, 0.44, 0),
-    binding(RED, 0.12), pommel(IRON, -1.1, 0.19), ...tails(RED),
-  ],
-  // Curved, a gilded back to the blade, a golden bow over the knuckles, a blue crystal in the guard and one for a pommel.
-  harbour_cutlass: () => [
-    ...cutlass(),
-    p(GOLD, col([[-0.42, 0.24, 0.2, 0.8], [-0.24, 0.36, 0.27, 1.15]], ngon(8), { crease: 0.9 })),
-    ...[0, Math.PI].map((ry) => gem(C.cyan, '#3aa0e8', [0, -0.33, ry ? -0.25 : 0.25], 0.13, 0.45, [ry ? -Math.PI / 2 : Math.PI / 2, 0, 0])),
-    p(GOLD, bar([[0.24, -0.34, 0.07, 0.1, 1.1], [0.4, -0.52, 0.06, 0.1, 1.05], [0.41, -0.78, 0.06, 0.1, 1], [0.28, -1.0, 0.06, 0.09, 0.9], [0.06, -1.08, 0.06, 0.08, 0.85]], ngon(6), undefined, false, { crease: 1 })),
-    binding(BLUE, 0.12), gem(C.cyan, '#3aa0e8', [0, -1.14, 0], 0.19, 0.45, [Math.PI, 0, 0]),
-  ],
+  tavern_sword: () => swordParts('tavern'),
+  harbour_cutlass: () => swordParts('cutlass'),
   // One broad crescent and a green grip.
   woodland_axe: () => [
     ...haft(-1.3, 1.02, 0.11, IRON),

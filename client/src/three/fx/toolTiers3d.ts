@@ -16,7 +16,7 @@ export interface ToolPart extends Part {
   /** Its colour in the 3D world, where that is another than the palette colour of the icon. */
   readonly world?: string;
 }
-export type SwordTier = 'starter' | 'copper' | 'iron' | 'mithril';
+export { swordParts, type SwordTier } from './swords3d.ts';
 export type PickTier = 'starter' | 'copper' | 'iron' | 'steel';
 export type AxeTier = 'starter' | 'copper' | 'iron' | 'steel';
 export type ShovelTier = 'copper' | 'iron' | 'steel';
@@ -42,51 +42,6 @@ export function blade(rows: readonly (readonly [number, number])[], o: { inset: 
     inner.map(([, y], i) => [0, y, i === tip ? o.t : z, 1.08] as const),
     inner.map(([x, y]) => [x, y, o.t, 0.92] as const),
   ], 'lr'), o.face, undefined, undefined, BLADE_GLOW)];
-}
-const swordGrip = (c: string, w = 0.11): ToolPart => put(wrap(-0.95, -0.42, w, 3), c);
-
-export function swordParts(tier: SwordTier): ToolPart[] {
-  if (tier === 'starter') {
-    // Short and straight, a plain wooden cross and a wooden knob: what you begin with.
-    return [
-      ...blade([[-0.3, 0.17], [0.42, 0.16], [0.74, 0]], { inset: 0.06, t: 0.06, drop: 0.12, face: C.slate, edge: C.steel }),
-      put(block(0.72, 0.18, 0.24, 0.05), C.oak, [0, -0.36, 0]),
-      put(wrap(-0.95, -0.42, 0.1, 2, 0), C.walnut),
-      put(block(0.26, 0.17, 0.26, 0.06), C.oak, [0, -1.0, 0]),
-    ];
-  }
-  if (tier === 'copper') {
-    // A broad leaf: slim at the root, widest halfway, a long point.
-    return [
-      ...blade([[-0.26, 0.17], [-0.08, 0.2], [0.46, 0.31], [0.74, 0.27], [1.16, 0]], { inset: 0.09, t: 0.06, drop: 0.2, face: C.clay, edge: C.peach, ridge: 1.5 }),
-      put(block(0.3, 0.24, 0.28, 0.06), C.amber, [0, -0.35, 0]),
-      ...[-1, 1].map((s) => put(bar([[s * 0.12, -0.35, 0.07, 0.09, 0.9], [s * 0.38, -0.35, 0.07, 0.09], [s * 0.46, -0.35, 0.1, 0.12, 1.1], [s * 0.52, -0.35, 0.07, 0.09, 1.1]]), C.amber)),
-      swordGrip(LEATHER),
-      put(col([[-1.2, 0.09, 0.09, 0.8], [-1.07, 0.17, 0.15], [-0.95, 0.12, 0.11, 1.1]], ngon(6)), C.amber),
-    ];
-  }
-  if (tier === 'iron') {
-    // Broad, heavy and straight with a square shoulder: the biggest T of the four.
-    return [
-      ...blade([[-0.02, 0.25], [1.16, 0.24], [1.58, 0]], { inset: 0.09, t: 0.075, drop: 0.2, face: C.steel, edge: C.silver }),
-      put(leaf([[[-0.055, 0.02, 0.09, 0.8], [-0.045, 1.02, 0.09]], [[0.055, 0.02, 0.09, 0.8], [0.045, 1.02, 0.09]]]), IRON),
-      put(block(0.36, 0.3, 0.2, 0.05), IRON, [0, -0.12, 0]),
-      put(block(0.34, 0.27, 0.32, 0.07), IRON, [0, -0.36, 0]),
-      ...[-1, 1].map((s) => put(bar([[s * 0.15, -0.36, 0.08, 0.1, 0.85], [s * 0.42, -0.36, 0.08, 0.1], [s * 0.46, -0.36, 0.14, 0.15, 1.05], [s * 0.6, -0.36, 0.14, 0.15, 1.15], [s * 0.64, -0.36, 0.09, 0.1, 1.2]]), IRON)),
-      swordGrip(LEATHER, 0.12),
-      put(col([[-1.24, 0.1, 0.1, 0.75], [-1.1, 0.19, 0.17], [-0.95, 0.13, 0.13, 1.15]], ngon(6)), IRON),
-    ];
-  }
-  // Mithril: long and slim with a high ridge, silver wings swept up for a guard, a line of cold light down the blade.
-  const wing = (s: number): ToolPart => put(bar([[s * 0.06, -0.34, 0.11, 0.13, 0.85], [s * 0.3, -0.33, 0.1, 0.11], [s * 0.52, -0.2, 0.075, 0.08, 1.1], [s * 0.68, 0.06, 0.012, 0.02, 1.25]]), C.silver);
-  return [
-    ...blade([[-0.2, 0.2], [0.05, 0.15], [1.42, 0.17], [1.9, 0]], { inset: 0.1, t: 0.07, drop: 0.24, face: C.silver, edge: C.white, ridge: 1.3 }),
-    put(leaf([[[-0.03, -0.1, 0.105], [-0.012, 1.36, 0.105]], [[0.03, -0.1, 0.105], [0.012, 1.36, 0.105]]]), C.cyan, undefined, undefined, 1.3),
-    put(block(0.26, 0.3, 0.3, 0.07), C.steel, [0, -0.33, 0]),
-    wing(-1), wing(1),
-    swordGrip(LEATHER),
-    put(col([[-1.24, 0.03, 0.03, 0.8], [-1.08, 0.17, 0.15], [-0.95, 0.11, 0.11, 1.15]], ngon(6)), C.silver),
-  ];
 }
 
 // ---------- HAFTED TOOLS ----------

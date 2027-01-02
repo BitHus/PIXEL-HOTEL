@@ -19,6 +19,8 @@ import { hex } from '../kit.ts';
 import { barGeometry, metalItem, metalMaterial, oreGeometry } from '../models/metals3d.ts';
 import { SEED_LOOK_ROWS, derivedSeedRow, seedLook } from './seedLooks.ts';
 import { fishLate, fishModel, onFishIn } from './fishModels3d.ts';
+import { heldModel } from '../people/held3d.ts';
+import type { HeldId } from '../people/look3d.ts';
 import { lootModel } from './lootShapes.ts';
 import { mergedFishMesh } from './fishShowMerge.ts';
 import { buildFish3d, freeFish } from '../game/catchShow3d.ts';
@@ -254,10 +256,29 @@ function accent(item: string, fallback: string): string {
   return c ? readableColor(paletteColor(c)) : fallback;
 }
 
+const groundSwords = new Map<string, HeldId>([
+  ['starter_sword', 'fight_sword'], ['copper_sword', 'fight_sword_copper'],
+  ['iron_sword', 'fight_sword_iron'], ['mithril_sword', 'fight_sword_mithril'],
+  ['tavern_sword', 'fight_tavern_sword'], ['harbour_cutlass', 'fight_harbour_cutlass'],
+]);
+
 /** The spinning part of a ground drop, named 'chunk' (the drawers turn it). `color` = the item's readable main colour. About 0.3 wide, base near y 0. */
 export function dropChunk(item: string, color: string): THREE.Group {
   const g = new THREE.Group();
   g.name = 'chunk';
+  const sword = groundSwords.get(item);
+  if (sword) {
+    // Transform only the clone. The geometry is shared with the doll.
+    const model = heldModel(sword);
+    model.rotation.set(0, 0, -Math.PI / 4);
+    model.position.setScalar(0);
+    model.scale.setScalar(0.35);
+    const box = new THREE.Box3().setFromObject(model, true);
+    box.getCenter(model.position).negate();
+    model.position.y = 0.03 - box.min.y;
+    g.add(model);
+    return g;
+  }
   // BARS AND ORES 24 DEC: the six metals are real little models (models/metals3d.ts), in their own colour without a glow.
   const metal = metalItem(item);
   if (metal) {

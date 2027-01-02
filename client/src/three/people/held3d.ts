@@ -60,15 +60,7 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   rod_mithril: (a) => rodParts(a, 'mithril'),
   rod_merrow: (a) => rodParts(a, 'merrow'),
   rod_star: (a) => rodParts(a, 'star'),
-  sword: (a) => {
-    a(B(0.04, 0.13, 0.04), 'walnut', 0, 0, 0);
-    a(B(0.06, 0.05, 0.06), metal('gold'), 0, -0.08, 0);
-    a(B(0.22, 0.04, 0.06), metal('gold'), 0, 0.08, 0);
-    // A broad blade with a light edge so the arc reads at phone size; the tip is a turned square.
-    a(B(0.08, 0.5, 0.022), metal('silver'), 0, 0.35, 0);
-    a(B(0.03, 0.46, 0.026), mat('white', 0.25), 0, 0.33, 0);
-    a(B(0.057, 0.057, 0.022), metal('silver'), 0, 0.6, 0, 0, Math.PI / 4);
-  },
+  sword: (a) => blade(a, 'steel'),
   // C2 (22 Dec): the crypt's sword, big enough to see on a phone; Bouwlijst 67: the weapon you carry in its own shape.
   fight_sword: (a) => blade(a, 'starter'),
   fight_sword_copper: (a) => blade(a, 'copper'),
@@ -214,12 +206,12 @@ function painted(lift: number): THREE.MeshStandardMaterial {
 /** The parts that are painted: their colour and which of the two paints. */
 const plain = new Map<THREE.Material, { color: THREE.Color; m: THREE.MeshStandardMaterial }>();
 /** A tool part's material: its colour, and its own light where the part glows. */
-function toolMat(c: string, glow = 0): THREE.MeshStandardMaterial {
-  const key = `${c}:${glow}`;
+function toolMat(c: string, glow = 0, world?: string): THREE.MeshStandardMaterial {
+  const color = world ?? (glow > LAMP ? c : WORLD[c] ?? c);
+  const key = `${color}:${glow}`;
   let m = toolMats.get(key);
   if (!m) {
     const lamp = glow > LAMP;
-    const color = lamp ? c : (WORLD[c] ?? c);
     m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.15, ...(lamp ? { emissive: c, emissiveIntensity: glow } : {}) });
     toolMats.set(key, m);
     if (!lamp) plain.set(m, { color: new THREE.Color(color), m: glow > 0 ? PAINTED_BRIGHT : PAINTED });
@@ -228,7 +220,7 @@ function toolMat(c: string, glow = 0): THREE.MeshStandardMaterial {
 }
 
 function placed(a: Add, parts: readonly ToolPart[], k: number): void {
-  for (const q of parts) a(partGeo(q, k), toolMat(q.world ?? q.c, q.glow), 0, 0, 0);
+  for (const q of parts) a(partGeo(q, k), toolMat(q.c, q.glow, q.world), 0, 0, 0);
 }
 
 /** The drawn bend: straight out of the grip, back, and nodding over toward the water; the tip stays where the line leaves. */
@@ -334,7 +326,7 @@ export const GRIP: Readonly<Record<HeldId, Grip>> = {
   shovel: SHOVEL, shovel_copper: SHOVEL, shovel_steel: SHOVEL,
   // The mouth of the bag ahead.
   net: SHOVEL,
-  sword: grip([0, 0, 0], SWORD_GRIP, Math.PI / 2),
+  sword: SWORD_AT,
   fight_sword: SWORD_AT, fight_sword_copper: SWORD_AT, fight_sword_iron: SWORD_AT, fight_sword_mithril: SWORD_AT,
   ...perWeapon((id) => (getHandWeapon(id)?.kind === 'spear' ? SPEAR_AT : WEAPON_AT)),
   rod: ROD, rod_copper: ROD, rod_mithril: ROD, rod_merrow: ROD, rod_star: ROD, rod_lite: ROD,
