@@ -75,7 +75,7 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   broom: (a) => placed(a, broomParts(undefined, undefined, 1.5), BROOM_K),
   ladle: (a) => placed(a, ladleParts(undefined, undefined, 1.35), LADLE_K),
   // 27 DEC the smith's hammer, the same parts as its picture; only in the hand at the forge (station/forge3d.ts).
-  hammer: (a) => placed(a, hammerParts({ ...TOOL_METAL.iron, m: TOOL_METAL.iron.d }), HAMMER_K),
+  hammer: (a) => placed(a, hammerParts({ ...TOOL_METAL.iron, m: HUE.dusk }), HAMMER_K),
   // 29 DEC the insect net (fx/toolTiers3d.ts netParts, as its picture).
   net: (a) => hafted(a, netParts()),
   // The townsfolk's light copies (TOWN_TOOLS).

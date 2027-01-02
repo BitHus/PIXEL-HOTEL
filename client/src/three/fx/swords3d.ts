@@ -14,9 +14,9 @@ const silver = [C.steel, C.silver, C.white] as const;
 const gold = [C.orange, C.amber, C.butter] as const;
 
 /** Adjacent strips share their vertices. A fuller dips inward, a midrib rises. */
-function blade(rows: Row[], ridges: Ridge[], colours: string[]): ToolPart[] {
+export function blade(rows: readonly Row[], ridges: readonly Ridge[], colours: readonly string[], glow = 0.3): ToolPart[] {
   const columns = ridges.map(([f, z]) => rows.map(([y, l, r]) => [l + (r - l) * f, y, l === r ? 0 : z] as const));
-  return colours.map((c, i) => ({ geo: leaf([columns[i]!, columns[i + 1]!], 'lr'), c, glow: 0.3 }));
+  return colours.map((c, i) => ({ geo: leaf([columns[i]!, columns[i + 1]!], 'lr'), c, glow }));
 }
 
 function bladeOf(tier: SwordTier): ToolPart[] {
