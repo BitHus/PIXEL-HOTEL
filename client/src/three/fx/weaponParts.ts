@@ -35,7 +35,7 @@ const as = (world: string, q: ToolPart): ToolPart => ({ ...q, world });
 const p = (c: string, geo: ToolPart['geo'], at?: V3, r?: V3, glow?: number): ToolPart => truly(put(geo, c, at, r, glow));
 
 /** The leather or cord binding round the fist, on a haft `r` thick: its grooves still stand clear of the wood. */
-const binding = (h: string, r: number, y0 = -0.98, y1 = -0.38): ToolPart => ({ ...p(h, sleeve(y0, y1, cutSq(0.6), y1 > -0.2 ? 6 : 4, (_y, ridge) => r * (ridge ? 1.3 : 1.12))), on: 'grip' });
+const binding = (h: string, r: number, y0 = -0.98, y1 = -0.38): ToolPart => ({ ...p(h, sleeve(y0, y1, cutSq(0.6), y1 > -0.2 ? 5 : 3, (_y, ridge) => r * (ridge ? 1.3 : 1.12))), on: 'grip' });
 /** Long enough to show above the fist: on the hafted ones this is where the colour is. */
 const LONG = [-0.98, 0.1] as const;
 /** A slim haft with an iron (or gilded) butt. */
@@ -126,7 +126,7 @@ const BUILD: Readonly<Record<WeaponId, () => ToolPart[]>> = {
     ...[collar(C.clay, 0.34, 0.31, 0.15), collar(C.clay, 0.92, 0.41, 0.17), pommel(C.clay, -1.2, 0.17),
       ...[0, 1, 2, 3, 4, 5].map((i) => p(C.clay, col([[0.33, 0.09, 0.09, 0.9], [0.46, 0.045, 0.045, 1.2]], ngon(4)).rotateZ(-Math.PI / 2).rotateY((i * Math.PI) / 3 + 0.26), [0, 0.64, 0]))].map((q) => as('#c56f45', q)),
     // (the club: 0.11 at the foot, 0.12 at -0.4, 0.22 at 0.2)
-    { ...as('#4b3a30', p(C.ink, sleeve(-0.98, -0.1, ngon(8), 6, (y, ridge) => Math.max(ridge ? 0.16 : 0.14, (y < -0.4 ? 0.12 : 0.12 + (y + 0.4) / 6) * (ridge ? 1.22 : 1.1))))), on: 'grip' },
+    { ...as('#4b3a30', p(C.ink, sleeve(-0.98, -0.1, ngon(8), 4, (y, ridge) => Math.max(ridge ? 0.16 : 0.14, (y < -0.4 ? 0.12 : 0.12 + (y + 0.4) / 6) * (ridge ? 1.22 : 1.1))))), on: 'grip' },
   ],
   // The Ottoman flanged mace: six long pointed ribs round a core, a small finial, a steel shaft and a purple grip.
   flanged_mace: () => [
@@ -173,7 +173,7 @@ const BUILD: Readonly<Record<WeaponId, () => ToolPart[]>> = {
     p(STEEL, block(0.86, 0.13, 0.13, 0.03), [0, 0.86, 0]),
     ...[1, -1].map((s) => gem(MOON, [0, 0.86, s * 0.11], 0.16, 0.55, [(s * Math.PI) / 2, 0, 0])),
     thorn(EDGE, 0.9, 0.04, 0.6, 0.09, 0, 0),
-    binding(PURPLE, 0.09, ...LONG),
+    binding(PURPLE, 0.09, -0.98, -0.22),
   ],
 };
 
