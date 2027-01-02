@@ -1,1 +1,0 @@
-- Fifteen more ground drops now match their bag pictures, from the King's heart and dowsing lantern to flour and raw kroket.

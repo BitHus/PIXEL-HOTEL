@@ -1,3 +1,4 @@
+- Fifteen more ground drops now match their bag pictures, from the King's heart and dowsing lantern to flour and raw kroket.
 - 2 Jan (local). New sword pictures after real swords: a wooden practice sword, bronze, claymore, falchion, ship's cutlass and a steel sword on the attack button.
 - Things on the ground now have their own shape: crypt drops, mine finds, forage, dye pots and tickets (no more coloured pebbles).
 - 2 Jan (local). Insects move like themselves: legs step with the distance they walk (no more racing legs), the cave spider runs instead of bouncing, the cricket makes one real leap, moths and butterflies flutter and sit down, dragonflies hang still and dart, fireflies light up as they rise.
