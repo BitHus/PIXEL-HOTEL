@@ -165,10 +165,11 @@ HUD = ('worlds build firststeps account packs glass fish run_potion run_food lan
 PAINTED = 'chat map help sort'.split()
 # The axe and pickaxe are drawn by iconen1-01jan/pickaxes.py.
 # The shovel is drawn by iconen1-01jan/shovels.py, the sword by swords.py there.
-TOOLS = 'hammer rod act_down act_use'.split()
+# The hammer (button and tab) is drawn by iconen1-01jan/hammer.py.
+TOOLS = 'rod act_down act_use'.split()
 TAB_SHEET = {'quest': 'quest', 'journal': 'journal', 'workshop': 'workshop', 'house': 'house', 'hat': 'hat'}  # a tab and its Menu tile are one picture
 TAB_HUD = 'worlds packs glass fish heart'.split()
-TAB_BAKE = 'bricks chair coin food hammer pot potion sprout sword wood'.split()
+TAB_BAKE = 'bricks chair coin food pot potion sprout sword wood'.split()
 
 
 def bar_disc():

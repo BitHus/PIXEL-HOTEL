@@ -96,10 +96,11 @@ describe('tool tiers', () => {
     }
     expect([...shades].sort()).toEqual(['733e39,3a4466,5a6988', 'be4a2f,5a6988,8b9bb4', 'd77643,8b9bb4,c0cbdc', 'e8b796,c0cbdc,ffffff']);
   });
-  it('keeps the hand-drawn swords out of the model bake, with an exact 2x large copy', () => {
+  it('keeps the hand-drawn weapons out of the model bake, with an exact 2x large copy', () => {
     const read = (file: string): PNG => PNG.sync.read(fs.readFileSync(path.resolve(import.meta.dirname, '../../assets', file)));
     const baked = new Set(bakeList({}).map((i) => i.out));
-    for (const id of ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'tavern_sword', 'harbour_cutlass']) {
+    for (const id of ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'tavern_sword', 'harbour_cutlass',
+      'winged_spear', 'boar_spear', 'woodland_axe', 'bearded_axe', 'gravemoon_axe', 'oak_cudgel', 'flanged_mace', 'thorn_mace']) {
       const file = `sprites/icons/${id}.png`;
       expect(baked.has(file), id).toBe(false);
       const icon = read(file), large = read(`sprites/icons64/${id}.png`);
@@ -109,6 +110,12 @@ describe('tool tiers', () => {
         if (large.data.readUInt32BE(i * 4) !== icon.data.readUInt32BE(small * 4)) throw new Error(`${id} pixel ${i}`);
       }
     }
+  });
+  it('keeps the hand-drawn hammer out of the model bake, one drawing for button and tab', () => {
+    const read = (file: string): PNG => PNG.sync.read(fs.readFileSync(path.resolve(import.meta.dirname, '../../assets', file)));
+    expect(new Set(bakeList({}).map((i) => i.out)).has('ui/icons/hammer.png')).toBe(false);
+    expect(read('ui/pixel/tabs/hammer.png').data).toEqual(read('ui/pixel/icons/hammer.png').data);
+    expect(read('ui/icons/hammer.png').width).toBe(64);
   });
   it('bakes other tools from their own shapes', () => {
     const ids = ['starter_rod', 'copper_reel_rod', 'mithril_rod', 'merrow_rod', 'star_rod'];
