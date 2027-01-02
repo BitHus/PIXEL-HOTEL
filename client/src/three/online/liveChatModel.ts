@@ -159,7 +159,8 @@ export class LiveChatModel {
       case 'mute_state':
         if (m.on) {
           this.muted.add(m.sid);
-          this.said.delete(m.sid);
+          const last = this.said.get(m.sid);
+          if (last) last.until = now; // Keep lineId for reports, never revive the bubble on unmute.
         } else this.muted.delete(m.sid);
         return null;
       case 'reported':

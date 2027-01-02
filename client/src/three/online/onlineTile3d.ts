@@ -102,7 +102,7 @@ export interface Online3dDeps {
   away(): boolean;
   addToMenu(icon: 'online' | 'room', label: string, title: string, on: () => void): HTMLButtonElement;
   toast(text: string): void;
-  chat: LiveChat3dDeps['bus'];
+  chat: LiveChat3dDeps['bus'] & { clear(): void };
   /** D8 emotes together: a small gold puff at this spot (world units). */
   sparkle?(x: number, y: number, z: number): void;
   /** World point -> CSS px (the chat bubbles over remote heads). */
@@ -598,6 +598,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     stopWatch();
     leaveSpace();
     chat.forgetRoom();
+    d.chat.clear();
     socket.stop();
     heldFor = null;
     ownKey = null;

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { asEl, Part } from '../../ui/testDom.ts';
 import { createGifts3d } from './gifts3d.ts';
+import { GIFT_POLL_MS } from './giftsModel.ts';
 
 vi.mock('../../ui/itemIcon.ts', () => ({ materialIconUrl: () => '', furnitureIconUrl: () => '' }));
 vi.mock('../../ui/panelShell.ts', () => ({ iconBox: () => new Part() }));
@@ -20,10 +21,20 @@ function setup(gift = GIFT) {
   const later = vi.fn(() => new Promise((r) => void answers.push(r)));
   const giftBox = vi.fn(async () => ({ ok: true, value: { on: true, off: false, sentToday: 0, gifts: [gift] } }));
   const cloud = { giftBox, giftRefuse: later, giftSettings: later } as unknown as CloudApi;
-  const gifts = createGifts3d({ ui: asEl(ui), api: {} as GameAPI, cloud, toast: (t) => void toasts.push(t), ready: () => true, addTile: () => new Part('button') as unknown as HTMLButtonElement });
+  const gifts = createGifts3d({ ui: asEl(ui), api: { giftsOut: async () => [] } as unknown as GameAPI, cloud, toast: (t) => void toasts.push(t), ready: () => true, addTile: () => new Part('button') as unknown as HTMLButtonElement });
   return { ui, toasts, answers, later, giftBox, gifts };
 }
 
+it('the next poll shows a new gift in an already open empty box', async () => {
+  const t = setup();
+  t.giftBox.mockResolvedValueOnce({ ok: true, value: { on: true, off: false, sentToday: 0, gifts: [] } });
+  t.gifts.openBox();
+  await settle();
+  expect(t.ui.button('Open')).toBeUndefined();
+  t.gifts.tick(performance.now() + GIFT_POLL_MS);
+  await settle();
+  expect(t.ui.button('Open')).toBeDefined();
+});
 it('two quick taps on Send back send it back once', async () => {
   const t = setup();
   t.gifts.openBox();
@@ -86,6 +97,15 @@ function setupOpen(receive: () => string, state: GiftView['state'] = 'pending') 
   const gifts = createGifts3d({ ui: asEl(ui), api: { giftReceive } as unknown as GameAPI, cloud, toast: (x) => void toasts.push(x), ready: () => true, addTile: () => new Part('button') as unknown as HTMLButtonElement });
   return { ...t, ui, toasts, gifts, giftReceive, giftAck };
 }
+it('an opened gift awaiting acknowledgement cannot be sent back', async () => {
+  const t = setupOpen(() => 'added', 'opened');
+  t.giftAck.mockResolvedValueOnce({ ok: false, value: false });
+  t.gifts.openBox();
+  await settle();
+  expect(t.giftAck).toHaveBeenCalledWith(GIFT.id);
+  expect(t.ui.button('Open')).toBeDefined();
+  expect(t.ui.button('Send back')).toBeUndefined();
+});
 it('account switch discards a late gift claim: nothing into the bag, no confirmation', async () => {
   const t = setupOpen(() => 'added');
   t.gifts.openBox();

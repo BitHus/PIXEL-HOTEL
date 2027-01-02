@@ -66,7 +66,7 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
     if (!links) return actions.offline();
     const d = links.roomDoors();
     if (!d.member) return links.goOnline();
-    const match = playerRooms(d.rows, '', d.again).find(r => r.name.toLowerCase() === name.toLowerCase());
+    const match = playerRooms(d.rows, '', d.again, d.stale).find(r => r.name.toLowerCase() === name.toLowerCase());
     if (match?.full) return error('Full');
     pending = true;
     error('Visiting…');
@@ -90,7 +90,7 @@ export function createRoomList(ui: HTMLElement, panels: Panels, actions: RoomAct
     const links = onlineLinks();
     const d = links?.roomDoors();
     const here = actions.here();
-    const rows = playerRooms(here ? d?.rows ?? [] : [], q, d?.again ?? null);
+    const rows = playerRooms(here ? d?.rows ?? [] : [], q, d?.again ?? null, d?.stale);
     const local = roomsView(actions.residents(), q);
     const residentKey = JSON.stringify(local);
     if (lastResidents !== residentKey) {

@@ -462,6 +462,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   let drag: { x: number; y: number; sl: number; st: number; moved: boolean } | null = null;
   let swallowUntil = 0;
   scroller.addEventListener('pointerdown', (e) => {
+    swallowUntil = 0; // A new press starts a separate click, even just after a drag.
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     drag = { x: e.clientX, y: e.clientY, sl: scroller.scrollLeft, st: scroller.scrollTop, moved: false };
   });

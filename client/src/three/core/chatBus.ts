@@ -37,6 +37,8 @@ export interface ChatBus {
   /** Adds a line; returns it (null for an empty text). */
   post(l: ChatPost): ChatLine | null;
   readonly lines: readonly ChatLine[];
+  clear(): void;
+  onClear(fn: () => void): () => void;
   /** Listens for new lines; returns the unsubscribe. */
   on(fn: (l: ChatLine) => void): () => void;
   /** Sends a typed line: filtered, then handed to the outbox and posted as your own 'say' line. */
@@ -64,6 +66,7 @@ export function chatRefusedText(reason: ChatFilterReason | null): string {
 export function createChatBus(now: () => number, me = 'You'): ChatBus {
   const lines: ChatLine[] = [];
   const listeners = new Set<(l: ChatLine) => void>();
+  const clearListeners = new Set<() => void>();
   let next = 1;
   let outbox: (text: string) => void = () => {};
   const post = (l: ChatPost): ChatLine | null => {
@@ -77,6 +80,15 @@ export function createChatBus(now: () => number, me = 'You'): ChatBus {
   };
   return {
     post,
+    clear() {
+      lines.length = 0;
+      // Even an empty log can have an unsent draft.
+      for (const fn of clearListeners) fn();
+    },
+    onClear(fn) {
+      clearListeners.add(fn);
+      return () => clearListeners.delete(fn);
+    },
     get lines() {
       return lines;
     },

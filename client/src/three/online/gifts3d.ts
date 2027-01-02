@@ -283,7 +283,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           }
         }, 'gf3d-open oc-primary'),
       );
-      if (!g.returned && !g.giverGone) {
+      if (g.state === 'pending' && !g.returned && !g.giverGone) {
         acts.append(
           textButton('Send back', async () => {
             if (busy) return;
@@ -345,7 +345,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
         retriedAt = now;
         void retryPending();
       }
-      if (now - polledAt >= GIFT_POLL_MS) void refresh(now);
+      if (now - polledAt >= GIFT_POLL_MS) void refresh(now).then(redrawBox);
     },
     async waiting() {
       for (let waited = 0; !d.ready() && waited < WAIT_READY_MS; waited += 250) await new Promise((r) => setTimeout(r, 250));
