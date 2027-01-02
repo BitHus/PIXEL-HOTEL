@@ -388,7 +388,8 @@ const LOW: Partial<Record<HeldId, LowRest>> = {
   // The town's light pick is broader: rolled over, or its point would scrape the floor.
   pickaxe_lite: { turn: ahead(0.1, 0.3, 1, 1).multiply(turned(0, -0.75, 0)), at: REST_AT, stay: 0.7 },
   axe: { turn: ahead(0.1, 0.24, 1, 1), at: REST_AT, stay: 0.7 },
-  shovel: { turn: ahead(0.1, 0.06, 1, 0), at: REST_AT, stay: 0.7 },
+  // The hollow face up and a little outward: the whole broad blade is seen.
+  shovel: { turn: ahead(0.1, 0.06, 1, 0).multiply(turned(0, Math.PI - 0.45, 0)), at: REST_AT, stay: 0.7 },
   net: { turn: ahead(0.1, 0.55, 1, 0), at: REST_AT, stay: 0.7 },
   sword: { turn: ahead(0.12, -0.18, 1, -1).multiply(turned(0, 0.35, 0)), at: new THREE.Vector3(), stay: 2.5 },
 };

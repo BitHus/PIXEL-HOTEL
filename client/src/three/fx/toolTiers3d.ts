@@ -160,30 +160,34 @@ export function axeParts(tier: AxeTier): ToolPart[] {
 
 /** How much each metal pulls the drawn shovel blade: width, and length. */
 const SHOVEL_SIZE: Readonly<Record<ShovelTier, readonly [number, number]>> = { copper: [0.94, 0.95], iron: [1, 1], steel: [1.04, 1.06] };
-/** The blade from the shoulders to the point (2 Jan, the new icon: a pointed spade with a raised ridge), px of the sheet: half width and height
- *  of the rim outside and inside, and the ridge's height. */
+/** The spade's blade from the shoulders up to its point, px of the sheet: half width and height of the rim outside and inside, and the middle's
+ *  height. Broad, flat shoulders, straight sides, a shallow round point (owner, 2 Jan: the narrow leaf read as a spearhead). */
 const SHOVEL_ROWS: readonly (readonly [number, number, number, number, number])[] = [
-  [56, 322, 42, 324, 332], [108, 292, 88, 288, 294], [98, 222, 80, 222, 224], [80, 180, 64, 184, 186], [52, 148, 40, 156, 160], [24, 118, 17, 130, 134], [0, 82, 0, 104, 104],
+  [110, 316, 94, 302, 316], [114, 270, 98, 270, 270], [112, 184, 96, 186, 186], [92, 140, 78, 150, 152], [48, 106, 40, 120, 122], [0, 80, 0, 98, 98],
 ];
-/** The shovel, blade up: lit on one side of the ridge, shaded on the other, a ground rim, a pointed socket running up the ridge. */
+/** The shovel, blade up: a dished spade, its rim ground bright, a tread turned over on each shoulder, a short socket. */
 export function shovelParts(tier: ShovelTier): ToolPart[] {
   const k = TOOL_METAL[tier];
   const [sx, sy] = SHOVEL_SIZE[tier];
   type P = readonly [number, number, number, number, number];
   const y = (px: number): number => Y(338 + (px - 338) * sy);
   const side = (s: number, i: 0 | 2, front: number, back: number, shade: number): P[] => SHOVEL_ROWS.map((r) => [s * r[i] * sx * K, y(r[(i + 1) as 1]), front * K, shade, back * K] as const);
-  const fold: P[] = SHOVEL_ROWS.map((r, i) => [0, y(r[4]), (26 - i * 3) * K, 1.08, -(30 - i * 3) * K] as const);
+  // The middle lies behind the edges: the blade is hollow in front and full behind.
+  const fold: P[] = SHOVEL_ROWS.map((r, i) => [0, y(r[4]), (i === 5 ? 10 : -6) * K, 0.86, -(i === 5 ? 14 : 30) * K] as const);
   const rimLine = (inner: number) => (c: number): Trace => (c === inner ? [18, 0, 18, 1e3] : [0, 0, 18, 1e3]);
+  // The tread: the shoulder's edge folded over, from the socket to the side.
+  const tread = (s: number): ToolPart => truly(put(block(78 * sx * K, 28 * K, 52 * K, 7 * K), k.l, [s * 72 * sx * K, y(318), -2 * K]));
   return [
     ...haft(Y(360), false, 0.92),
-    truly(put(leaf([side(-1, 2, 10, -16, 1.04), fold], 'lr', { crease: 0.3 }), k.m)),
-    truly(put(leaf([fold, side(1, 2, 10, -16, 0.96)], 'lr', { crease: 0.3 }), k.d)),
-    truly(put(leaf([side(-1, 0, 14, -11, 1), side(-1, 2, 10, -16, 0.92)], 'r', { trace: rimLine(1) }), k.l)),
-    truly(put(leaf([side(1, 2, 10, -16, 0.92), side(1, 0, 14, -11, 1)], 'l', { trace: rimLine(0) }), k.m)),
-    truly(put(col([[Y(386), 33 * K, 29 * K], [Y(382), 36 * K, 32 * K], [Y(347), 36 * K, 32 * K], [Y(343), 32 * K, 29 * K], [Y(303), 26 * K, 24 * K], [Y(240), 11 * K, 13 * K], [Y(170), 1 * K, 5 * K]], HAFT_SEC, {
-      hollow: true, crease: 0.9, mod: (p, _i, n) => { if (n > 3) p[2] += [10, 18, 18][n - 4]! * K; }, // the ridge lies on the front of the blade
+    truly(put(leaf([side(-1, 2, 12, -18, 1.06), fold], 'lr', { crease: 0.3 }), k.m)),
+    truly(put(leaf([fold, side(1, 2, 12, -18, 0.94)], 'lr', { crease: 0.3 }), k.m)),
+    truly(put(leaf([side(-1, 0, 20, -12, 1), side(-1, 2, 12, -18, 0.92)], 'r', { trace: rimLine(1) }), k.l)),
+    truly(put(leaf([side(1, 2, 12, -18, 0.92), side(1, 0, 20, -12, 1)], 'l', { trace: rimLine(0) }), k.l)),
+    tread(-1), tread(1),
+    truly(put(col([[Y(386), 33 * K, 29 * K], [Y(382), 36 * K, 32 * K], [Y(347), 36 * K, 32 * K], [Y(343), 31 * K, 28 * K], [Y(303), 29 * K, 26 * K], [Y(258), 17 * K, 17 * K], [Y(205), 3 * K, 6 * K]], HAFT_SEC, {
+      hollow: true, crease: 0.9, mod: (p, _i, n) => { if (n > 3) p[2] += [2, 6, 2][n - 4]! * K; }, // the socket runs a little way up the blade
       along: [[0.6, 0.85], [0.95, 1.1], [1.5, 0.75], [0.75, 1.05], [1.05, 1.15], [1.15, 1.3]],
-    }), k.m)),
+    }), k.d)),
   ];
 }
 
