@@ -40,9 +40,9 @@
       {"id":"world","place":"world","go":"Now something big: a wild world of blocks. I am coming with you.","line":"Look at this place!","event":"at:world","after":"Nobody has ever been here. We can break it, build on it, anything."},
       {"id":"world_break","place":"world","go":"Our wild world is still waiting for us.","line":"Walk to a block and hit it until it breaks.","event":"world:block_punched","needs":["world"]},
       {"id":"world_place","place":"world","go":"Our wild world is still waiting for us.","line":"Hold a block from your bag and tap the ground to place it.","event":"world:block_placed","needs":["world"],"after":"Our first block! That is how every castle starts."},
-      {"id":"fishing","place":"park","go":"The pond in the park is full of fish. Bring your rod.","line":"Follow the arrow to the pond. Hold your rod and tap the water.","event":"fish_caught","after":"What a catch! I used to eat flies, you know.","help":"Bobber gone? Tap! Try once more, or skip it and come back later."},
+      {"id":"fishing","place":"park","go":"The pond in the park is full of fish. Bring your rod.","line":"Follow the arrow to the pond. Hold your rod and tap the water.","event":"fish_caught","after":"What a catch! I used to eat flies, you know.","help":"Bobber gone? Tap! Try again, or choose Later to come back."},
       {"id":"crypt","place":"crypt","go":"Under the park is an old crypt. Hold your sword. I will guard the door.","line":"","event":"left:crypt","after":"You came back! I never doubted it. Much."},
-      {"id":"mine","place":"mine","level":3,"go":"The mine is open to you now. Hold your pickaxe, and bring me something shiny.","line":"","event":"left:mine","after":"Ore! The forge in your workshop turns it into bars and tools."},
+      {"id":"mine","place":"mine","level":3,"go":"Hold your pickaxe, visit the mine and come back out.","line":"","event":"left:mine","after":"Welcome back! Your workshop forge turns ore into bars and tools."},
       {"id":"cellar","place":"cellar","go":"One last place: the cellar under your tavern.","line":"Here it is, nice and cool.","event":"at:cellar","after":"Mugs you leave in a cask here ripen and sell for more."}
     ]
   },

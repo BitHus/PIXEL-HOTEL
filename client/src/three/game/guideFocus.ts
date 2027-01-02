@@ -170,6 +170,14 @@ export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDo
 }
 
 // FIRST HARVEST 23 DEC (blind playtest: 'Press Punch on a grown plant' over a seed sown a second ago; nothing said it was still growing).
+export function gardenInstruction(step: string | undefined, empty: boolean): string | undefined {
+  return step === 'harvest_land' && empty ? 'plant_turnip' : step;
+}
+
+export function inHomeGarden(inRealm: boolean, otherWorld: boolean): boolean {
+  return inRealm && !otherWorld;
+}
+
 /** When the earliest crop is grown (the plants' own clock), or null without plants. */
 export function cropReadyAt(plants: readonly { readyAt: number }[]): number | null {
   return plants.length ? Math.min(...plants.map((p) => p.readyAt)) : null;

@@ -55,6 +55,7 @@ export interface GuideTalk {
   next: string;
   /** More lines follow: the quiet Skip shows. */
   more: boolean;
+  skipLabel?: string;
   /** One line in all: with a task under it there is no button (a tap on the card or the clock ends it). */
   only?: boolean;
   onNext(): void;
@@ -195,7 +196,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     }
   }, true);
   talkNext.title = 'Next [N]';
-  talkSkip.title = 'Skip [K]';
+
   window.addEventListener('keydown', (e) => {
     if (talk && actionKey(e, 'n', talkNext)) return talkNext.click();
     if (talk && actionKey(e, 'k', talkSkip)) return talkSkip.click();
@@ -238,6 +239,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   skipBtn.addEventListener('pointerdown', (e) => {
     cancel();
     from = { x: e.clientX, y: e.clientY };
+    if (!last || !guideV2Forced(last.state)) return;
     holdTimer = window.setTimeout(() => {
       cancel();
       h.skipAll();
@@ -361,6 +363,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     talkNext.hidden = t.next === '';
     talkLater.hidden = !t.onLater;
     talkSkip.hidden = !t.more;
+    talkSkip.textContent = t.skipLabel ?? 'Skip';
+    talkSkip.title = talkSkip.textContent + ' [K]';
     todo.hidden = task === null;
     todo.textContent = task ?? '';
     waitLine.hidden = cropLine.hidden = gesture.hidden = true;
@@ -436,7 +440,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // CR8 (cold reader 8 Dec: Try next offered the copper pickaxe and Book pages during the brew step): Try next waits until the tavern
     // steps (pour, brew, cook) are behind the player; until then the guide's one step is the only suggestion.
     tryBtn.hidden = !['pour', 'brew', 'cook'].every((id) => state.done.includes(id) || state.skipped.includes(id));
-    skipBtn.title = phase === 'forced' ? 'Skip walking only. To skip the guide, go to Settings > Controls > First-hour guide.' : 'Skip this step.';
+    const skipGarden = cur?.id === 'land_walk';
+    skipBtn.textContent = skipGarden ? 'Skip garden' : 'Skip';
+    skipBtn.title = skipGarden ? 'Skip garden' : phase === 'forced' ? 'Skip walking only. To skip the guide, go to Settings > Controls > First-hour guide.' : 'Skip this step.';
     skipBtn.setAttribute('aria-label', skipBtn.title);
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
     const hintText = (square ? square.hint : goTavern ? BACK_TO_TAVERN_HINT : override !== null ? overrideHint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';
