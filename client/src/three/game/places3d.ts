@@ -422,6 +422,12 @@ export function setupPlaces3d(h: Places3dHooks) {
     panels.close();
     void intoLand(ready, go);
   };
+  /** Frawg's tour: down to your cellar from anywhere. */
+  const goCellar = (): void => {
+    panels.close();
+    const there = away();
+    void (there ? openKind('cellar', true, undefined, async () => void (await there.leave?.())) : openKind('cellar'));
+  };
   /** Into the town: its code first, so that no line leaves you where you are; then out of the land, if you are on it. */
   const toTown = async (next: () => unknown): Promise<void> => {
     panels.close();
@@ -738,6 +744,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     toEntrance,
     /** TOOLS 21 DEC: travel like a Worlds card does (its own gates, runs and away places included). */
     goPlace,
+    goCellar,
+    goSquare: () => goSquare(),
     openSuite,
     /** Shows a data room (no api room switch); ONLINE S2 visits use it. False = busy. */
     showData,

@@ -22,7 +22,7 @@ import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
   RUGGED_DEED_IDS, getClothing,
-  CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Resolved, TOWN_DOOR_STOCKED_LINE, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
+  CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Resolved, TOWN_DOOR_STOCKED_LINE, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2Rest, skipGuideV2All, pauseGuideV2, resumeGuideV2, type TourPlace,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, isBasicTool, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, gardenStateEvents, goodsPrice, seedTrip, townSeedTrip, townStepDone, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
@@ -39,7 +39,7 @@ import {
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
-import { createGuideCard3d } from './guideCard3d.ts';
+import { createGuideCard3d, type GuideTalk } from './guideCard3d.ts';
 import { guidePopupGains } from './guideReward.ts';
 import { inOtherWorld } from './worldsLinks.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
@@ -51,6 +51,8 @@ import { createFrogNavigator } from './frogPath.ts';
 import { frogCrowds, type XZ } from './guideFrog.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
 import { createFrogTalk } from './frogTalk3d.ts';
+import { createFrogFollow3d } from './frogFollow3d.ts';
+import { createFrogTour3d, FROG_TOUR_EVENT } from './frogTour3d.ts';
 import { guideSpeaksUntil } from './guideVoice.ts';
 import { guideStationClaimed, placedMarkOf, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
@@ -92,7 +94,7 @@ import { createFirstTenGuide } from '../../ui/firstTenGuide.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { edgeArrowSpot } from './guideEdgeBuild.ts';
 import { wallShows } from '../room/itemPose.ts';
-import { createGuidePointer, edgeOff } from '../../ui/guidePointer.ts';
+import { createGuidePointer, EDGE_CLAMP_TOP, edgeOff } from '../../ui/guidePointer.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
 import { createSkillsPanel } from '../../ui/skillsPanel.ts';
@@ -170,6 +172,10 @@ export interface Progress3dHooks {
   /** STORY 23 DEC: the room's building (its hall hearth: world.ts hearthAt / hearthLit), and a walk to a floor point (units). */
   world?(): { hearthAt?: HearthAt | null; hearthLit?(on: boolean): void };
   walkTo?(at: { x: number; z: number }, arrive: () => void): void;
+  /** FRAWG'S TOUR (2 Jan): takes the player there (false = shut), your doll, and whether he can sit on this spot of the land (null = no land here). */
+  goTour?(place: TourPlace): boolean;
+  doll?: THREE.Object3D;
+  landFree?(x: number, y: number, z: number): boolean | null;
   turnipBag?(): { count: number; held: boolean; open: boolean };
 }
 
@@ -526,6 +532,8 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- Level and xp (the ring on the player chip) and (ECON-1) the rare trade gold pill: core/hud.ts ----------
   let levelSeen = 0;
+  let caughtSeen = -1;
+  let onCatch: (() => void) | null = null;
   // LEVEL GIFTS (ui/levelPanel.ts): the card behind the level. The dot shows while more waits than when the card was last open.
   const giftHint = { waiting: 0, seen: 0 };
   const giftDot = (): void => h.setLevelGift(giftHint.waiting > giftHint.seen);
@@ -598,6 +606,10 @@ export function setupProgress3d(h: Progress3dHooks) {
       levelNews = { from: levelNews?.from ?? levelSeen, to: p.level, free: free > 0 && stageOpen('skills') ? free : 0, since: levelNews?.since ?? performance.now() };
     }
     levelSeen = p.level;
+    // 2 JAN: a catch, whoever counts it (the tour's fishing step; the first steps poll the bag).
+    const caught = CATCH_TYPES.reduce((n, c) => n + (p.seen[c.id]?.count ?? 0), 0);
+    if (caughtSeen >= 0 && caught > caughtSeen) onCatch?.();
+    caughtSeen = caught;
     void refreshLevel().then(tellLevel);
     guideVeteran?.(p.level);
     const next = xpForNextLevel(p.level);
@@ -641,7 +653,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // avatar in view, so for a target that far the tap did nothing). The next walk takes the view back.
     if (v2EdgeLand && h.walkToLandDoor) h.walkToLandDoor();
     else v2LookUntil = performance.now() + PEEK_WINDOW_MS;
-  });
+  }, () => (tour.showing ? Math.max(EDGE_CLAMP_TOP, v2Card.el.getBoundingClientRect().bottom - ui.getBoundingClientRect().top + 24) : EDGE_CLAMP_TOP)); // 2 JAN: under Frawg's card, not behind it
   /** T15D-1: the edge arrow points at the garden door to the land this frame. */
   let v2EdgeLand = false;
   /** Until when the view goes over to the guide's target because the player tapped the edge arrow. */
@@ -764,7 +776,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const dtS = Math.min(0.1, (now - frameAt) / 1000);
     frameAt = now;
     const goal = guide.goal();
-    if (v2On()) return; // F7a: with the V2 guide on, v2Frame owns the pointer (the square's Worlds button / Travel pin)
+    if (v2On() || tour.stepHere === 'fishing') return; // F7a: with the V2 guide on, v2Frame owns the pointer (the square's Worlds button / Travel pin)
     if (goal === null || panels.open !== null || player === null) return pointer.place(null);
     const t = guidePointerKind(goal, ctx(player));
     const menuOpen = h.menuOpen();
@@ -820,8 +832,16 @@ export function setupProgress3d(h: Progress3dHooks) {
   const roaming = (): boolean => !h.inRealm?.() && h.runOn() === null && (h.roomKind() === 'lakeside' || h.room().id === SOUTH_BEACH_ROOM_ID);
   const v2Card = createGuideCard3d(ui, {
     skipOne: () => {
-      const cur = guideV2Forced(v2);
-      if (cur) v2Set(skipGuideV2(v2, cur.id), 0);
+      const cur = guideV2Forced(v2)?.id ?? v2Seen?.step?.id;
+      if (cur) v2Set(skipGuideV2Rest(v2, cur), 0);
+    },
+    later: () => {
+      v2 = pauseGuideV2(v2);
+      v2Picked = null;
+      v2Save();
+      v2Card.update(v2, null);
+      if (guide.state.active) guide.skip();
+      toast('Frawg waits by the hearth. Tap him to go on.');
     },
     skipAll: () => v2Set(skipGuideV2Forced(v2), 0),
     pick: (id) => {
@@ -894,6 +914,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const step = guideEndStep(now - endAt, busy);
     if (step === 'wait') return;
     endAt = null;
+    if (storyOn && tour.afterGuide([...v2.done, ...v2.skipped])) return; // 2 JAN: Frawg shows the rest first; Try next comes after him
     const tryNext = (): void => void window.dispatchEvent(new CustomEvent('trynext-open', { detail: { guideEnd: true } }));
     if (step === 'open') tryNext();
     else toast('You run a tavern now! See what to try next.', { label: 'Try next', run: tryNext });
@@ -1132,9 +1153,13 @@ export function setupProgress3d(h: Progress3dHooks) {
   const storyOn = !storyWords.has('e2e') || storyWords.get('story') === '1';
   let talkAt: { x: number; z: number } | null = null;
   let frogTaps = 0;
+  /** His words win over the tour's card under them. */
+  let talkCard: GuideTalk | null = null;
+  let tourTalk: GuideTalk | null = null;
   const talk = createFrogTalk({
     show: (t) => {
-      v2Card.setTalk(t);
+      talkCard = t;
+      v2Card.setTalk(t ?? tourTalk);
       if (t) audio3d.frog('happy');
     },
     told: (id) => {
@@ -1143,6 +1168,63 @@ export function setupProgress3d(h: Progress3dHooks) {
       v2Save();
     },
   });
+  // ---------- FRAWG'S TOUR (owner 2 Jan; game/frogTour3d.ts, rules shared/src/frogTour.ts) ----------
+  const tourPlace = (): TourPlace | null => {
+    const run = h.runOn();
+    if (run) return run;
+    if (h.inRealm?.()) return inOtherWorld() ? 'world' : 'garden';
+    if (h.onSquare?.()) return 'square';
+    const kind = h.roomKind();
+    if (h.room().id === player?.hotelRoomId) return 'room';
+    return kind === 'shop' ? 'tavern' : kind === 'cellar' ? 'cellar' : kind === 'lakeside' ? 'park' : null;
+  };
+  const tour = createFrogTour3d({
+    api, ui, store: v2Store,
+    level: () => player?.level ?? 1,
+    place: tourPlace,
+    go: (place) => h.goTour?.(place) ?? false,
+    calm: () => (v2Seen?.calm ?? false) && h.runOn() === null && !h.fishing?.() && !h.chestDue?.() && !deed.shown && !h.bagOwnsView() && endAt === null
+      && ui.querySelector('.stage3d:not([hidden]), .wo3d-offer, .toast:not([hidden]) .toast-action') === null && !document.body.classList.contains('place-arriving'),
+    guideOn: () => v2On(),
+    show: (t) => {
+      tourTalk = t;
+      if (!talkCard) v2Card.setTalk(t);
+    },
+    say: (lines) => talk.chat(lines, true),
+    talking: () => talk.talking,
+    gained: (g) => {
+      popups.show(g);
+      void h.refresh();
+    },
+    over: () => void window.dispatchEvent(new CustomEvent('trynext-open', { detail: { guideEnd: true } })),
+  });
+  api.onTavern((e) => {
+    if (e.t === 'served') tour.event('guest_served');
+  });
+  onCatch = () => tour.event('fish_caught');
+  const follow = h.doll ? createFrogFollow3d(h.doll, (x, y, z) => h.landFree?.(x, y, z) ?? null) : null;
+  /** 2 JAN: on again where he stopped: the first steps, else the tour. */
+  const guideOnAgain = (): void => {
+    if (v2.paused) {
+      v2 = resumeGuideV2(v2);
+      v2Save();
+      v2Card.update(v2, null);
+    } else tour.start();
+  };
+  window.addEventListener(FROG_TOUR_EVENT, guideOnAgain);
+  /** Every other tap on him while something waits is a chat. */
+  let frogAsked = false;
+  let tourAt: XZ | null = null;
+  const tourFrame = (now: number): void => {
+    tour.tick(now);
+    const at = tourPlace();
+    follow?.update(now, tour.along && (at === 'square' || at === 'park' || at === 'garden' || at === 'world'));
+    // Indoors he sits beside you while his card is up, and stays on his spot until you walk off.
+    const me = h.avatar();
+    const inside = tour.along && (at === 'tavern' || at === 'cellar' || at === 'room');
+    if (!inside || (!tour.showing && !talk.talking)) tourAt = null;
+    else if (!tourAt || (!h.walking() && Math.hypot(me.x - tourAt.x, me.z - tourAt.z) > 4)) tourAt = { x: me.x, z: me.z };
+  };
   /** 25 DEC the very first line in the water, ever (this device; not for who caught a fish before): the frog says once how it goes. */
   const FISH_SAID_KEY = 'pixel-hotel.guide-fish-said'; // accountReset.ts FIRST_HOUR_KEYS
   window.addEventListener(GUIDE_EVENT, (e) => {
@@ -1191,7 +1273,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (!storyOn || talk.talking || !frog.hit(ray)) return false;
     // While the first steps run the card already says what to do: he only croaks; after them he tells his story, then mutters.
     if (v2On()) audio3d.frog('happy');
-    else talk.chat(frogChat(frogTaps++));
+    else if ((v2.paused || tour.waits) && !frogAsked) {
+      frogAsked = true;
+      guideOnAgain();
+    } else {
+      frogAsked = false;
+      talk.chat(frogChat(frogTaps++));
+    }
     return true;
   };
   /** One frame of the story: the hearth's fire, a house without a hearth, and the talk that is due. */
@@ -1250,7 +1338,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // The 3D mark stands on the target; once it is OFF the screen (the peek is used once, then the player walked away) the old
     // pointer shows only as the edge arrow pointing the way (guidePointer.ts clamps it inside the screen), never as a second ring.
     if (v2PointCard) v2Edge = null;
-    if (v2On()) pointer.place(edgeArrowSpot(v2Edge, h.buildOn()));
+    if (v2On() || tour.stepHere === 'fishing') pointer.place(edgeArrowSpot(v2Edge, h.buildOn()));
   };
   const v2MarkCard = (): void => {
     // ONE POINTER (manager 8 Dec): while an order card says "tap here" during the first-guest step, THE CARD is the pointed thing: it
@@ -1523,7 +1611,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // Cold reader round 3: the wall step marks the Catalog (no wall piece yet) or the Bag, not the register (decorateTarget.ts).
     const own = garden ? LAND_DOOR_TARGET : cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
     const inTavernDeco = inTavernNow || ghost !== null;
-    const target = fgWait || carryButton || v2ServeFirst || v2OrderLeads || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
+    const target = fgWait || carryButton || v2ServeFirst || v2OrderLeads || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? (tour.stepHere === 'fishing' ? guideV2Step('fishing')!.target : null));
     // SPEELTEST 25 DEC: the mark stood round nothing when the player had turned the view: the hearth's wall was cut away. The view turns back
     // to it once when the step starts, and once more when the player is stuck.
     if (step?.id === GUIDE_HEARTH_STEP && hearthSpot() && !covered && !talk.talking && !h.walking() && pressAt === 0) {
@@ -1598,7 +1686,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // STORY 23 DEC: while he talks he sits beside you; in chapter 1 he shows the thing at once; with nothing to show he sits by the hearth.
     const fire = storyOn ? hearthSpot() : null;
     const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
-    const frogTo = talkAt ?? (spot && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
+    const frogTo = talkAt ?? tourAt ?? (spot && !tour.along && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
     frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, seen.indoors, seen.waiting, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null, frogCrowded);
     if (!spot || !free) return;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
@@ -1703,6 +1791,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     markBeach(h.room().id === SOUTH_BEACH_ROOM_ID);
     v2Frame(now);
     guideEndFrame(now);
+    tourFrame(now);
     staging.tick(now);
     if (notice && (performance.now() >= notice.until || notice.place !== placeKey() || !canShowMix())) clearMix();
     if (pollDue(now)) void poll();

@@ -103,6 +103,8 @@ export interface GuideV2State {
   story?: true;
   /** The talks of the story already told (frogStory.json beat ids). */
   told?: string[];
+  /** LATER 2 JAN: the player put the guide aside (active is false then); resumeGuideV2 goes on where it stopped. */
+  paused?: true;
 }
 
 export interface GuideV2Next {
@@ -289,7 +291,7 @@ export function parseGuideV2(text: string | null, old: FirstTenState | null): Gu
     const paid = list(o.paid);
     const marked = { ...(o.turnStep === true ? { turnStep: true as const } : {}), ...(o.barrelSteps === true ? { barrelSteps: true as const } : {}), ...(o.landSteps === true ? { landSteps: true as const } : {}), ...(o.story === true ? { story: true as const } : {}) };
     const told = Array.isArray(o.told) ? FROG_BEAT_IDS.filter((k) => (o.told as unknown[]).includes(k)) : [];
-    const state = withStory(withLandSteps(withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...(told.length > 0 ? { told } : {}), ...marked }))));
+    const state = withStory(withLandSteps(withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...(told.length > 0 ? { told } : {}), ...(o.paused === true && o.active !== true ? { paused: true as const } : {}), ...marked }))));
     // A stored run whose every shown step is resolved (steps hidden since it was saved) ends here.
     return state.active ? finish(state).state : state;
   } catch {
@@ -463,6 +465,34 @@ export function skip(s: GuideV2State, id: string): GuideV2State {
   const st = guideV2Step(id);
   if (!s.active || !st || !st.skippable || !canDoNow(s, id)) return s;
   return finish({ ...s, skipped: GUIDE_V2_IDS.filter((k) => k === id || s.skipped.includes(k)) }).state;
+}
+
+/** What falls away with a skipped step: the next steps would ask for the thing that was not made (nothing planted = nothing to harvest). */
+const SKIPPED_WITH: Readonly<Record<string, readonly string[]>> = {
+  brew: [GUIDE_COLLECT_STEP, GUIDE_LOAD_STEP],
+  land_walk: ['plant_turnip', 'punch', 'harvest_land'],
+  plant_turnip: ['harvest_land'],
+  [GUIDE_COLLECT_STEP]: [GUIDE_LOAD_STEP],
+};
+
+/** 2 JAN: the Skip button on any step: that step and what hangs on it. */
+export function skipWithRest(s: GuideV2State, id: string): GuideV2State {
+  const next = skip(s, id);
+  if (next === s) return s;
+  const gone = (SKIPPED_WITH[id] ?? []).filter((k) => !isResolved(next, k));
+  return finish({ ...next, skipped: GUIDE_V2_IDS.filter((k) => next.skipped.includes(k) || gone.includes(k)) }).state;
+}
+
+/** 2 JAN: 'Later': the guide goes quiet (nothing hidden, nothing marked) and keeps its place. */
+export function pauseGuideV2(s: GuideV2State): GuideV2State {
+  return s.active ? { ...s, active: false, paused: true } : s;
+}
+
+/** Goes on after 'Later'; unchanged when the guide was not put aside. */
+export function resumeGuideV2(s: GuideV2State): GuideV2State {
+  if (s.paused !== true) return s;
+  const { paused: _paused, ...rest } = s;
+  return finish({ ...rest, active: true }).state;
 }
 
 /** The long tap on Skip: every unresolved forced step is skipped at once (the free phase starts). */

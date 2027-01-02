@@ -8,7 +8,7 @@
 // save on the server is NOT touched and nothing is sent: the fresh game can never be pushed over it silently, and a later sign-in with no
 // shared sync time is a planSync 'ask' (the save choice), never a silent overwrite either way. The guest device secret stays (it is the
 // only key to a guest's cloud save). No server call, no SAVE bump.
-import { FIRST_TEN_KEY, GUIDE_FIRST_SEED_KEY, GUIDE_V2_KEY, LAND_DEED_KEY, START_TRIAL_KEY } from '@pixel-hotel/shared';
+import { FIRST_TEN_KEY, FROG_TOUR_KEY, GUIDE_FIRST_SEED_KEY, GUIDE_V2_KEY, LAND_DEED_KEY, START_TRIAL_KEY } from '@pixel-hotel/shared';
 import { CLOUD_ENDED_KEY, CLOUD_GUEST_OFF_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
 import { EPOCH_NOTE_KEY, PLAYER_RESET_MARK, archiveForPlayerReset } from './epoch.ts';
 import { clearHotelPicture } from './hotelPicture.ts';
@@ -67,7 +67,7 @@ export function resetNext(s: ResetState, e: ResetEvent): ResetState {
  * Literal keys are guarded by accountReset.test.ts against their source files.
  */
 export const FIRST_HOUR_KEYS: readonly string[] = [
-  GUIDE_V2_KEY, FIRST_TEN_KEY, GUIDE_FIRST_SEED_KEY, LAND_DEED_KEY, START_TRIAL_KEY,
+  GUIDE_V2_KEY, FIRST_TEN_KEY, GUIDE_FIRST_SEED_KEY, LAND_DEED_KEY, START_TRIAL_KEY, FROG_TOUR_KEY,
   'pixel-hotel.guide-card-seen', 'pixel-hotel.guide-square-seen', 'pixel-hotel.stage-seen', 'pixel-hotel.stage-card-at',
   'stepTimings', 'lastSeenAt', 'pb_tavern_noticed_uid', 'pixel-hotel.cellar-door-offer-closed', 'pixel-hotel.guide-fish-said', 'pixel-hotel.own-room-seen', 'pixel-hotel.beach-seen',
   'pixel-hotel.crypt-said', 'pixel-hotel.mine-said',

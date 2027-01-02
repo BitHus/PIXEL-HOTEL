@@ -32,7 +32,7 @@ import {
   nextSteps,
   parseGuideV2,
   serializeGuideV2,
-  skip,
+  skip, skipWithRest, pauseGuideV2, resumeGuideV2,
   skipForced,
   skipAll,
   tick,
@@ -200,11 +200,31 @@ describe('skip', () => {
     expect(guideV2Percent(s)).toBe(guideV2Percent(upTo(1)));
     expect(currentStep(s)?.id).toBe('light_hearth');
   });
-  it('cannot skip a step out of turn, hidden, unskippable or resolved', () => {
+  it('2 JAN: every step a player sees can be skipped, and what hangs on a skipped step goes with it', () => {
+    expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && !s.skippable)).toEqual([]);
+    let s = GUIDE_V2_NEW;
+    for (let i = 0; i < GUIDE_V2_STEPS.length && s.active; i++) s = skipWithRest(s, currentStep(s)!.id);
+    expect(s.active).toBe(false);
+    expect(guideV2Percent(s)).toBe(100);
+    const noBrew = skipWithRest(skip(skip(skip(GUIDE_V2_NEW, 'walk'), 'light_hearth'), 'pour'), 'brew');
+    expect(noBrew.skipped).toEqual(expect.arrayContaining(['brew', 'collect_brew', 'load_tap']));
+    expect(skipWithRest(noBrew, 'brew')).toBe(noBrew);
+  });
+  it("2 JAN 'Later': off at once, over a reload too, and on again where it stopped", () => {
+    const at = upTo(4);
+    const off = pauseGuideV2(at);
+    expect(off.active).toBe(false);
+    expect(parseGuideV2(serializeGuideV2(off), null)).toEqual(off);
+    expect(tick(off, 'brew_started')).toBe(off);
+    expect(resumeGuideV2(off)).toEqual(at);
+    expect(resumeGuideV2(at)).toBe(at);
+    expect(pauseGuideV2(off)).toBe(off);
+  });
+  it('cannot skip a step out of turn, hidden or resolved', () => {
     expect(skip(GUIDE_V2_NEW, 'harvest_clay')).toBe(GUIDE_V2_NEW);
     expect(skip(GUIDE_V2_NEW, 'punch')).toBe(GUIDE_V2_NEW);
     const f = free();
-    for (const id of ['brew', 'punch', 'harvest_clay', 'walk', 'nope']) expect(skip(f, id)).toBe(f);
+    for (const id of ['punch', 'harvest_clay', 'walk', 'nope']) expect(skip(f, id)).toBe(f);
   });
   it('the long tap skips the shown forced steps only', () => {
     const s = skipForced(GUIDE_V2_NEW);
@@ -394,7 +414,7 @@ describe('the thirsty traveller (the first guest)', () => {
 });
 
 describe('starter seeds for a skipped start', () => {
-  it('W8: skipping the walk (the whole forced phase now) never gives seeds; the seed step itself cannot be skipped', () => {
+  it('W8: skipping the walk (the whole forced phase now) never gives seeds; the (hidden) seed step itself cannot be skipped', () => {
     expect(GUIDE_V2_STEPS.find((s) => s.id === GUIDE_V2_SEED_STEP)).toMatchObject({ force: false, skippable: false, event: 'seed_gained' });
     const skippedWalk = skip(GUIDE_V2_NEW, 'walk');
     expect(skippedWalk.skipped).toEqual(['walk']);
@@ -502,8 +522,8 @@ describe('FH-B LAND CHAPTER: the brew wait is filled on your land (W8 chapter ba
     for (const id of CHAPTER) expect(isShown(GUIDE_V2_STEPS.find((s) => s.id === id)!), id).toBe(true);
     for (const id of OLD) expect(isShown(GUIDE_V2_STEPS.find((s) => s.id === id)!), id).toBe(false);
     expect(GUIDE_V2_STEPS.find((s) => s.id === 'land_walk')!.needs).toEqual(['brew']);
-    // no land step pays gems (the gift total is OWNER OPEN) and none can be skipped (free steps never are)
-    for (const id of CHAPTER) expect(GUIDE_V2_STEPS.find((s) => s.id === id)).toMatchObject({ gift: null, skippable: false, force: false });
+    // no land step pays gems (the gift total is OWNER OPEN) ; each can be skipped (owner 2 Jan)
+    for (const id of CHAPTER) expect(GUIDE_V2_STEPS.find((s) => s.id === id)).toMatchObject({ gift: null, skippable: true, force: false });
   });
   it('the chapter waits for the brew: before it, its events tick nothing (the first pour is never held hostage)', () => {
     const poured = ['walk', 'view_turned', 'hearth_lit', 'guest_served'].reduce(tick, GUIDE_V2_NEW);
