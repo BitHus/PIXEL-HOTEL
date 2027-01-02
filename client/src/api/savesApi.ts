@@ -14,7 +14,7 @@ import type { SavePeek, SaveProblem } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { worldsApi } from './worldsApi.ts';
-import { keepCopy, OTHER_TAB_NOTICE, writeBackup } from './safeLoad.ts';
+import { keepCopy, OTHER_TAB_NOTICE, withImportCopies, writeBackup } from './safeLoad.ts';
 
 export function problemMessage(problem: SaveProblem): string {
   switch (problem) {
@@ -46,9 +46,10 @@ const NOT_KEPT = 'Your current game could not be backed up (storage is full or b
  * Keeps the current game before a save tool replaces it: as the backup, or (when the backup is from a newer build) as a copy.
  * False = it could not be kept, so nothing may be replaced. With nothing stored yet there is nothing to lose.
  */
-function keepCurrent(h: LocalGameAPI): boolean {
+function keepCurrent(h: LocalGameAPI, importing = false): boolean {
   const text = toSaveText(h.state, h.stamp());
-  if (writeBackup(h.storage, text) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
+  const canReplace = !importing || h.storage.get(SAVE_BACKUP_KEY) === null;
+  if ((canReplace && writeBackup(h.storage, text)) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
     h.pendingBackup = null;
     return true;
   }
@@ -66,11 +67,18 @@ export const savesApi = {
     const r = readSave(text);
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
-    if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
-    worldsApi.leaveWorld(h);
-    // Only a save that is really on the device counts: the caller reloads, and would open the old game believing it is the new one.
-    if (!h.commitStored(r.state)) return { ok: false, message: NOT_WRITTEN };
-    if (r.dropped > 0) keepCopy(h.storage, text, false); // what could not be read stays on the device, when there is room; after the load, never in its way
+    const pending = h.pendingBackup;
+    let kept = false;
+    if (!withImportCopies(h.storage, () => {
+      kept = keepCurrent(h, true);
+      if (!kept) return false;
+      worldsApi.leaveWorld(h);
+      return h.commitStored(r.state);
+    })) {
+      h.pendingBackup = pending;
+      return { ok: false, message: kept ? NOT_WRITTEN : NOT_KEPT };
+    }
+    if (r.dropped > 0) keepCopy(h.storage, text, 'free');
     h.runPaused = r.state.run !== null;
     return { ok: true };
   },

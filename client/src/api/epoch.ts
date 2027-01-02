@@ -6,7 +6,7 @@
 // A brand-new device only gets the epoch. Dev only: ?restorearchive (dev server / local host, api/pageQuery.ts) puts the newest archive back.
 import { SAVE_BACKUP_KEY, SAVE_VERSION, WORLD_EPOCH, saveKey } from '@pixel-hotel/shared';
 import { CLOUD_DEVICE_KEY, CLOUD_ENDED_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
-import { damagedKeys } from './safeLoad.ts';
+import { recoveryKeys } from './safeLoad.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 /** The device's world epoch (a whole number as text). */
@@ -50,17 +50,17 @@ export function archiveKey(epoch: number, savedAt: number | null, n = 1): string
 }
 
 /** Every key a save can live under on this device (current, older, newer versions, backup, damaged copies). */
-export function saveKeysAll(): string[] {
+export function saveKeysAll(get: SaveStorage['get'] = () => null): string[] {
   const keys: string[] = [];
   for (let v = SAVE_VERSION + NEWER_LOOK; v >= 1; v--) keys.push(saveKey(v));
-  keys.push(SAVE_BACKUP_KEY, ...damagedKeys());
+  keys.push(SAVE_BACKUP_KEY, ...recoveryKeys(get));
   return keys;
 }
 
 /** The save keys present on this device with their text. */
 export function presentSaveKeys(storage: SaveStorage): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of saveKeysAll()) {
+  for (const k of saveKeysAll(key => storage.get(key))) {
     const t = storage.get(k);
     if (t !== null) out[k] = t;
   }
@@ -70,7 +70,7 @@ export function presentSaveKeys(storage: SaveStorage): Record<string, string> {
 /** `keys` in saveKeysAll order (to compare two key sets). Pure. */
 function presentOrder(keys: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of saveKeysAll()) if (keys[k] !== undefined) out[k] = keys[k];
+  for (const k of saveKeysAll(key => keys[key] ?? null)) if (keys[k] !== undefined) out[k] = keys[k];
   return out;
 }
 

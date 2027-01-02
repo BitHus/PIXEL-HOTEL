@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
-import { damagedKeys, laterPlay, laterPlayLoaded, replaceSave } from './safeLoad.ts';
+import { damagedKeys, laterPlay, laterPlayLoaded, recoveryKeys, replaceSave } from './safeLoad.ts';
 import { recipeViewer } from './recipeViewer.ts';
 import { memoryStorage, SAVE_TAB_KEY } from './saveStorage.ts';
 
@@ -20,6 +20,40 @@ function game(at: number, { version = SAVE_VERSION, partial = false, turnips = 0
   return JSON.stringify(file);
 }
 const session = { [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Ann' }) };
+
+const conditions = ['good', 'partial', 'broken'] as const;
+const imports = [false, true].flatMap(full => conditions.flatMap(main => conditions.flatMap(backup =>
+  (['file', 'cloud'] as const).flatMap(source => [false, true].map(fail => ({ full, main, backup, source, fail }))))));
+
+it.each(imports)('full=$full main=$main backup=$backup import=$source fails=$fail', ({ full, main, backup, source, fail }) => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const raw = (kind: typeof conditions[number], at: number) =>
+    kind === 'broken' ? `{broken${at}` : game(at, { partial: kind === 'partial', turnips: at });
+  const st = memoryStorage({ [saveKey()]: raw(main, 10), [SAVE_BACKUP_KEY]: raw(backup, 20) });
+  const originals = damagedKeys().slice(0, full ? 3 : 1).map((key, i) => {
+    const text = game(30 + i, { turnips: 30 + i });
+    st.set(key, text);
+    return [key, text] as const;
+  });
+  let blocked = false;
+  const storage = { ...st, set: (k: string, v: string) => !(blocked && k === saveKey()) && st.set(k, v) };
+  const { api } = LocalGameAPI.open(storage, now);
+  api.confirmStarted();
+  expect(api.save()).toBe(true);
+  const before = new Map(st.data);
+  const incoming = game(50, { turnips: 50 });
+  blocked = fail;
+  const ok = source === 'file' ? replaceSave(storage, incoming) : api.importSave(incoming).ok;
+  expect(ok).toBe(!fail);
+  expect(st.get(SAVE_BACKUP_KEY)).toBe(before.get(SAVE_BACKUP_KEY));
+  if (fail) expect(st.data).toEqual(before);
+  else {
+    const reopened = LocalGameAPI.open(storage, now).api;
+    expect(reopened.state.player.materials.turnip).toBe(50);
+    reopened.confirmStarted();
+  }
+  for (const [key, text] of originals) expect(st.get(key)).toBe(text);
+});
 const synced = (at: number) => ({
   ...session, [CLOUD_LASTSYNC_KEY]: String(at), [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_PROOF_KEY]: JSON.stringify({ savedAt: at, proof: 'ann.old' }),
 });
@@ -159,8 +193,8 @@ it('an import that cannot start leaves the only working copy and the failed impo
   const { api } = LocalGameAPI.open(st, now);
   api.confirmStarted();
   expect(st.get(damagedKeys()[2]!)).toBe(before);
-  expect(api.save()).toBe(false);
-  expect(st.get(saveKey())).toBe(broken);
+  expect(api.save()).toBe(true);
+  expect(recoveryKeys(st.get).map(st.get)).toContain(broken);
 });
 
 it('looking at the last copy does not take the recipe lists over', () => {

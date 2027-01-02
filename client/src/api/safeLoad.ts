@@ -40,15 +40,31 @@ export function damagedKeys(): string[] {
   return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
 }
 
-/** The one copy that is used again when all places are taken. */
-export const lastCopy = (storage: SaveStorage): string | null => storage.get(damagedKeys().at(-1)!);
-
-/** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay), or none with `rotate` off. */
-export function keepCopy(storage: SaveStorage, text: string, rotate = true): boolean {
+/** Include the first unused key. Overflow is append-only, so a failed import can remove its own tail. */
+export function recoveryKeys(get: SaveStorage['get']): string[] {
   const keys = damagedKeys();
-  if (keys.some((k) => storage.get(k) === text)) return true;
-  const key = keys.find((k) => storage.get(k) === null) ?? (rotate ? keys[keys.length - 1]! : null);
-  return key !== null && storage.set(key, text) && storage.get(key) === text;
+  for (let i = 1; ; i++) {
+    const key = `${saveKey()}.rescue${i}`;
+    keys.push(key);
+    if (get(key) === null) return keys;
+  }
+}
+
+/** The first two copies stay. Only unreadable, non-future texts may rotate.
+ * A backup can stay in place, but the main save needs a way forward even when the last copy works. */
+export function keepCopy(storage: SaveStorage, text: string, purpose: 'main' | 'backup' | 'free' = 'main'): boolean {
+  const keys = damagedKeys();
+  const all = recoveryKeys(k => storage.get(k));
+  if (all.some((k) => storage.get(k) === text)) return true;
+  const reusable = (k: string): boolean => {
+    const old = storage.get(k);
+    return old === null || (old !== storage.get(saveKey()) && (textVersion(old) ?? 0) <= SAVE_VERSION && !readSave(old).ok);
+  };
+  const last = keys.at(-1)!;
+  const key = keys.find((k) => storage.get(k) === null)
+    ?? (purpose !== 'free' && reusable(last) ? last : undefined)
+    ?? (purpose === 'main' ? all.at(-1) : undefined);
+  return key !== undefined && storage.set(key, text) && storage.get(key) === text;
 }
 
 /** The version a save text says it is, or null. */
@@ -90,7 +106,7 @@ export function writeBackup(storage: SaveStorage, text: string): boolean {
   if (old !== null) {
     if ((textVersion(old) ?? 0) > SAVE_VERSION) return false;
     const r = readSave(old);
-    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old, !r.ok && !readSave(lastCopy(storage) ?? '').ok)) return false;
+    if ((!r.ok || r.dropped > 0) && !keepCopy(storage, old, r.ok ? 'free' : 'backup')) return false;
   }
   return storage.set(SAVE_BACKUP_KEY, text);
 }
@@ -187,17 +203,23 @@ export function canUseBackup(storage: SaveStorage): boolean {
   return backup !== null && backup !== storage.get(saveKey()) && readSave(backup).ok;
 }
 
-/** Makes `text` the current save, after the current one was copied away. False = nothing changed, the copies included. */
+/** Undo provisional copies on a failed import. Free space before restoring larger values. */
+export function withImportCopies(storage: SaveStorage, attempt: () => boolean): boolean {
+  const copies = [...recoveryKeys(k => storage.get(k)), SAVE_BACKUP_KEY].map((key) => ({ key, was: storage.get(key) }));
+  if (attempt()) return true;
+  for (const { key, was } of copies) if (was === null) storage.remove(key);
+  for (const { key, was } of copies) if (was !== null && storage.get(key) !== was) storage.set(key, was);
+  return false;
+}
+
+/** Makes `text` the current save, after the current one was copied away. */
 export function replaceSave(storage: SaveStorage, text: string): boolean {
   const current = storage.get(saveKey()) ?? olderSaves(storage)[0]?.text ?? null;
-  const copies = damagedKeys().map((key) => ({ key, was: storage.get(key) }));
   const r = readSave(text);
-  // Opening a save that reads only in part copies it: that copy is made here, in a free place, so it cannot push out the current game's.
-  if ((current !== null && !keepCopy(storage, current)) || (r.ok && r.dropped > 0 && !keepCopy(storage, text, false)) || !storage.set(saveKey(), text)) {
-    for (const { key, was } of copies) if (was === null) storage.remove(key); // first, to make room
-    for (const { key, was } of copies) if (was !== null && storage.get(key) !== was) storage.set(key, was);
-    return false;
-  }
+  if (!withImportCopies(storage, () =>
+    (current === null || keepCopy(storage, current)) &&
+    (!r.ok || !r.dropped || keepCopy(storage, text, 'free')) &&
+    storage.set(saveKey(), text))) return false;
   forgetCloudSync(storage); // not the game that was synced: the cloud save is only replaced after a question
   return true;
 }

@@ -38,7 +38,7 @@ import { recoverGroundRewards, bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABL
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, LATER_PLAY_NOTICE, NEWER_SAVE_NOTICE, NOT_BOUGHT_NOTICE, OTHER_TAB_NOTICE, SAVE_TAB_KEY, SAVE_TROUBLE_NOTICE,
-  cleanupOldSaves, damagedKeys, hasNewerSave, keepCopy, lastCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
+  cleanupOldSaves, damagedKeys, hasNewerSave, keepCopy, migratedNotice, newTabMark, noteLaterPlay, olderSaves, writeBackup,
 } from './safeLoad.ts';
 import { CLOUD_LASTSYNC_KEY, forgetCloudSync, noteOpenedVersion } from './cloudSave.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
@@ -192,20 +192,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     // The current key is the only save text that playing writes over: if it must be kept and cannot be copied, nothing is written.
     let locked = false;
     let failed = false;
-    const works = (text: string | null): boolean => {
-      const r = readSave(text ?? '');
-      try {
-        return r.ok && !!new LocalGameAPI(memoryStorage(), now, r.state, rng);
-      } catch {
-        return false;
-      }
-    };
     const keep = (text: string): void => {
-      // The last slot may hold the only working game after an import. Leave a failed import in place if it cannot be copied safely.
-      if (!keepCopy(storage, text, !works(lastCopy(storage))) && text === current) locked = true;
+      // When both candidates failed, make room for both originals before the fallback starts saving.
+      if (!keepCopy(storage, text, current !== null ? 'main' : 'backup') && text === current) locked = true;
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
-      setRecipeViewer(() => api.state.player); // a trial start (works) may have taken the lists over
       api.writeLocked = locked;
       api.tabMark = tabMark;
       // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).

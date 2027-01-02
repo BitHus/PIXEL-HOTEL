@@ -9,9 +9,7 @@
 //   backup of a newer game-> never touched
 //   recovery slots full   -> the first two stay; only the last is used again
 //   old saves             -> one that does not read and the newest one that reads stay
-// KNOWN GAPS, left on purpose: closing them costs an extra save text in the storage, and on a nearly full device the running game then no
-// longer fits, which is worse (tried and measured 1 Jan, branch claude/opslag-klein-01jan):
-//   - primary AND backup damaged with at most one slot free: the backup's copy takes the place of the primary's;
+// Known gap:
 //   - a backup that reads but cannot start is replaced without a copy when the primary is ok, or when there was no room for one.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewPlayer, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
@@ -88,10 +86,9 @@ describe('every state of the saves on a device', () => {
       if (n > 0 || !r.crash) api.confirmStarted();
       api.halt();
 
-      // What could not be opened is kept (the first known gap aside).
+      // What could not be opened is kept, even when both candidates failed.
       const bad = (k: string): string | undefined => [PRIMARY.damaged, PRIMARY.unstartable, BACKUP.damaged, BACKUP.unstartable].find((t) => t === before.get(k));
-      const oneSlot = bad(SAVE_BACKUP_KEY) !== undefined && r.slots !== 'free';
-      if (bad(saveKey()) && !oneSlot) expect(held()).toContain(bad(saveKey()));
+      if (bad(saveKey())) expect(held()).toContain(bad(saveKey()));
       if (bad(SAVE_BACKUP_KEY) && (bad(saveKey()) || r.backup === 'damaged')) expect(held()).toContain(bad(SAVE_BACKUP_KEY));
       if (r.backup === 'newer') expect(st.get(SAVE_BACKUP_KEY)).toBe(BACKUP.newer);
       // The first two copies always stay.
