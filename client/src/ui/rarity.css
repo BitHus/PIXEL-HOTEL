@@ -107,9 +107,8 @@
   .big-find { animation: big-find-fade 3s linear both; }
 }
 
-/* Gain chip with a rarity name: dark chip so silver, gold and rainbow stay readable */
+/* Keep the brown .gain-chip background for every rank. */
 .gain-chip.has-name {
-  background: rgba(14, 10, 24, 0.9);
   color: #f3ead8;
   gap: 4px;
 }

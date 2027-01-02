@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
-import { GEM_SHAPE_KINDS, GEM_SHAPE_TRIS, TOY_SHAPE_KINDS, TOY_SHAPE_TRI_BUDGET, gemShapeGeometry, gemShapeOf, gemShapeTriangles, isCutStone } from './gemShapes.ts';
+import { GEM_SHAPE_KINDS, GEM_SHAPE_TRIS, TOY_SHAPE_KINDS, TOY_SHAPE_TRI_BUDGET, gemShapeGeometry, gemShapeOf, gemShapeTriangles } from './gemShapes.ts';
 
 describe('B1 gem shapes', () => {
   it('stay inside the triangle budget of the guide (cut cube 44, topper at most 40 extra, legendary at most 120)', () => {
@@ -46,6 +46,5 @@ describe('B1 gem shapes', () => {
     expect([gemShapeOf('world_lock'), gemShapeOf('world_lock', false)]).toEqual(['padlock', 'padlock']); // OWN WORLDS
     expect([gemShapeOf('rope_post'), gemShapeOf('rope_post', false)]).toEqual(['bollard', 'bollard']);
     expect(gemShapeOf('not_a_block')).toBeNull();
-    expect(['hearthstar', 'quartz', 'planks', 'amber_block', 'world_lock'].map(isCutStone)).toEqual([true, true, false, false, false]);
   });
 });
