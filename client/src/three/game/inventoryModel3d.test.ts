@@ -110,10 +110,10 @@ describe('inventory drawer model', () => {
   });
 
   it('includes single clothing pieces, tools and positive potion stock without bag or hotbar slots', () => {
-    const tool = { id: 'watering_can', name: 'Watering can', icon: 'can.png', title: 'Water a young plant' };
+    const tool = { id: 'bucket', name: 'Bucket', icon: 'bucket.png', title: 'Fill at a pond' };
     const entries = inventoryEntries(inv(), { lute: 1, apron: 0 }, [tool], 2);
     expect(tabCounts(entries)).toMatchObject({ all: 7, clothes: 1, tools: 1, food: 2 });
-    expect(filterEntries(entries, 'tools', 'water')[0]).toMatchObject({
+    expect(filterEntries(entries, 'tools', 'bucket')[0]).toMatchObject({
       id: tool.id, kind: 'tool', icon: tool.icon, description: tool.title, count: 1, hotbar: null, bagSlot: null,
     });
     expect(entries.at(-1)).toMatchObject({ id: 'health_potion', kind: 'potion', count: 2, tab: 'food', hotbar: null, bagSlot: null });
@@ -161,12 +161,12 @@ describe('inventory drawer model', () => {
     const i = inv();
     i.hotbar = ['stone', 'mudfin', 'hurdy_gurdy_seed', 'turnip_seed', 'stone_seed', 'root_ale'];
     for (const id of i.hotbar) if (id) i.materials[id as MaterialId] = 1;
-    const tools = ['watering_can', 'iron_sword'].map(id => ({ id, name: id, title: id, icon: id }));
+    const tools = ['bucket', 'iron_sword'].map(id => ({ id, name: id, title: id, icon: id }));
     const before = structuredClone(i);
     const entries = Object.freeze(inventoryEntries(i, { lute: 1 }, tools));
     const grouped = groupBagEntries(entries);
     expect(grouped.map(e => e.id)).toEqual([
-      'watering_can', 'iron_sword', 'mudfin', 'turnip_seed', 'root_ale', crop,
+      'bucket', 'iron_sword', 'mudfin', 'turnip_seed', 'root_ale', crop,
       'hurdy_gurdy_seed', chair, wood, 'lute', 'stone', 'stone_seed',
     ]);
     expect(bagGrid(entries)).toEqual(grouped);

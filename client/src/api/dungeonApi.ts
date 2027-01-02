@@ -213,7 +213,7 @@ export const dungeonApi = {
         ? applyPickUpgrade(h.state, piece, h.now())
         : isWeaponId(piece)
           ? forgeWeapon(h.state, piece, h.now())
-          : forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
+          : forgePiece(h.state, piece, h.now());
     if (!next || !h.commitPaid(next, NOT_MADE_NOTICE)) return null;
     return fitting ? [] : [gain(piece)]; // a fitting is no bag item: no popup
   },

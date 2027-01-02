@@ -11,7 +11,7 @@ describe('where a tool works', () => {
     expect(toolWorksAt('starter_sword', 'shop')).toBe(true);
   });
   it('no block tool goes in the hand in the tavern', () => {
-    for (const id of ['starter_axe', 'steel_pickaxe', 'copper_shovel', 'bucket', 'watering_can']) expect(toolWorksAt(id, 'shop')).toBe(false);
+    for (const id of ['starter_axe', 'steel_pickaxe', 'copper_shovel', 'bucket']) expect(toolWorksAt(id, 'shop')).toBe(false);
     expect(toolWorksAt('starter_pickaxe', 'hotel')).toBe(true);
   });
   it('confirms the tool without repeating the instructions from its card', () => {

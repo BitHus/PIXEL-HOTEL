@@ -1,106 +1,27 @@
-// FV20 FARM GATES (docs/PLAN-FARM-REVIVAL-4DEC.md FV20): the EC3-style rows for the farm payoffs BEFORE FV7-FV13 ship: waterGain (FV7),
+// FV20 FARM GATES (docs/PLAN-FARM-REVIVAL-4DEC.md FV20): farm payoffs from
 // qualityValue (FV8), giantYield (FV9), farmOrderValue (FV13). Pure maths on the real rules and data with the PLACEHOLDER numbers of
-// config/farmCare.ts (OWNER OPEN; every flag is off, so the live game is unchanged). The guard every row serves: farm payoffs go to
+// config/farmCare.ts (OWNER OPEN). The guard every row serves: farm payoffs go to
 // ITEMS, DISH QUALITY, RENOWN and SHOW-OFF, never more gems per hour. Gates in balanceFarm.test.ts; tools/simulate-economy.ts prints
 // the rows (section FARM). The limits are TEST limits: a failing gate means a game number must change (owner decision), never the limit.
 
 import { harvestYield } from './balance.ts';
 import {
-  BLOCK_HIT_COOLDOWN_MS,
   COMFORT_GEMS,
   FARM_ORDER,
   GIANT_BONUS_ITEMS,
   GIANT_CROPS,
   GIANT_ITEMS,
   MENU_BREADTH_MAX,
-  PLANT_SPROUT_SHARE,
   QUALITY_CHANCE,
   QUALITY_HOUSE_BONUS,
   QUALITY_RENOWN,
   SEED_YIELD,
-  WATER_GROW_MULT,
-  WATER_HARVEST_GEMS,
 } from './config.ts';
 import { commissionDayCap } from './commissions.ts';
-import { harvestPlant } from './farm.ts';
-import { boostPlant, companionsOf } from './farmCompanions.ts';
 import { houseBonus } from './houseBonus.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES } from './materials.ts';
-import type { Plant } from './room.ts';
-import { isFoodSeed, seedGrowMs, seedRank } from './seeds.ts';
+import { seedRank } from './seeds.ts';
 import type { SeedId } from './types.ts';
-import { waterPlant } from './watering.ts';
-
-/** The crop seeds the farm rows look at (every food crop of crops.json). */
-export function farmCropSeeds(): SeedId[] {
-  return CROP_TYPES.map((c) => c.seed as SeedId).filter((s) => isFoodSeed(s));
-}
-
-// ---------- FV7 waterGain ----------
-
-/**
- * The grow time of ONE plant cared for at its best: planted at 0 (companion boost first when `companion`), watered at once and again the
- * first ms of its 'small' stage (the most a watering can take off). Real rules (boostPlant, waterPlant with the flag forced on).
- */
-export function caredGrowMs(seed: SeedId, water: boolean, companion: boolean, mult: number = WATER_GROW_MULT): number {
-  let p: Plant = { seed, plantedAt: 0, readyAt: seedGrowMs(seed) };
-  if (companion) p = boostPlant(p, 0);
-  if (water) {
-    p = waterPlant(p, 0, true, mult);
-    const small = Math.ceil((p.readyAt - p.plantedAt) * PLANT_SPROUT_SHARE);
-    p = waterPlant(p, small, true, mult);
-  }
-  return p.readyAt - p.plantedAt;
-}
-
-/** FV7: per food crop the best-case gain in items per cell-hour from watering alone and from watering + companion (vs a plain cell). */
-export function waterGainRows(mult: number = WATER_GROW_MULT): { seed: SeedId; water: number; care: number }[] {
-  return farmCropSeeds().map((seed) => {
-    const plain = seedGrowMs(seed);
-    const companion = companionsOf(seed).length > 0;
-    return { seed, water: plain / caredGrowMs(seed, true, false, mult), care: plain / caredGrowMs(seed, true, companion, mult) };
-  });
-}
-
-/** The taps one hour of punching allows (one hit or one watering per BLOCK_HIT_COOLDOWN_MS). */
-export const FARM_TAPS_PER_HOUR = 3_600_000 / BLOCK_HIT_COOLDOWN_MS;
-
-/**
- * FV7 + FV20: the harvest GEMS per hour of `cap` cells of one crop, every plant punched the moment it ripens and replanted at once, at the
- * WORST case of the real harvest rule (rng 0 = every chance hits). `x` cells are watered twice (4 taps a harvest: 2 waterings, punch,
- * replant), the rest plain (2 taps); the taps of one hour are the limit and go to the best gems per tap first. Returns the plain field
- * (x = 0) and the best x. `harvestGems` = whether a watered harvest rolls gems (default the live rule WATER_HARVEST_GEMS).
- */
-export function waterGemsCeiling(seed: SeedId, cap: number, harvestGems: boolean = WATER_HARVEST_GEMS, mult: number = WATER_GROW_MULT): { plain: number; best: number; bestX: number } {
-  const plantGems = harvestPlant({ seed, plantedAt: 0, readyAt: 0 }, () => 0).gems;
-  const wetGems = harvestGems ? plantGems : 0;
-  const plainRate = 3_600_000 / seedGrowMs(seed);
-  const wetRate = 3_600_000 / caredGrowMs(seed, true, false, mult);
-  const gemsAt = (x: number): number => {
-    const kinds = [
-      { harvests: (cap - x) * plainRate, taps: 2, gems: plantGems },
-      { harvests: x * wetRate, taps: 4, gems: wetGems },
-    ].sort((a, b) => b.gems / b.taps - a.gems / a.taps);
-    let taps = FARM_TAPS_PER_HOUR;
-    let gems = 0;
-    for (const k of kinds) {
-      const n = Math.min(k.harvests, taps / k.taps);
-      gems += n * k.gems;
-      taps -= n * k.taps;
-    }
-    return gems;
-  };
-  let best = gemsAt(0);
-  let bestX = 0;
-  for (let x = 1; x <= cap; x++) {
-    const g = gemsAt(x);
-    if (g > best + 1e-9) {
-      best = g;
-      bestX = x;
-    }
-  }
-  return { plain: gemsAt(0), best, bestX };
-}
 
 // ---------- FV8 qualityValue ----------
 

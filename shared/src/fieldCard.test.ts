@@ -35,7 +35,7 @@ describe('FV6 field card', () => {
   });
 
   it('a young plant: stage, time, the splice invite and its companion line', () => {
-    const c = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: false });
+    const c = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [] });
     expect(c.title).toBe('Turnip');
     expect(c.stage).toBe('sprout');
     expect(c.stageText).toBe('Sprout');
@@ -45,22 +45,20 @@ describe('FV6 field card', () => {
     expect(c.lines.some((l) => l.includes('faster beside') && l.includes('Potato'))).toBe(true);
   });
 
-  it('watering lines only while watering is on', () => {
-    const off = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: false });
+  it('legacy marks do not change the plant card', () => {
+    const off = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [] });
     expect(off.lines.join(' ')).not.toMatch(/water/i);
-    const on = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: true });
-    expect(on.lines.join(' ')).toMatch(/Thirsty/);
-    const wet = fieldCard({ plant: turnip({ watered: 'sprout' }), now: T0 + 10_000, found: [], watering: true });
-    expect(wet.lines.join(' ')).toMatch(/Watered\./);
+    const wet = fieldCard({ plant: turnip({ watered: 'sprout' }), now: T0 + 10_000, found: [] });
+    expect(wet).toEqual(off);
   });
 
   it('a boosted companion says so', () => {
-    const c = fieldCard({ plant: turnip({ companion: true }), now: T0 + 10_000, found: [], watering: false });
+    const c = fieldCard({ plant: turnip({ companion: true }), now: T0 + 10_000, found: [] });
     expect(c.lines).toContain('A good neighbour made it grow faster.');
   });
 
   it('ripe: how to harvest and the yield, no splice invite', () => {
-    const c = fieldCard({ plant: turnip(), now: T0 + 200_000, found: [], watering: true });
+    const c = fieldCard({ plant: turnip(), now: T0 + 200_000, found: [] });
     expect(c.ripe).toBe(true);
     expect(c.stageText).toBe('Ripe');
     expect(c.timeText).toBe('Ripe now');
@@ -73,12 +71,12 @@ describe('FV6 field card', () => {
     const b = 'potato_seed' as SeedId;
     const result = splice(a, b);
     const plant = turnip({ with: b });
-    const fresh = fieldCard({ plant, now: T0 + 10_000, found: [], watering: false });
+    const fresh = fieldCard({ plant, now: T0 + 10_000, found: [] });
     expect(fresh.title).toBe('Turnip + Potato');
     expect(fresh.lines.length).toBeGreaterThan(0);
     if (result) {
       expect(fresh.lines.join(' ')).not.toContain(plantName(result));
-      const known = fieldCard({ plant, now: T0 + 10_000, found: [pairKey(a, b)], watering: false });
+      const known = fieldCard({ plant, now: T0 + 10_000, found: [pairKey(a, b)] });
       expect(known.lines[0]).toBe(`It grows into ${plantName(result)}.`);
     }
   });
@@ -89,13 +87,13 @@ describe('FV6 field card', () => {
     const rank = seedRank(splice(a, b)!);
     for (const found of [[], [pairKey(a, b)]]) {
       const card = (seed: SeedId, partner: SeedId) =>
-        fieldCard({ plant: turnip({ seed, with: partner }), now: T0 + 10_000, found, watering: false });
+        fieldCard({ plant: turnip({ seed, with: partner }), now: T0 + 10_000, found });
       expect([card(a, b).rank, card(b, a).rank]).toEqual([rank, rank]);
     }
   });
 
   it('never more than three lines', () => {
-    const c = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: true });
+    const c = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [] });
     expect(c.lines.length).toBeLessThanOrEqual(3);
   });
 });
@@ -154,14 +152,14 @@ describe('FARM 19 DEC C: what the crop is for + the errand ask', () => {
   });
 
   it('on the card: the ask right after the first line, the use last, never over three lines', () => {
-    const young = fieldCard({ plant: barley, now: T0 + 10_000, found: [], watering: false, errand: wat });
+    const young = fieldCard({ plant: barley, now: T0 + 10_000, found: [], errand: wat });
     expect(young.lines[0]).toBe('Tap it with another seed to splice.');
     expect(young.lines[1]).toBe('Wat Malten at the square asks for 4 barley.');
     expect(young.lines.length).toBeLessThanOrEqual(3);
-    const ripe = fieldCard({ plant: turnip(), now: T0 + 200_000, found: [], watering: false });
+    const ripe = fieldCard({ plant: turnip(), now: T0 + 200_000, found: [] });
     expect(ripe.lines[0]).toMatch(/^Punch it to harvest/);
     expect(ripe.lines).toContain('For the tavern: Root ale, Roasted turnip.');
-    const spliced = fieldCard({ plant: turnip({ with: 'potato_seed' as SeedId }), now: T0 + 10_000, found: [], watering: false, craved: ['potato_stew'] });
+    const spliced = fieldCard({ plant: turnip({ with: 'potato_seed' as SeedId }), now: T0 + 10_000, found: [], craved: ['potato_stew'] });
     expect(spliced.lines.join(' ')).not.toMatch(/tavern|crave/);
   });
 });

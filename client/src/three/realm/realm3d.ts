@@ -183,7 +183,6 @@ import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { createSwim3d } from './swim3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { gaugeCast } from './gaugeCast.ts';
-import { CAN_TOOL, createRealmWatering3d } from './realmWatering3d.ts';
 import { gatePlan, type GatePlan } from './gardenGatePlan.ts';
 import { pickWay, type WayPick } from './landWays.ts';
 import { personCue } from '../core/cueShapes.ts';
@@ -1146,7 +1145,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     kit = toolKitOf(player.gear);
     hoeLen = hoeRowLength(player.gear);
     await waterPlay.sync();
-    await watering.sync(); // FV7: the watering can (watering on + forged)
     water?.setCalm(prefersReducedMotion());
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
@@ -1933,11 +1931,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       });
     },
     ...(h.lake ? { pond: h.lake.pond } : {}),
-    // FV7: the watering can in hand goes to realmWatering3d (a tap on a plant waters it), everything else to the water play.
     water: {
-      tap: (hit, tool, stickTap) => (reportHere(), tool === CAN_TOOL ? watering.tap(hit) : waterPlay.tap(hit, tool, stickTap)),
-      action: () => (input.tool === CAN_TOOL ? watering.action() : waterPlay.action()),
-      label: () => (input.tool === CAN_TOOL ? watering.label() : waterPlay.label()),
+      tap: (hit, tool, stickTap) => (reportHere(), waterPlay.tap(hit, tool, stickTap)),
+      action: () => waterPlay.action(),
+      label: () => waterPlay.label(),
     },
     // W6 POND: the realm walk, resolved on arrival (a walk cut short by the stick or a new walk never resolves; the cast checks its own generation).
     walkArrive: (goal) => (reportHere(), api.realmWalk(goal)).then((r) => {
@@ -2000,24 +1997,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (want && held !== want && (held === null || held === 'bucket' || held === 'bucket_full')) me.c.hold(want);
     else if (!want && (held === 'bucket' || held === 'bucket_full')) me.c.hold(null);
   }
-
-  // FV7 WATERING CAN: one young plant per tap, the rain (realmWatering3d.ts).
-  const watering = createRealmWatering3d({
-    api,
-    toast,
-    walker: () => walker,
-    fx: () => fx,
-    plants: () => realm?.plants ?? {},
-    now: apiNow,
-    bonus: () => bonus,
-    sound: () => h.sfx('pourWater'),
-    refresh: (changed) => refresh(changed),
-    hold: (on) => {
-      if (on) me.c.hold('can');
-      else if (me.c.held === 'can') me.c.hold(null);
-    },
-    active: () => active,
-  });
 
   // WG2 TREES: instanced per look, chunks in view, chop / fall / sway; the trunks go onto the client grid for the walk.
   const trees = createRealmTrees3d({
@@ -2188,14 +2167,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     /** The hotbar picked a block or seed (null = the fist; BUCKET_TOOL = the bucket in hand). */
     select(id: string | null): void {
       if (id !== input.tool) actionIntent++;
-      const wasCan = input.tool === CAN_TOOL;
       input.select(id);
-      if (wasCan !== (id === CAN_TOOL)) watering.held(id === CAN_TOOL); // FV7: the can in the hand while picked
       bucketHand();
-    },
-    /** FV7: the hotbar's watering can slot while in the realm (true = watering on and the can forged). */
-    canSlot(): boolean {
-      return active && watering.slot();
     },
     /** REALM WATER 3D: the hotbar's bucket slot while in the realm (null = outside or no bucket forged); full = water in it. */
     bucketSlot(): { full: boolean } | null {
@@ -2254,7 +2227,6 @@ export function setupRealm3d(h: Realm3dHooks) {
       clock = t;
       const aimed = respawning ? null : input.frame(dt);
       spirit.update(dt);
-      watering.rain(skyNow?.state.weather ?? null, apiNow()); // FV7 + LW7: rain waters the open plants (the API checks the weather)
       if (standDirty) reportStand(false);
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
       walker.update(t, grid);

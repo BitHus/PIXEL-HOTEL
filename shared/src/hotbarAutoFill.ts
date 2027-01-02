@@ -40,7 +40,7 @@ export function hotbarBare(inv: Pick<Inventory, 'hotbar' | 'materials' | 'furnit
 /**
  * BAG 10 DEC (owner: "you see what you last had"; tap in the bag = onto the hotbar): the hotbar holds only what the player PUT there.
  * Where a stack goes when the player taps it in the bag. Pure. Already on the hotbar = its own slot (`move` false). Otherwise the first
- * free slot, keeping the last `reserve` free slots for the held tools (the realm bucket, the watering can); a full bar REPLACES the
+ * free slot, keeping the last `reserve` free slots for the held tools (the realm bucket); a full bar REPLACES the
  * selected slot (`selected`, when it holds an item), else the LAST slot (slot 1 stays). `evict` = the stack that goes back to the bag.
  */
 export interface HotbarPut {

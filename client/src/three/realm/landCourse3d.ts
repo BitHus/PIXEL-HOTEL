@@ -39,7 +39,7 @@ export interface LandCourseHooks {
   hold?: (on: boolean) => void;
 }
 
-/** PK1 MUG IN HAND: what the hand should hold when a run starts or ends. 'mug' = take the mug (only into a FREE hand: a bucket or can
+/** PK1 MUG IN HAND: what the hand should hold when a run starts or ends. 'mug' = take the mug (only into a FREE hand: a bucket
  *  the player picked stays), null = put the course mug away (only the mug: anything else in the hand stays), undefined = no change. */
 export function courseHand(on: boolean, held: string | null): 'mug' | null | undefined {
   if (on) return held === null ? 'mug' : undefined;

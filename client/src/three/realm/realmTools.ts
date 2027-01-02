@@ -2,5 +2,3 @@
 
 /** The realm tool id of the bucket (the realm input's tool string while the bucket is in hand). */
 export const BUCKET_TOOL = '@bucket';
-/** The realm tool id of the watering can. */
-export const CAN_TOOL = '@can';

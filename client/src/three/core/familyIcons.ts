@@ -26,8 +26,6 @@ const LISTED: readonly string[] = [
   'pumpkin_pie', 'glowcap_broth', 'grilled_perch', 'carp_stew', 'eel_pie', 'pickled_beets', 'beet_stew', 'leek_broth', 'onion_tart', 'pepper_roast', 'berry_pudding', 'cap_skewers', 'hearty_hotpot', 'sunmelon_tart', 'honeyed_roots',
   // R9 (art-src/ui-icons/r9-bucket.mjs): the forged bucket, empty + full of water (hotbar tool slot)
   'bucket', 'bucket_full',
-  // FV7 (fx/iconBakeList.ts TOOL_ITEMS, iconCharms3d toolWateringCan): the forged watering can (hotbar tool slot)
-  'watering_can',
   // MIDWINTER LIGHTS (art-src/ui-icons/midwinter.mjs)
   'midwinter_lantern_string', 'midwinter_stamp_2026', 'pine_bough', 'pinewarm_cider',
   // L2e S3 the big catch keepsake (fx/keepsakeCharms3d.ts ks_old_scale, KEEPSAKE_CHARMS)

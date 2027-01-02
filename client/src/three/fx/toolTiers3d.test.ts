@@ -34,7 +34,7 @@ describe('tool tiers', () => {
       heldModel(id).traverse((o) => { if (o instanceof THREE.Mesh) n += o.geometry.attributes.position.count / 3; });
       return n;
     };
-    for (const id of ['axe', 'shovel', 'can', 'bucket', 'bucket_full', 'broom', 'ladle', 'lantern'] as const) expect(count(id), id).toBeLessThanOrEqual(500);
+    for (const id of ['axe', 'shovel', 'bucket', 'bucket_full', 'broom', 'ladle', 'lantern'] as const) expect(count(id), id).toBeLessThanOrEqual(500);
     for (const [full, lite] of Object.entries(TOWN_TOOLS) as [HeldId, HeldId][]) expect(count(lite), lite).toBeLessThan(count(full) * 0.45);
   });
   it.each(['pickaxe', 'axe'])('keeps one sharp %s drawing, changing only the head material', (tool) => {

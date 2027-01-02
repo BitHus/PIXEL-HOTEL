@@ -25,7 +25,6 @@ const USES: Partial<Record<ToolSlot, ToolUse>> = {
   net: { spots: [], home: 'mine', where: 'Hold it in the mine and tap an insect.' },
   shovel: { spots: BLOCK_SPOTS, home: 'realm', where: 'Hold it to dig soil blocks faster.' },
   bucket: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
-  can: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
 };
 
 /** The forge slot of a bag row (a starter row or a forged piece), or null. */

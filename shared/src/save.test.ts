@@ -8,7 +8,9 @@ import { FARM_HINT, HINTS, MINE_HINT, PACK_HINT, SAVE_VERSION, SPLICE_HINT } fro
 import { canPlace, footprintRect, getFurnitureType, isOnGrid } from './furniture.ts';
 import { createRoom, plantInCell, floorStyleAt } from './room.ts';
 import { innDoorSpots } from './innDoors.ts';
-import { growthStage, soilCells } from './farm.ts';
+import { forgePiece } from './forge.ts';
+import { GEAR_PIECES } from './gear.ts';
+import { growthStage, harvestPlant, soilCells } from './farm.ts';
 import { SOIL_STYLE } from './config.ts';
 import { testRun } from './dungeon/testRun.ts';
 import type { FurnitureItem } from './types.ts';
@@ -24,6 +26,26 @@ const readSave = (text: string) => readSaveReal(text, 41);
 const state = applyChange(oldNew(), { reason: 'debug', addFurniture: ['chair', 'rug'] }, 2)!;
 
 describe('save files', () => {
+  it('keeps a trial save whole while retiring the can and its shortcuts', () => {
+    const s = applyChange(createNewPlayer(undefined, 1000), { reason: 'debug', materials: { copper_bar: 2 } }, 1100)!;
+    expect(GEAR_PIECES.some((piece) => piece.id === 'watering_can')).toBe(false);
+    expect(forgePiece(s, 'watering_can', 1200)).toBeNull();
+    s.player.gear.push('bucket', 'watering_can');
+    s.hotbar[1] = 'tool:bucket';
+    const plant = { seed: 'turnip_seed', plantedAt: 1000, readyAt: 45000, watered: 'small' } as const;
+    s.realm.plants['2,1,3'] = plant;
+    const old = JSON.parse(toSaveText(s, 1500));
+    old.state.player.equipped.hand = 'can';
+    old.state.hotbar[0] = 'tool:can';
+    const loaded = readSaveReal(JSON.stringify(old));
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.dropped).toBe(0);
+    expect(loaded.state).toEqual(s);
+    expect(harvestPlant(loaded.state.realm.plants['2,1,3']!, () => 0).gems).toBe(0);
+    expect(readSaveReal(toSaveText(loaded.state, 2000))).toEqual(loaded);
+  });
+
   it('saving then loading gives an identical state', () => {
     const loaded = readSave(toSaveText(state, 3));
     expect(loaded).toEqual({ ok: true, state, version: SAVE_VERSION, migrated: false, returnedToBag: 0, farmChanged: false, kitchenChanged: false, shopClosed: false, barChanged: false, doorsChanged: 0, dropped: 0, grew: { tavern: false, cellar: false, given: false }, stair: null });

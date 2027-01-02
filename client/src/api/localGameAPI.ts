@@ -78,9 +78,6 @@ import type { WoodsHitResult, WoodsNodeView } from '@pixel-hotel/shared';
 import { realmFindsApi } from './realmFindsApi.ts';
 import { realmWildApi } from './realmWildApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
-import { wateringApi } from './wateringApi.ts';
-import { pageWaterFlag, pageWeatherFlag } from './wateringFlag.ts';
-import { WATERING_ENABLED, type RealmChunkList, type Weather } from '@pixel-hotel/shared';
 import type { GiftItem, GiftOut } from '@pixel-hotel/shared';
 import { giftsApi } from './giftsApi.ts';
 import { bigCatchApi, type BigCatchLocal } from './bigCatchApi.ts';
@@ -1080,15 +1077,6 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   /** WG1: the axe clock of realm trees (session only; chopCooldownOf apart). */
   realmChopAt = -Infinity;
   async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }
-  async realmWater(host: RealmCell): Promise<RealmResult> { return realmApi.realmWater(this, host); }
-  async getWateringCan(): Promise<{ on: boolean; owned: boolean }> { return wateringApi.getWateringCan(this); }
-  async realmRain(): Promise<{ watered: RealmCell[]; changed: RealmChunkList } | null> { return wateringApi.realmRain(this); }
-  /** FV7: overrides config WATERING_ENABLED for this API (undefined = the ?water= page switch, else the config). */
-  watering: boolean | undefined = pageWaterFlag() ?? undefined;
-  /** FV7 rain: the weather the API uses instead of the LW7 sky clock (null = the clock; the ?weather= debug sky sets it). */
-  weatherForce: Weather | null = pageWeatherFlag();
-  /** FV7: watering is switched on for this API. */
-  wateringOn(): boolean { return this.watering ?? WATERING_ENABLED; }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
   // THE PARK'S WOOD (client/src/api/woodsApi.ts). True while the player is in the park (session only); wildLine = the running line is in the river

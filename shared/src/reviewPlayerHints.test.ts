@@ -7,12 +7,12 @@ import { pairKey } from './spliceData.ts';
 
 it('does not invite a second seed on a song block', () => {
   const plant = { seed: 'song_block_seed', plantedAt: 0, readyAt: 120000 } as const;
-  expect(fieldCard({ plant, now: 1000, found: [], watering: false }).lines.join(' ')).not.toContain('splice');
+  expect(fieldCard({ plant, now: 1000, found: [] }).lines.join(' ')).not.toContain('splice');
 });
 
 it('shows the thatch range only after discovery', () => {
   const plant = { seed: 'dirt_seed', with: 'planks_seed', plantedAt: 0, readyAt: 120000 } as const;
-  const card = (found: string[]) => fieldCard({ plant, now: 130000, found, watering: false });
+  const card = (found: string[]) => fieldCard({ plant, now: 130000, found });
   expect(card([pairKey(plant.seed, plant.with)]).lines[0]).toContain('2 to 4');
   expect(card([]).lines[0]).toBe('Punch it to harvest.');
 });

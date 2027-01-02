@@ -473,7 +473,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   function drawSlots(): void {
     const slots: HTMLElement[] = [];
     for (const [i, e] of h.slots().entries()) {
-      const automatic = e?.kind === 'tool' && (e.id === 'bucket' || e.id === 'watering_can') && h.equipped(e.id);
+      const automatic = e?.kind === 'tool' && e.id === 'bucket' && h.equipped(e.id);
       const label = e ? `Hotbar ${i + 1}: ${e.name}` : `Hotbar ${i + 1}: empty`;
       const s = buildSlot({
         cls: 'inv3d-slot', icon: e ? bagIcon(e) : null, rank: e?.rank ?? null, count: e?.count ?? 0, alwaysCount: e?.kind === 'material',

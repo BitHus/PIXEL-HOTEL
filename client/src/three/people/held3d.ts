@@ -7,7 +7,7 @@ import { getHandWeapon, HAND_WEAPONS, ownedAxe, ownedPickaxe, ownedRod, ownedSho
 import { mat, matLook } from '../kit.ts';
 import { C as HUE, ic } from '../fx/charmGeo.ts';
 import { bar, col, ngon, partGeo, soft } from '../fx/toolGeo.ts';
-import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, netParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, rodTrim, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
+import { axeLean, axeParts, broomParts, bucketParts, eyeParts, hammerParts, ladleLean, ladleParts, lanternLean, lanternParts, netParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, rodTrim, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, TOOL_METAL, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
 import { SPEAR_FIST, WEAPON_AURA, WEAPON_FIST, weaponParts, type WeaponAuraSpec } from '../fx/weaponParts.ts';
 import type { HeldId } from './look3d.ts';
 import { HOLDS, type HoldId } from './pose3d.ts';
@@ -69,7 +69,6 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   ...perWeapon((id) => (a) => placed(a, weaponParts(id), SWORD_K)),
   // These hang from the fist by the bar of their bail (y = 0); their long side runs with the walk (TOOL_GRIP turns x to the front).
   lantern: (a) => placed(a, lanternParts(), LANTERN_K),
-  can: (a) => placed(a, canParts().map((q) => ({ ...q, ...(q.c === HUE.steel ? { world: '#7c8f9c' } : {}) })), 0.265),
   bucket: (a) => placed(a, bucketParts(false), BUCKET_K),
   bucket_full: (a) => placed(a, bucketParts(true), BUCKET_K),
   broom: (a) => placed(a, broomParts(undefined, undefined, 1.5), BROOM_K),
@@ -332,7 +331,6 @@ export const GRIP: Readonly<Record<HeldId, Grip>> = {
   rod: ROD, rod_copper: ROD, rod_mithril: ROD, rod_merrow: ROD, rod_star: ROD, rod_lite: ROD,
   lantern: HANG, lantern_lite: HANG, bucket: HANG, bucket_full: HANG,
   // By the leather on top (it was held by the little ear at the back, the real handle empty).
-  can: HANG,
   // By its ear.
   mug: grip([0, 0, 0.022]),
   // On the open hand, the hand under the near half (the fist stuck through the bottom).
@@ -354,7 +352,6 @@ const turned = (rx: number, ry: number, rz: number, order: THREE.EulerOrder = 'Z
 export const HELD_REST: Partial<Record<HeldId, { readonly turn: THREE.Quaternion; readonly stay?: boolean }>> = {
   mug: { turn: turned(0, -0.42, 0), stay: true },
   plate: { turn: turned(0, -0.1, 0), stay: true },
-  can: { turn: turned(0, -1.95, 0) },
   bucket: { turn: turned(0, -0.75, 0) },
   bucket_full: { turn: turned(0, -0.75, 0) },
   lantern: { turn: turned(0, -0.75, 0) },
@@ -410,7 +407,7 @@ export const HOLD_FIST = 1.35;
 export const SWORD_FIST = 1.25;
 /** Things that hang by a thin bar, or lie on the open hand: the hand keeps its own size (grown, it swallowed the handle and read as a ball on the lantern). */
 const BAR_FIST = 1.05;
-const BAR_HELD: readonly HoldId[] = ['lantern', 'bucket', 'can', 'helmet'];
+const BAR_HELD: readonly HoldId[] = ['lantern', 'bucket', 'helmet'];
 /** How big the mitten closes round this thing. */
 export const fistOf = (id: HeldId | null): number => (id === null ? 1 : STRIKE_TOOLS.includes(id) ? TOOL_FIST : isSword(id) ? SWORD_FIST : id === 'rod' ? ROD_FIST : BAR_HELD.includes(holdOf(id)!) ? BAR_FIST : holdOf(id) ? HOLD_FIST : 1);
 
@@ -423,8 +420,8 @@ const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = { rod: 
 const templates = new Map<HeldId, THREE.Group>();
 
 /** LAND 19 DEC C (draw calls, same look): for these only the BODY (the material of the first part built) casts the shadow. Since 24 Dec the
- *  whole can and bucket are one painted mesh; what stays out is the full bucket's water, which lies inside the body's outline. */
-export const BODY_SHADOW_ONLY: ReadonlySet<HeldId> = new Set<HeldId>(['bucket', 'bucket_full', 'can']);
+ *  whole bucket is one painted mesh; what stays out is the full bucket's water, which lies inside the body's outline. */
+export const BODY_SHADOW_ONLY: ReadonlySet<HeldId> = new Set<HeldId>(['bucket', 'bucket_full']);
 
 /** FISHING FEEL 17 DEC: the BENDABLE rod (heldModel('rod', true): only the angler's own rod while a line is out; every other holder keeps the
  *  cheap merged rod, so the town's draw-call budgets hold). 25 Dec: the same drawn rod as the merged one, as ONE skin over a chain of ROD_SEGS
