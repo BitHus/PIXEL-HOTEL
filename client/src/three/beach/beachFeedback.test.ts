@@ -1,9 +1,22 @@
 import { BEACH_TIDE_MS, beachAction, beachEvent, beachTide, createNewPlayer } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
 import { beachRefusal } from './beachFeedback.ts';
+import { nextBeachHit } from './beach3d.ts';
 
 const now = Date.UTC(2026, 6, 15, 12);
 const start = createNewPlayer(undefined, now);
+
+it('starts the barrel at one tap after two taps on yesterday’s turtle', () => {
+  const midnight = Date.UTC(1970, 0, 2);
+  expect(beachEvent(midnight - 1).id).toBe('turtle');
+  expect(beachEvent(midnight).id).toBe('barrel');
+  const first = nextBeachHit(null, 'event', midnight - 500);
+  const second = nextBeachHit(first, 'event', midnight - 1);
+  expect(second.n).toBe(2);
+  const barrel = nextBeachHit(second, 'event', midnight);
+  expect(barrel.n).toBe(1);
+  expect(nextBeachHit(barrel, 'event', midnight + 500).n).toBe(2);
+});
 
 it('distinguishes a new tide from a pickup already taken this tide', () => {
   const action = 'beach:take:' + beachTide(start.player.seen, now).id + ':0';

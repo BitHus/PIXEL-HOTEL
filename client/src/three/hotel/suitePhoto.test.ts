@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, OrthographicCamera, Scene, Vector4, type WebGLRenderer } from 'three';
 import type { RoomView3d } from '../room/roomView.ts';
+import { CLOUD_SESSION_KEY } from '../../api/cloudSave.ts';
+import { THREE_SAVE_PREFIX } from '../core/storage3d.ts';
 import { encodePhoto, rememberRoom, suitePicture } from './suitePhoto.ts';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -66,4 +68,17 @@ it('uses the cutaway side, excludes visitors, restores state and only redraws ch
   store.clear();
   await leave();
   expect(captured).toHaveLength(3);
+
+  // Switching accounts clears the picture while the old canvas is still encoding.
+  const sessionKey = THREE_SAVE_PREFIX + CLOUD_SESSION_KEY;
+  store.set(sessionKey, JSON.stringify({ username: 'Ann', token: 'A' }));
+  view.items.pop();
+  const pending = leave();
+  expect(captured).toHaveLength(4);
+  store.clear();
+  store.set(sessionKey, JSON.stringify({ username: 'Ben', token: 'B' }));
+  await pending;
+  expect(suitePicture()).toBeNull();
+  await leave();
+  expect(suitePicture()).toBe(jpeg);
 });

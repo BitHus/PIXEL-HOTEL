@@ -87,6 +87,15 @@ const minutes = (ms: number): string => {
 };
 const yawTo = (a: Point, x: number, y: number): number => Math.atan2(x * U - a.x, y * U - a.y);
 
+type BeachHits = { key: string; day: number; n: number };
+
+/** The event uses one picking key even when the tide brings a different object overnight. */
+export function nextBeachHit(previous: BeachHits | null, key: string, now: number): BeachHits {
+  const day = beachDay(now);
+  const same = previous?.key === key && (key !== 'event' || previous.day === day);
+  return { key, day, n: same ? previous.n + 1 : 1 };
+}
+
 export function setupBeach3d(h: Beach3dHooks) {
   const { api, toast, view, me } = h;
   const B = SOUTH_BEACH;
@@ -121,7 +130,7 @@ export function setupBeach3d(h: Beach3dHooks) {
   let tide: ReturnType<typeof beachTide> | null = null;
   let day = -1;
   let wave: number | null = null;
-  let hits: { key: string; n: number } = { key: '', n: 0 };
+  let hits: BeachHits | null = null;
   let grabbing: number | null = null;
   const tried = new Set<number>();
   let toolUntil = 0;
@@ -255,7 +264,6 @@ export function setupBeach3d(h: Beach3dHooks) {
   const HITS = (key: string): number => {
     if (key === 'secret:strongbox') return SOUTH_BEACH_STRONGBOX_HITS;
     if (key === 'secret:rowboat') return 2;
-    if (key === 'event') return beachEvent(Date.now()).taps;
     const s = B.spots.find((x) => key === `dig:${x.id}`);
     return s ? SOUTH_BEACH_HITS[s.kind] : 1;
   };
@@ -319,17 +327,18 @@ export function setupBeach3d(h: Beach3dHooks) {
       await waitImpact(me.c.strike(AXE_COOLDOWN_MS, { tool, reduced: prefersReducedMotion() }));
       if (my !== visit || !things) return 'stop';
     } else me.c.gesture('punch', 300);
-    if (hits.key !== key) hits = { key, n: 0 };
-    hits.n++;
+    const now = Date.now();
+    const e = beachEvent(now);
+    const needed = key === 'event' ? e.taps : HITS(key);
+    hits = nextBeachHit(hits, key, now);
     things.hit(key);
-    const last = hits.n >= HITS(key);
+    const last = hits.n >= needed;
     audio3d.sfx(key.includes(':p') && key.startsWith('dig') ? 'scoop' : last ? (tool ? 'break' : 'collect') : tool ? 'chop' : 'punch');
     if (!last) {
-      toast(`${hits.n} of ${HITS(key)}.${firstHint('beach.hold') ? ' Tap again or hold here.' : ''}`);
+      toast(`${hits.n} of ${needed}.${firstHint('beach.hold') ? ' Tap again or hold here.' : ''}`);
       return 'go';
     }
-    hits = { key: '', n: 0 };
-    const e = beachEvent(Date.now());
+    hits = null;
     const ok = await claim(key === 'event' ? `beach:event:${e.id}` : key === 'cave' ? 'beach:cave' : `beach:${key}`, key === 'event' ? e.done : DONE[key], spot);
     if (ok && (key.startsWith('secret') || key === 'cave')) {
       me.c.gesture('cheer', 460);

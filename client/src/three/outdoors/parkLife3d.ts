@@ -28,9 +28,23 @@ const REMOTE = -3;
 
 export interface ParkBenchPick {
   bench: number;
-  /** The seat to take (the free one nearest the tap, or the player's own), null = both taken by townsfolk. */
+  /** Nearest free or own seat, null when both are held by others. */
   seat: ParkSeat | null;
   index: number | null;
+}
+
+export function pickParkSeat(seats: readonly ParkSeat[], owner: readonly number[], bench: number, tap: Cell2): ParkBenchPick {
+  let index: number | null = null;
+  let nearest = Infinity;
+  seats.forEach((seat, i) => {
+    if (seat.bench !== bench || (owner[i] !== NOBODY && owner[i] !== ME)) return;
+    const distance = Math.hypot(seat.x - tap.x, seat.z - tap.z);
+    if (distance < nearest || (distance === nearest && owner[i] === ME)) {
+      index = i;
+      nearest = distance;
+    }
+  });
+  return { bench, seat: index === null ? null : seats[index]!, index };
 }
 
 export interface ParkLife3d {
@@ -344,14 +358,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       const hit = ray.intersectObject(hits, true)[0];
       if (!hit) return null;
       const bench = hit.object.userData.bench as number;
-      const list = plan.seats.map((s, i) => ({ s, i })).filter((o) => o.s.bench === bench);
-      const mine = list.find((o) => owner[o.i] === ME);
-      if (mine) return { bench, seat: mine.s, index: mine.i };
-      const free = list.filter((o) => owner[o.i] === NOBODY);
-      if (free.length === 0) return { bench, seat: null, index: null };
-      const p = hit.point;
-      free.sort((a, b) => Math.hypot(a.s.x - p.x, a.s.z - p.z) - Math.hypot(b.s.x - p.x, b.s.z - p.z));
-      return { bench, seat: free[0]!.s, index: free[0]!.i };
+      return pickParkSeat(plan.seats, owner, bench, hit.point);
     },
     owners: () => [...owner],
     claim(i) {

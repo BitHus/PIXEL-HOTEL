@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWalkGrid, createRoom, doorX, findPath, isWater, parkBlockers, parkRoom, WOODS, type Point } from '@pixel-hotel/shared';
 import { DUCKS, duckAt, duckWater, FIRE_SEATS, PARK_WAITS, parkFirstLeg, parkLeg, parkShoreBlockers, type ParkLegKind } from './parkLife.ts';
 import { parkPlan } from './parkPlan.ts';
+import { pickParkSeat } from './parkLife3d.ts';
 
 const room = createRoom(1, 'lakeside', 1, 1, 'lakeside');
 const W = room.w / 32;
@@ -16,6 +17,17 @@ const free = (p: { x: number; z: number }): boolean => {
 };
 
 describe('park life (L2e slice 2, look only)', () => {
+  it('lets a sitter switch sides on the same bench while respecting occupied seats', () => {
+    const seats = plan.seats.slice(0, 2);
+    const mine = -2, free = -1, remote = -3, folk = 0;
+    const tap = (owners: number[], side: number) => pickParkSeat(seats, owners, 0, seats[side]!);
+    expect(tap([mine, free], 1)).toEqual({ bench: 0, seat: seats[1], index: 1 });
+    expect(tap([free, mine], 0).index).toBe(0);
+    expect(tap([mine, free], 0).index).toBe(0);
+    expect(tap([mine, remote], 1).index).toBe(0);
+    expect(tap([folk, remote], 0)).toEqual({ bench: 0, seat: null, index: null });
+  });
+
   it('every bench has two seats outside the walk area, each with a walkable stand cell right in front', () => {
     expect(plan.seats.length).toBe(plan.benches.length * 2);
     for (const s of plan.seats) {
