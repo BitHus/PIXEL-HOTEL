@@ -8,9 +8,9 @@ export interface DropPlacer {
   cancel(): void;
 }
 
-export async function dropPiece(placer: DropPlacer, uid: number, cancelled: boolean, toast: (text: string) => void): Promise<void> {
+export async function dropPiece(placer: DropPlacer, uid: number, cancelled: boolean, toast: (text: string) => void, missedWall = false): Promise<void> {
   if (cancelled) return placer.cancel();
-  if (placer.valid && (await placer.place())) return;
+  if (!missedWall && placer.valid && (await placer.place())) return;
   if (!placer.active || placer.uid !== uid) return; // the answer came late: something else is in the hand
   placer.cancel();
   toast('Does not fit: it stays put.');

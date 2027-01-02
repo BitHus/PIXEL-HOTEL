@@ -72,8 +72,9 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
   const plantCells: RealmCell[] = [];
   const plants: Record<string, Plant> = {};
   let time = 0;
+  const canvas = new EventTarget();
   const input = createRealmInput3d({
-    canvas: new EventTarget(), grid: () => grid, walker: () => walker,
+    canvas, grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => target ? { target } : null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
@@ -82,8 +83,22 @@ function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: 
     act: async (kind: string, cell: RealmCell) => { if (kind === 'plant') plantCells.push(cell); actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { label, input, actions, plantCells, tick, plants, grid, walker, camera: look };
+  return { canvas, label, input, actions, plantCells, tick, plants, grid, walker, camera: look };
 }
+
+it('does not highlight a bare side as a seed target on mouse hover', () => {
+  const target = vi.fn();
+  const { canvas, input, camera, tick } = controls(null, undefined, false, false, target);
+  camera.camera.position.set(5.5, 3.5, 9);
+  camera.camera.rotation.x = 0;
+  camera.camera.updateMatrixWorld();
+  input.select('dirt_seed');
+  tick(16);
+  canvas.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'mouse', clientX: 180, clientY: 320 }));
+  expect(input.pick({ x: 180, y: 320 })?.n).toEqual([0, 0, 1]);
+  tick(16);
+  expect(target).toHaveBeenLastCalledWith(null);
+});
 
 it.each(['action', 'press', 'sweep'] as const)('738 waits for a full hold on Hearthstar via %s', method => {
   const { input, actions, tick, grid } = controls(null, undefined, false, method === 'sweep');
@@ -246,12 +261,13 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false, stick 
     feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {}, faceTo() {},
   };
   const toast = vi.fn(), busy = vi.fn(() => false);
+  const plantAt = vi.fn<NonNullable<RealmInputHooks['plantAt']>>();
   const plants: Record<string, Plant> = {};
   const acts: [string, RealmCell][] = [];
   const reach: [string, RealmCell][] = [];
   let time = 0;
   const input = createRealmInput3d({
-    canvas, toast, grid: () => grid, walker: () => walker,
+    canvas, toast, plantAt, grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy, hopPaused: () => false, moved() {}, stopped() {}, label() {},
@@ -266,8 +282,28 @@ function wide(canvas = new EventTarget(), { builds = false, tilt = false, stick 
     const p = new Vector3(x, 4, 4.5).project(camera);
     return { x: (p.x + 1) * 180, y: (1 - p.y) * 320 };
   };
-  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy, grid };
+  return { input, acts, reach, tick, walker, px, floorAt, toast, plants, busy, grid, plantAt };
 }
+
+it('compares a plant with the exact hit near the edge of a tilted block face', () => {
+  const { input, floorAt, plantAt } = wide(undefined, { tilt: true });
+  for (const offset of [0.05, -0.05]) {
+    plantAt.mockImplementation(ray => ({ x: 8, y: 3, z: 4, dist: (4 - ray.origin.y) / ray.direction.y + offset }));
+    expect(input.pick(floorAt(5.1))?.x).toBe(offset > 0 ? 5 : 8);
+  }
+});
+
+it.each(['release', 'pointercancel'])('drops unsown seed tops on cancellation via %s', via => {
+  const canvas = new EventTarget();
+  const { input, floorAt, tick, acts } = wide(canvas);
+  input.select('turnip_seed');
+  input.press(floorAt(5.5));
+  input.move(floorAt(6.5));
+  if (via === 'release') input.release(floorAt(6.5), false, true);
+  else canvas.dispatchEvent(new Event('pointercancel'));
+  tick(200);
+  expect(acts.map(([, c]) => c.x)).toEqual([5]);
+});
 
 it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %s drag out of reach walks closer, then acts on arrival', async (tool, kind) => {
   const { input, acts, reach, tick, walker, px } = wide();
@@ -283,13 +319,14 @@ it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %
   input.move({ x: px(14) + 2, y: 320 }); // the same far cell: no second walk
   expect(reach).toHaveLength(1);
   tick(REPEAT_MS + 1);
-  expect(acts).toHaveLength(1); // on the way: the beat waits
+  const near = kind === 'place' ? [5, 6] : [5];
+  expect(acts.map(([, c]) => c.x)).toEqual(near); // only the nearby cells while walking
   walker.walking = false;
   walker.feet = { x: 12, y: 4, z: 4 };
   walker.body = { x: 12.5, y: 4, z: 4.5 };
   tick(REPEAT_MS + 1);
-  expect(acts).toHaveLength(2);
-  expect(acts[1]).toEqual([kind, far]);
+  expect(acts).toHaveLength(near.length + 1);
+  expect(acts[near.length]).toEqual([kind, far]);
   input.release({ x: px(14), y: 320 }, false);
 });
 
@@ -388,7 +425,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
   walker.walking = false;
   walker.feet = { x: 12, y: 4, z: 4 };
   tick(REPEAT_MS + 1);
-  expect(acts).toHaveLength(1); // the pressed block only, nothing on the far cell
+  expect(acts.map(([, c]) => c.x)).toEqual([5, 6]); // nothing on the far cell
 });
 
 /** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
@@ -1080,9 +1117,11 @@ it('TOUCH AIM: a quick slide still draws the line from the pressed cell', () => 
   input.move({ x: px(5), y: 320 });
   tick(200);
   input.move({ x: px(6), y: 320 });
-  expect(acts.map((a) => a[1].x)).toEqual([4, 6]);
+  expect(acts.map((a) => a[1].x)).toEqual([4, 5]);
+  tick(200);
+  expect(acts.map((a) => a[1].x)).toEqual([4, 5, 6]);
   input.release({ x: px(6), y: 320 }, false);
-  expect(acts).toHaveLength(2);
+  expect(acts).toHaveLength(3);
 });
 
 it('TOUCH AIM: a second finger or a cancelled press drops the shown block', () => {

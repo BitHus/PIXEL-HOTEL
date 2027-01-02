@@ -12,6 +12,13 @@ function setup(valid: boolean, placed: boolean) {
 }
 
 describe('dropPiece', () => {
+  it('releasing over the floor never commits the last valid wall preview', async () => {
+    const { placer, toast } = setup(true, true);
+    await dropPiece(placer, 7, false, toast, true);
+    expect(placer.place).not.toHaveBeenCalled();
+    expect(placer.cancel).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledOnce();
+  });
   it('a broken off drag puts the piece back and places nothing', async () => {
     const { placer, toast } = setup(true, true);
     await dropPiece(placer, 7, true, toast);

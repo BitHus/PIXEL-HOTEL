@@ -483,10 +483,12 @@ export function setupBuild3d(h: Build3dHooks) {
     else if (getFurnitureType(placer.typeId!).wall) toast('That goes on a wall: tap a wall you can see.');
   };
 
-  const followTo = (s: Screen): void => {
-    if (!drag) return;
+  const followTo = (s: Screen): boolean => {
+    if (!drag) return false;
     const a = aim(drag.aimAt(s), drag.typeId, placer.hiddenUids());
-    if (a) placer.moveTo(a.p, a.wall);
+    if (!a) return false;
+    placer.moveTo(a.p, a.wall);
+    return true;
   };
 
   return {
@@ -593,8 +595,10 @@ export function setupBuild3d(h: Build3dHooks) {
     },
     release(s: Screen, tap: boolean, cancelled = false) {
       const d = drag;
-      drag = null;
       if (!d) return;
+      // Leaving a wall keeps the last preview in place. Only drop it on a fresh wall hit.
+      const missedWall = !cancelled && d.uid !== null && d.moved && getFurnitureType(d.typeId).wall && !followTo(s);
+      drag = null;
       if (d.view) return h.lookEnd();
       // 24 DEC: the grab box is wider than the piece; a tap on the floor inside it moves the ghost like any other floor tap.
       if (d.on === 'ghost' && !d.moved && tap && !cancelled && placer.active && !onGhost(s)) return tapTo(s);
@@ -603,7 +607,7 @@ export function setupBuild3d(h: Build3dHooks) {
         if (!cancelled && !d.held) selectItem(d.uid);
         return;
       }
-      if (d.uid !== null && d.moved) void dropPiece(placer, d.uid, cancelled, toast);
+      if (d.uid !== null && d.moved) void dropPiece(placer, d.uid, cancelled, toast, missedWall);
     },
     /** A tap that nothing claimed; true = building used it (never walks while building). */
     tap(s: Screen): boolean {

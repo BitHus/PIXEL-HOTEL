@@ -471,12 +471,13 @@ export class BlockLayer3d {
   }
 
   /** The cell (and stack level) of the block under a ray, or null. */
-  pick(ray: THREE.Raycaster): BlockInstance | null {
+  pick(ray: THREE.Raycaster): (BlockInstance & { distance: number }) | null {
     const meshes = [...this.ids.values()].filter((im) => im.mesh.count > 0).map((im) => im.mesh);
     const hit = ray.intersectObjects(meshes, false)[0];
     if (!hit || hit.instanceId === undefined) return null;
     const im = this.ids.get(hit.object.userData.blockKey as string);
-    return im?.items[hit.instanceId] ?? null;
+    const block = im?.items[hit.instanceId];
+    return block ? { ...block, distance: hit.distance } : null;
   }
 
   /** I2 GLOWING BLOCKS SWITCH ON AT DUSK (fx/duskGlow.ts): the glow share now (DUSK_GLOW_DAY by day .. 1 from dusk to dawn). */

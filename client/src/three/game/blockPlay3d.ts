@@ -528,8 +528,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const cellAt = (s: Screen): { c: number; r: number; on: 'block' | 'plant' | 'floor' } | null => {
     const ray = h.rayAt(s);
     const p = plants.pick(ray);
-    if (p) return { ...p, on: 'plant' };
     const b = blocks.pick(ray);
+    if (p && (!b || p.distance <= b.distance)) return { c: p.c, r: p.r, on: 'plant' };
     if (b) return { c: b.c, r: b.r, on: 'block' };
     const g = h.groundPoint(ray);
     return g ? { ...cellOf(g), on: 'floor' } : null;
