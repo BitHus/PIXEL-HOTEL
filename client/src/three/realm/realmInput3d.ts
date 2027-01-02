@@ -9,7 +9,7 @@
 //   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell; FV5: a
 //   seed finger plants a row, one seed per new free top it slides over);
 // - HOLD TO BREAK (owner 1 Jan; replaces the 23 Dec touch aim): with a block in the hand a press on a block shows the ghost (at once);
-//   a short tap places it, sliding early draws a line. Holding still BREAK_AFTER_MS breaks that block like the fist (same beat, drops, sweep)
+//   a short tap places it, sliding early draws a line. Holding past the tap limit breaks that block like the fist (same beat, drops, sweep)
 //   and that press never places. Finger and mouse alike;
 // - the ACTION button (or E / F) acts on THE ONE yellow target in front (shared pickTarget), holding repeats;
 // - LOOK AROUND (24 Dec): a drag that starts where a press does nothing (out of reach, the sky) moves the view; it eases back on a walk;
@@ -30,7 +30,6 @@ import {
   isRoofBlock,
   isPreciousBlock,
   PRECIOUS_HOLD_MS,
-  TAP_MAX_MS,
   isRipe,
   recipeFor,
   kindOf,
@@ -90,7 +89,8 @@ import { bedHighlights } from './cropBed3d.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
 import type { Screen } from '../core/input.ts';
-import { TAP_MOVE_PX } from '../core/mouseFeel.ts';
+import { DEFAULT_TAP } from '../core/mouseFeel.ts';
+import { tapLimits } from '../core/calmControls.ts';
 import { PRECIOUS_LINE_TOAST } from '../game/preciousAsk3d.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { groundDir, isMoveKey, keysDir, type MoveMode, type StickVec, tapWalkOn } from '../core/moveMode.ts';
@@ -116,8 +116,6 @@ export function pressTreeOrNear(hit: Face | null, tree: () => boolean, lantern: 
   return tree() || (hit === null && (lantern() || ring()));
 }
 
-/** A block-in-hand press that rests this long on a block breaks it (the tap limit, as in the rooms); a precious one needs PRECIOUS_HOLD_MS more. */
-export const BREAK_AFTER_MS = TAP_MAX_MS;
 /** A kept target (tapped, or while Action is held) is let go once the avatar walked this far (blocks). */
 const KEEP_MOVE = 0.5;
 /** After the last crop of a row the button waits this long (s) without a press, then it is the hand's again: tapping Punch on never digs up
@@ -286,8 +284,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (on && e.pointerType === 'mouse') hover = { x: e.clientX, y: e.clientY };
   });
   h.canvas.addEventListener('pointerleave', () => (hover = null));
-  h.canvas.addEventListener('pointerdown', () => {
+  // Match core/input's snapshot even when press() is deferred or settings change mid-gesture.
+  let limits = DEFAULT_TAP;
+  h.canvas.addEventListener('pointerdown', (e) => {
     if (held?.kind === 'pending') endHold();
+    limits = tapLimits(e.pointerType);
   }, { capture: true });
   h.canvas.addEventListener('pointercancel', endHold, { capture: true });
 
@@ -906,7 +907,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   const pointerClock = () => h.pointerClock?.() ?? h.clock();
 
   function startRow(hd: Held, at: Screen): void {
-    if (Math.hypot(at.x - hd.anchor.x, at.y - hd.anchor.y) < SLIDE_PX) {
+    if (Math.hypot(at.x - hd.anchor.x, at.y - hd.anchor.y) < Math.max(SLIDE_PX, limits.px)) {
       if (sweepLook(hd.cell) === 'precious') {
         const hit = pick(at);
         if (!hit || realmKey(hit) !== realmKey(hd.cell)) endHold();
@@ -933,7 +934,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     // A stick/key event can arrive before steer() runs in the next frame.
     const walking = steering || (event !== 'frame' && moveInput().m > 0) ||
       (hd.kind === 'pending' && h.walker()?.walking);
-    const early = hd.kind === 'pending' && pointerClock() < hd.at + BREAK_AFTER_MS / 1000;
+    const early = hd.kind === 'pending' && pointerClock() < hd.at + limits.ms / 1000;
     if (event === 'release' || event === 'cancel') {
       endHold();
       if (event === 'release' && tap && early && !walking) run('place', hd.face, false);
@@ -1247,7 +1248,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     move(at: Screen): void {
       if (advanceHold('slide', at)) return;
       if (press && !press.acted && !held) {
-        if (!press.look && Math.hypot(at.x - press.at.x, at.y - press.at.y) < TAP_MOVE_PX) return;
+        if (!press.look && Math.hypot(at.x - press.at.x, at.y - press.at.y) < limits.px) return;
         const was = press.look ?? press.at;
         press.look = at;
         return h.camera.pan(at.x - was.x, at.y - was.y);
