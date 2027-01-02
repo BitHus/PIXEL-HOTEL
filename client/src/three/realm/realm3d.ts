@@ -1893,6 +1893,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     // Crop picks must never enter the delayed mining queue or walk-retry onto an empty host.
     harvest: {
       now: () => apiNow(),
+      ready: () => hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) === 0,
       pick: cell => actNow('punch', cell, null, false, false),
     },
     shovel: () => kit.shovel,

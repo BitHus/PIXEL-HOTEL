@@ -392,7 +392,7 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
 });
 
 /** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
-function sweepRow(ground: number[], durable = false) {
+function sweepRow(ground: number[], { durable = false, impact, ready = () => true }: { durable?: boolean; impact?: Promise<void>; ready?: () => boolean } = {}) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -428,7 +428,11 @@ function sweepRow(ground: number[], durable = false) {
     moveMode: () => 'both', stick: () => stick, camera: { camera, toCamera: () => new Vector3(0, 1, 0),
       pan: () => hits.push('camera'), panEnd() {} },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
-    harvest: { now: () => 5, pick: async (c: RealmCell) => { picks.push(`${c.x}`); delete plants[`${c.x},${c.y},${c.z}`]; } },
+    harvest: { now: () => 5, ready, pick: async (c: RealmCell) => {
+      picks.push(`${c.x}`);
+      if (impact) await impact;
+      delete plants[`${c.x},${c.y},${c.z}`];
+    } },
     act: async (_kind: string, c: RealmCell) => { actions.push(_kind); hits.push(`act ${c.x}`); return null; },
     // One beat breaks a block or picks a ripe crop (the API's punch).
     sweepHit: async (c: RealmCell) => {
@@ -587,7 +591,7 @@ it.each(blockPresses.flatMap(([calm, pointer, hold, moves]) =>
   try {
     setCalm(calm);
     vi.useFakeTimers();
-    const r = sweepRow([], outcome === 'repeat');
+    const r = sweepRow([], { durable: outcome === 'repeat' });
     const start = { x: r.px(outcome === 'camera' ? 14 : 5), y: 320 };
     const end = { ...start, x: start.x + px };
     r.input.select('stone');
@@ -837,6 +841,49 @@ it('walking while holding over a harvested crop leaves its block intact and allo
   tick(REPEAT_MS + 1);
   expect(hits).toEqual(['5']);
   input.release(next, false);
+});
+
+it.each(['ripe', 'gone', 'replanted', 'tool change', 'reset', 'same cell', 'action'])('keeps a second harvest tap through impact only for the original bed (%s)', async state => {
+  let finish!: () => void;
+  const impact = new Promise<void>(resolve => { finish = resolve; });
+  const { input, hits, picks, tick, px, ripe, plants } = sweepRow([], { impact });
+  ripe(4);
+  ripe(5);
+  for (const x of [4, 5]) {
+    if (x === 5 && state === 'action') {
+      input.action(true);
+      input.action(false);
+      continue;
+    }
+    const point = { x: px(state === 'same cell' ? 4 : x), y: 320 };
+    input.press(point);
+    input.release(point, true);
+  }
+  expect(picks).toEqual(['4']);
+  if (state === 'gone') delete plants['5,3,4'];
+  if (state === 'replanted') plants['5,3,4']!.plantedAt = 2;
+  if (state === 'tool change') input.select('turnip_seed');
+  if (state === 'reset') input.reset();
+  finish();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  expect(picks).toEqual(state === 'ripe' || state === 'action' ? ['4', '5'] : ['4']);
+  expect(hits).toEqual([]);
+});
+
+it('waits out the punch cooldown even if the previous harvest already finished', () => {
+  const ready = vi.fn(() => false);
+  const { input, picks, tick, px, ripe } = sweepRow([], { ready });
+  ripe(5);
+  const point = { x: px(5), y: 320 };
+  input.press(point);
+  input.release(point, true);
+  tick(20);
+  expect(picks).toEqual([]);
+  ready.mockReturnValue(true);
+  tick(REPEAT_MS);
+  expect(picks).toEqual(['5']);
 });
 
 it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
@@ -1104,6 +1151,10 @@ it('KNOPPEN 27 DEC: with the rod in the hand the button says Fish, casts on near
   tick(16);
   expect(label.mock.lastCall?.slice(0, 2)).toEqual(['Fish', true]);
   input.action(true);
+  expect(tap).toHaveBeenCalledOnce();
+  tick(REPEAT_MS + 1);
+  tick(REPEAT_MS + 1);
+  input.action(false);
   expect(actions).toEqual([]);
   expect(tap).toHaveBeenCalledOnce();
 });

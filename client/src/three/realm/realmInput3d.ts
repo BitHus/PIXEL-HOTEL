@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import {
   baseCell,
   BLOCK_HIT_COOLDOWN_MS,
+  HIT_QUEUE_MAX,
   breakable,
   feetCell,
   getBlockType,
@@ -165,7 +166,7 @@ export interface RealmInputHooks {
   reachFor?(kind: 'place' | 'plant', cell: RealmCell, face: Face | null): Promise<RealmResult | null>;
   /** GP3-5 TOOL SWEEPS: the cells behind a punch target that the same swing also hits (shared realmSweepPreview); absent = none. */
   sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
-  harvest?: { now(): number | null; pick(cell: RealmCell): Promise<unknown> };
+  harvest?: { now(): number | null; ready?(): boolean; pick(cell: RealmCell): Promise<unknown> };
   shovel?(): ToolKit['shovel'];
   flowsAt?(x: number, y: number, z: number): boolean;
   /** GP3-5: the side hosts a wide-hoe seed tap would try (the dotted ghost). */
@@ -523,6 +524,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   // away, changes tool or chooses a different target. A held press cannot advance the pass.
   let picking: ReturnType<typeof ripeBed> = null;
   let pickingBusy = false;
+  const pendingPicks: { host: RealmCell | null; patch: NonNullable<ReturnType<typeof ripeBed>> }[] = [];
   /** The button's last press with seeds in hand was a punch (the guide's block, a ripe crop). */
   let seedPunched = false;
   let pickedAt = 0;
@@ -554,12 +556,27 @@ export function createRealmInput3d(h: RealmInputHooks) {
     pickedAt = h.clock();
     held = kept = null;
     actionHeld = false;
-    if (pickingBusy || h.busy()) return true;
     const next = picking.next(realm.plants, b, at, h.bonus());
     if (!next || realmKey(next) !== realmKey(host)) return true;
-    pickingBusy = true;
-    void h.harvest.pick(host).finally(() => { pickingBusy = false; });
+    // A tap names one plant. The Harvest button advances through the original bed after impact.
+    if (pendingPicks.length < HIT_QUEUE_MAX) pendingPicks.push({ host: direct ? host : null, patch: picking });
+    drainPicks();
     return true;
+  }
+
+  // Keep taps separate from mining. Recheck ripeness, planting time and reach before each punch.
+  function drainPicks(): void {
+    if (!pendingPicks.length || pickingBusy || h.busy() || !h.harvest || h.harvest.ready?.() === false) return;
+    const b = body(), realm = h.realm(), at = h.harvest.now();
+    if (!b || !realm || at == null) return;
+    while (pendingPicks.length) {
+      const { host, patch } = pendingPicks.shift()!;
+      const next = patch.next(realm.plants, b, at, h.bonus());
+      if (!next || (host && realmKey(next) !== realmKey(host))) continue;
+      pickingBusy = true;
+      void h.harvest.pick(next).finally(() => { pickingBusy = false; });
+      return;
+    }
   }
 
   function run(kind: 'punch' | 'place' | 'plant', hit: Face, quiet: boolean): void {
@@ -1179,6 +1196,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     pick: (at: Screen) => pick(at),
     select(id: string | null): void {
       if (tool !== id) {
+        pendingPicks.length = 0;
         seedRow.length = 0;
         picking = null;
         bed = null;
@@ -1196,6 +1214,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       endHold();
     },
     reset(): void {
+      pendingPicks.length = 0;
       seedRow.length = 0;
       hints.hide();
       markNext([]);
@@ -1418,6 +1437,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       steer(dt);
       airPlace();
       advanceHold('frame');
+      drainPicks();
       repeat();
       endPicking();
       const t = showGhost();
