@@ -203,6 +203,8 @@ describe('gems in a run through the GameAPI', () => {
     await api.dungeonResume();
     const found = (await api.dungeonAdvance(100))!.finds!;
     expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS);
+    api.state = { ...api.state, run: { ...api.state.run!, status: 'exit_choice' } }; // it opens once the run is over
+    expect((await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!.result?.status).toBe('left');
     const [o] = await api.openFinds(found.map((f) => f.id));
     const gems = o!.loot.filter((l) => l.item === GEMS_GAIN_ID).reduce((a, l) => a + l.qty, 0);
     expect(gems).toBeGreaterThanOrEqual(GEMS.chest.min * GEM_DROP_MULT);

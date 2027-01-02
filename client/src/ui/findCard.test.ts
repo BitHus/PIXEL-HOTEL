@@ -1,7 +1,7 @@
 import { type ClosedFind, containerSheet, findStacks, type GrantedSurprise, type Inventory } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { inventoryEntries } from '../three/game/inventoryModel3d.ts';
-import { findIconUrl, findOdds, hadBefore } from './findCard.ts';
+import { findIconUrl, findOdds, hadBefore, openable } from './findCard.ts';
 
 const finds: ClosedFind[] = [
   { id: 4, source: 'mine_pouch', tier: 'bronze', roll: 1 },
@@ -35,6 +35,11 @@ describe('the card of a closed find', () => {
     const o = (seenBefore: string[]): GrantedSurprise => ({ loot: [{ item: 'coal', qty: 1, kind: 'floor' }], seenBefore, ownedBefore: [] }) as unknown as GrantedSurprise;
     expect(hadBefore([o([]), o(['coal'])]).seen('coal')).toBe(false);
     expect(hadBefore([o(['coal'])]).seen('coal')).toBe(true);
+  });
+
+  it('a run holds only its own finds of a stack', () => {
+    expect(openable(pouches, new Set([6]))).toEqual([4]);
+    expect(openable(pouches, new Set([4, 6]))).toEqual([]);
   });
 
   it('closed finds are stacks in the bag that never stand on the hotbar', () => {

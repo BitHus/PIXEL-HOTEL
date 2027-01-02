@@ -406,7 +406,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   function showCard(id: string): void {
-    if (id.startsWith('find:')) return lookInside(id);
+    if (id.startsWith('find:')) return void lookInside(id);
     const pair = cardPair(id, foundMixes, inv.materials);
     if (!pair) return openItemCard(h.ui, id);
     const pinned = adjacent(inv, pair.a, pair.b);
@@ -429,7 +429,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   // SAVE 95 POUCHES AND CHESTS IN THE BAG (shared closedFinds.ts, ui/findCard.ts): closed until you open them, here or out of the run bag.
   let finds: readonly ClosedFind[] = [];
   let wardrobe: Readonly<Record<string, number>> = {};
-  function lookInside(key: string): void {
+  async function lookInside(key: string): Promise<void> {
+    const held = new Set((await api.getRun())?.run.heldFinds); // the run stands still behind the card
     toast.clear?.(); // its 'in your bag' line has an Open button too
     openFindCard({
       ui: h.ui,
@@ -439,6 +440,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         await refresh();
         return opened;
       },
+      held: () => held,
       owned: () => new Set(Object.keys(wardrobe).filter((id) => (wardrobe[id] ?? 0) > 0)),
       nameOf: (id) => (id === GEMS_GAIN_ID ? 'Gems' : itemName(id)),
       iconOf: (id) => (id === GEMS_GAIN_ID ? pixelIconUrl('payGem') : anyItemIconUrl(id)),
@@ -449,7 +451,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   setRunBagExtra((close) => {
     const stacks = findStacks(finds);
     if (stacks.length === 0) return null;
-    return textButton(`Pouches and chests: ${finds.length} (safe)`, () => { close(); lookInside(stacks[0]!.key); });
+    return textButton(`Pouches and chests: ${finds.length}${run()?.place === 'crypt' ? '' : ' (safe)'}`, () => { close(); void lookInside(stacks[0]!.key); });
   });
   /** The dot on the Bag button: a find you have not had the bag open for (this device). */
   const FINDS_SEEN_KEY = 'findsSeen';
@@ -931,7 +933,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       const best = findStacks(got)[0];
       if (!best) return;
       const more = got.length > 1 ? ` and ${got.length - 1} more` : '';
-      toast([{ name: best.name, rank: SURPRISE_TIER_RANK[best.tier], icon: findIconUrl(best) }, `${more}: in your bag.`], { label: 'Open', topic: 'find', guarded: true, run: () => lookInside(best.key) });
+      toast([{ name: best.name, rank: SURPRISE_TIER_RANK[best.tier], icon: findIconUrl(best) }, `${more}: in your bag.`], { label: run()?.place === 'crypt' ? 'Look' : 'Open', topic: 'find', guarded: true, run: () => void lookInside(best.key) });
     },
     /** The block or seed in the hand (null = none). */
     /** A purchase uses the same slot moves and tool selection as a tap in the bag. */

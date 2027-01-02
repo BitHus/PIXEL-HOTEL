@@ -118,7 +118,7 @@ describe('run chest (surprise ladder V4)', () => {
 });
 
 describe('a floor chest (SAVE 95)', () => {
-  it('goes closed into the bag in the save of that step; giving up at once and a reload leave it there, and it opens once', async () => {
+  it('goes closed into the bag in the save of that step; a reload and a fall leave it there, and it opens once', async () => {
     const at = blockCenter(3, 3);
     const { api, storage } = open(stateWith(100, { run: handRun({ chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: at.x, y: at.y }] }) }));
     await api.dungeonResume();
@@ -130,10 +130,11 @@ describe('a floor chest (SAVE 95)', () => {
     expect((await mid.getPlayer()).closedFinds).toEqual(closed);
     await mid.dungeonResume();
     expect((await mid.dungeonAdvance(500))!.finds).toBeUndefined(); // it is gone from the floor
-    const end = (await mid.dungeonInput({ t: 'abandon' }))!;
+    mid.state = { ...mid.state, run: { ...mid.state.run!, enemies: [enemyAt(1, at.x + 30, at.y, 'skeleton', 99)], player: { ...mid.state.run!.player, hp: 1 } } };
+    const end = (await mid.dungeonAdvance(3000))!; // an Abandon leaves it behind: findsAbandon.test.ts
     expect(end.result).toMatchObject({ status: 'dead', lost: { slots: [], gold: 0 } });
     const home = LocalGameAPI.open(storage, clock, seededRng(2)).api;
-    expect((await home.getPlayer()).closedFinds).toEqual(closed);
+    expect((await home.getPlayer()).closedFinds![0]).toEqual(closed[0]);
     const [o] = await home.openFinds([closed[0]!.id]);
     expect(o!.loot.reduce((a, l) => a + l.qty, 0)).toBe(closed[0]!.loot!.reduce((a, l) => a + l.qty, 0));
     expect(await home.openFinds([closed[0]!.id])).toEqual([]);

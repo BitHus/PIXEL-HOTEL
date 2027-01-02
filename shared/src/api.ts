@@ -619,7 +619,7 @@ export interface GameAPI extends RealmGameAPI {
   // ---------- Step 9: the dungeon, crafting, the Blacksmith ----------
   /** The run in progress, or null. */
   getRun(): Promise<RunView | null>;
-  /** Starts a run: pays the 10 gold key (free under 10 gold) and packs the lunch box (at most 3
+  /** Starts a run: pays the 10 gem key (free under 10 gems, but null while closed finds wait to be opened: bank.ts cryptKey) and packs the lunch box (at most 3
    *  food items from the bag, step 9b). Null if a run is already going. RT2: opts.daily = TODAY'S CRYPT (that day's seed and twist,
    *  the same for everyone; null while DAILY_CRYPT_ENABLED is off). opts.tier = CRYPT TIERS (1 to 5, a harder crypt; honoured only while
    *  that tier is open, cryptTiers.ts cryptTierOpen, else an ordinary run; never with daily). */
@@ -721,7 +721,7 @@ export interface GameAPI extends RealmGameAPI {
   /** The event chest beside the Midwinter stall (events/midwinterChest.ts): opens it once your three tasks are done; paid in the same step. Null = not there. */
   openMidwinterChest(): Promise<GrantedSurprise | null>;
   /** SAVE 95: opens closed pouches and chests from the bag (Player.closedFinds ids), in order; each one is taken out and paid in one ledger change.
-   *  What came out per find; an id that is not there (opened already) is skipped. */
+   *  What came out per find; an id that is not there (opened already) or that the crypt run going on still holds (DungeonRun.heldFinds) is skipped. */
   openFinds(ids: number[]): Promise<OpenedFind[]>;
   /** V8: opens a waiting thanks pouch or evening chest (in the tavern only); its things are paid through the ledger in the same step. Null = not there, opened already, or away. */
   openTavernGift(id: number): Promise<GrantedSurprise | null>;

@@ -1150,6 +1150,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const wearables = player ? newCryptWearables(entryPlayer, player) : [];
     const trophy = player && skullTrophyHint(result.banked, player.materials);
     if (trophy) notes.push(trophy);
+    const left = abandoned ? run?.heldFinds?.length ?? 0 : 0;
+    if (left > 0) notes.push(left === 1 ? 'The chest you picked up stayed behind.' : `The ${left} chests you picked up stayed behind.`);
     if (chest) notes.push(`Run chest: ${TIER_WORD[chest.tier]}${chest.extra ? ', with extra for opening every cache' : ''}. It is in your bag.`);
     // TESTER 19 DEC LIVE L5: an Abandon ends the run as a death (shared step die), so the HUD behind the card read 'hp 0 / 36' as if
     // you died; the run HUD goes before the card on an Abandon.

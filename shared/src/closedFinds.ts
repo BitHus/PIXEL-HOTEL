@@ -56,13 +56,13 @@ export function bagFind(state: GameState, s: { source: SurpriseSourceId; tier: S
   return { state: next, find: next.player.closedFinds!.at(-1)! };
 }
 
-/** Opens closed finds from the bag, in this order. An id that is not there (opened already) is skipped: nothing is paid for it. */
+/** Opens closed finds from the bag, in this order. An id that is not there (opened already) or that the crypt run going on still holds is skipped. */
 export function openFinds(state: GameState, ids: readonly number[], at: number): { state: GameState; opened: OpenedFind[] } {
   let s = state;
   const opened: OpenedFind[] = [];
   for (const id of ids) {
     const f = s.player.closedFinds?.find((x) => x.id === id);
-    if (!f || !known(f)) continue;
+    if (!f || !known(f) || state.run?.heldFinds?.includes(id)) continue;
     const g = plainChest(f.source)
       ? openPlain(s, f, at)
       : payOpening(s, { source: f.source as SurpriseSourceId, tier: f.tier, first: f.first === true, extraFloorRoll: f.extra === true }, seededRng(f.roll), at, id);
@@ -72,6 +72,13 @@ export function openFinds(state: GameState, ids: readonly number[], at: number):
   }
   return { state: s, opened };
 }
+
+/** Closed finds the player could open now (what a newer build left in the save does not count). */
+export const hasFindsToOpen = (state: Pick<GameState, 'player' | 'run'>): boolean => (state.player.closedFinds ?? []).some((f) => known(f) && !state.run?.heldFinds?.includes(f.id));
+
+/** The crypt run holds what it just put in the bag: an Abandon leaves it behind. The mine has no Abandon: its finds are yours at once. */
+export const holdFinds = (run: DungeonRun, finds: readonly ClosedFind[]): DungeonRun =>
+  run.place === 'crypt' && finds.length > 0 ? { ...run, heldFinds: [...(run.heldFinds ?? []), ...finds.map((f) => f.id)] } : run;
 
 /** Equal closed finds as one thing in the bag: same source and tier, and the same contents (the first ever, one roll more). */
 export interface FindStack {

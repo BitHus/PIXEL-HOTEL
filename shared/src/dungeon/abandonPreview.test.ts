@@ -27,4 +27,6 @@ it('never warns of loss for an empty or fully protected bag', () => {
   run.bag.slots = [{ kind: 'material', id: 'bone', qty: 1 }];
   run.caches = { floor: 1, total: 1, opened: 1, kept: [{ item: 'bone', qty: 1 }] };
   expect(abandonPreviewLine(run)).toBe('You lose nothing. You keep 1 item.');
+  expect(abandonPreviewLine({ ...run, heldFinds: [4] })).toBe('You lose the chest you picked up. You keep 1 item.');
+  expect(abandonPreviewLine({ ...run, heldFinds: [4, 5] })).toBe('You lose the 2 chests you picked up. You keep 1 item.');
 });

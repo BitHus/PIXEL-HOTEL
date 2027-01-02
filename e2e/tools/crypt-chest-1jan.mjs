@@ -1,8 +1,8 @@
 // DEV: a crypt floor chest goes closed into the bag (SAVE 95), stays after a fall and opens at home.
-// Usage: PORT=5722 W=360 H=780 OUT=<dir> node e2e/tools/crypt-chest-1jan.mjs
+// END=abandon: the chests of the run stay behind instead. Usage: PORT=5722 END=fall W=360 H=780 OUT=<dir> node e2e/tools/crypt-chest-1jan.mjs
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-const { PORT = '5722', OUT = 'test-results/crypt-chest', W = '360', H = '780' } = process.env;
+const { PORT = '5722', OUT = 'test-results/crypt-chest', W = '360', H = '780', END = 'fall' } = process.env;
 mkdirSync(OUT, { recursive: true });
 const phone = +W < 700;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -35,6 +35,7 @@ await page.evaluate(async () => {
     const x = (c + 0.5) * 32, y = (r + 0.5) * 32, d = Math.hypot(x - p.x, y - p.y);
     if (m.blocks[r * m.cols + c] === 'floor' && d > 60 && d < 110 && free.every((f) => Math.hypot(f.x - x, f.y - y) > 60)) free.push({ x, y });
   }
+  window.__foe = run.enemies[0];
   run.enemies = [];
   delete run.packs;
   run.chests = free.slice(0, 2).map((f, i) => ({ id: 901 + i, kind: i ? 'golden' : 'wooden', mimic: false, opened: false, ...f }));
@@ -71,11 +72,19 @@ await page.locator('.run-finds:visible').first().click({ timeout: 8000 });
 await page.waitForTimeout(400);
 await shot('5-card');
 await page.keyboard.press('Escape');
-await page.evaluate(() => { const { api } = window.__ph3d; api.state = { ...api.state, run: { ...api.state.run, lastHitBy: 'skeleton', floor: 2, player: { ...api.state.run.player, hp: 1 } } }; return api.dungeonInput({ t: 'abandon' }); });
+if (END === 'abandon') {
+  await page.locator('.run-abandon:visible').first().click({ timeout: 8000 });
+  await page.waitForTimeout(500);
+  await shot('5b-abandon');
+  await page.locator('.confirm-panel button:has-text("Abandon")').last().click({ timeout: 8000 });
+} else
+  await page.evaluate(() => { const { api } = window.__ph3d; const p = api.state.run.player; api.state = { ...api.state, run: { ...api.state.run, enemies: [{ ...window.__foe, x: p.x + 24, y: p.y, attackMin: 99, attackMax: 99, damage: 99, asleep: false }], player: { ...p, hp: 1 } } }; });
+await page.waitForFunction(() => !window.__ph3d.api.state.run, null, { timeout: 60000 });
 await page.waitForTimeout(3500);
 await shot('6-fell');
 await boot();
-console.log('after fall + reload', await finds());
+console.log(`after ${END} + reload`, await finds());
+if (END === 'abandon') { await browser.close(); process.exit(0); }
 await page.locator('.hotbar-bag').first()[phone ? 'tap' : 'click']();
 await page.waitForTimeout(900);
 await shot('7-bag');

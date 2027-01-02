@@ -790,6 +790,9 @@ export interface DungeonRun {
   lastHitBy: string | null;
   /** The player gave the run up (Abandon): it ends like a defeat, but on floor 1 it pays no run chest (runChest.ts). */
   abandoned?: true;
+  /** SAVE 95: the closed finds (Player.closedFinds ids) picked up in this crypt run. They are the player's once it ends, also by a fall; until then
+   *  they stay shut, and an Abandon leaves them behind (bank.ts finishRun). Missing = none. */
+  heldFinds?: number[];
   status: RunStatus;
   /** Run time in ms (whole ticks). */
   timeMs: number;

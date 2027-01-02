@@ -35,11 +35,12 @@ function previewParts(p: FallPreview): { keep: string; lose: string } {
   return { keep, lose };
 }
 
-/** Abandon counts as a fall. The remaining lunch is lost separately from the loot. */
+/** Abandon counts as a fall, and it also leaves the closed chests of this run behind. The remaining lunch is lost separately from the loot. */
 export function abandonPreviewLine(run: DungeonRun): string {
   const { keep, lose } = previewParts(fallPreview(run));
   const meals = run.player.food.length;
-  const loss = [lose, meals ? `${meals} packed ${meals === 1 ? 'meal' : 'meals'}` : ''].filter(Boolean).join(' plus ');
+  const chests = run.heldFinds?.length ?? 0;
+  const loss = [lose, meals ? `${meals} packed ${meals === 1 ? 'meal' : 'meals'}` : '', chests ? `the ${chests === 1 ? 'chest' : `${chests} chests`} you picked up` : ''].filter(Boolean).join(' plus ');
   return `You lose ${loss || 'nothing'}.${keep ? ` You keep ${keep}.` : ''}`;
 }
 

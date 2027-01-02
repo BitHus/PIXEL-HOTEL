@@ -6,6 +6,8 @@ import {
   gainsFromRunEvents,
   bagRunFinds,
   bagRunChest,
+  cryptKey,
+  holdFinds,
   DUNGEON_HINT,
   RECIPES,
   RUN_SAVE_EVERY_MS,
@@ -104,6 +106,7 @@ export const dungeonApi = {
   async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = [], opts: { daily?: boolean; tier?: number } = {}): Promise<DungeonRun | null> {
     if (h.state.run) return null;
     if (toolProblem(h.state.player, 'weapon')) return null; // SAVE 72: the sword in the hand (only while HAND_REQUIRED is on)
+    if (cryptKey(h.state) === 'open_first') return null; // the door says so (dailyCryptCard.ts)
     // RT2 TODAY'S CRYPT: that day's seed and twist (null while the kill switch is off); never the L7 trial (the same floors for everyone).
     const r = opts.daily
       ? startDailyRun(h.state, h.now(), lunch)
@@ -222,10 +225,11 @@ export const dungeonApi = {
    * `stored`: null, and nothing happened, when this step of a going run picked something up and could not be written. An end that could not be
    * written stays in memory: on the device the run is still going, with its finds, until a later save brings the end.
    */
-  applyRun(h: LocalGameAPI, next: DungeonRun, stored = false): RunUpdate | null {
+  applyRun(h: LocalGameAPI, stepped: DungeonRun, stored = false): RunUpdate | null {
     // SAVE 95: picked up pouches and the mine chest go first, closed into the bag at home (the commit below keeps them with the run).
     const before = h.state.player;
-    const pouches = bagRunFinds(h.state, next, h.rng, h.now());
+    const pouches = bagRunFinds(h.state, stepped, h.rng, h.now());
+    const next = holdFinds(stepped, pouches.finds);
     if (next.status === 'left' || next.status === 'dead') {
       const banked0 = finishRun({ ...pouches.state, run: null }, next, h.now());
       if (!banked0) {

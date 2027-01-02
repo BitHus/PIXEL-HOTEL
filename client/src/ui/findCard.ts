@@ -18,6 +18,8 @@ export interface FindCardHooks {
   stacks(): readonly FindStack[];
   /** Opens these through the GameAPI and brings the bag up to date; empty = refused (they are still in the bag). */
   open(ids: number[]): Promise<readonly OpenedFind[]>;
+  /** Finds the crypt run going on still holds: they open when it is over. */
+  held(): ReadonlySet<number>;
   /** Clothing ids the player owns (a diamond gives a piece you still miss). */
   owned(): ReadonlySet<string>;
   nameOf(id: string): string;
@@ -41,6 +43,9 @@ export function hadBefore(opened: readonly OpenedFind[]) {
   const first = (id: string): OpenedFind | undefined => opened.find((o) => o.loot.some((l) => l.item === id));
   return { seen: (id: string): boolean => first(id)?.seenBefore.includes(id) ?? true, owned: (id: string): boolean => first(id)?.ownedBefore.includes(id) ?? false };
 }
+
+/** The ids of a stack that can be opened now. Pure. */
+export const openable = (s: FindStack, held: ReadonlySet<number>): number[] => s.ids.filter((id) => !held.has(id));
 
 const SHAKE_MS = 420;
 let closeOpen: (() => void) | null = null;
@@ -110,12 +115,14 @@ export function openFindCard(h: FindCardHooks, key: string): void {
     box.classList.remove('fc-opened');
     pic.src = findIconUrl(s);
     const n = s.ids.length;
+    const can = openable(s, h.held());
     const list = el('ul', 'sc-list');
     for (const r of findOdds(s, h.owned(), h.nameOf)) list.append(row(r.id, r.name, r.rank, r.color, el('span', 'sc-many', r.qty === '1' ? '' : r.qty), el('span', 'sc-qty', r.chance)));
     const note = s.first ? 'Your first one always holds the same things.' : 'Chance to be inside';
-    show(s.name, s.tier, [el('div', 'sc-note fc-note', n > 1 ? `${n} in your bag. ${note}` : note), list], [
-      ...(n > 1 ? [textButton(`Open all ${n}`, () => void openNow(s, s.ids), 'sc-btn')] : []),
-      textButton('Open', () => void openNow(s, s.ids.slice(0, 1)), 'primary fc-main'),
+    const shut = el('div', 'sc-note fc-note', 'Opens when this run is over. Abandon, and it stays behind.');
+    show(s.name, s.tier, [...(can.length === 0 ? [shut] : []), el('div', 'sc-note fc-note', n > 1 ? `${n} in your bag. ${note}` : note), list], can.length === 0 ? [textButton('Close', close, 'primary fc-main')] : [
+      ...(can.length > 1 ? [textButton(`Open all ${can.length}`, () => void openNow(s, can), 'sc-btn')] : []),
+      textButton('Open', () => void openNow(s, can.slice(0, 1)), 'primary fc-main'),
     ]);
   };
 
@@ -148,7 +155,7 @@ export function openFindCard(h: FindCardHooks, key: string): void {
     });
     const before = opened[0]!.ownedBefore;
     const set = s.source && setLine(s.source.theme, (id) => before.includes(id), loot);
-    const rest = h.stacks();
+    const rest = h.stacks().map((o) => ({ ...o, ids: openable(o, h.held()) })).filter((o) => o.ids.length > 0);
     const same = rest.find((o) => o.key === s.key);
     const next = same ?? rest[0];
     show(opened.length > 1 ? `${opened.length} opened` : s.name, s.tier, [el('div', 'sc-note fc-note', set ? `In your bag now. ${set}` : 'In your bag now.'), list], [
