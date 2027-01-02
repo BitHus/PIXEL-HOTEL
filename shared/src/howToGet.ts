@@ -10,7 +10,7 @@ import { SPLICE_SEEDS } from './spliceData.ts';
 import { getStyle, stylePrice } from './styles.ts';
 import type { StyleKind } from './types.ts';
 
-const bought = (gems: number): string => `Buy it at Castle Square, ${gems} gems`;
+const bought = (gems: number): string => `Buy it at Castle Square, ${gems} ${gems === 1 ? 'gem' : 'gems'}`;
 const MADE = 'Make it in the Workshop';
 
 export function howToGet(typeId: string): string {

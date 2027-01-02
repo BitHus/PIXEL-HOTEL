@@ -1,0 +1,1 @@
+- 2 Jan (local). Frawg is never there twice any more. The fishmonger's grub and shrimp bring clearly more rare fish again (with your first rod about 1.5 and 2 times as many), gems from a boss fall as money, and one gem is '1 gem'.

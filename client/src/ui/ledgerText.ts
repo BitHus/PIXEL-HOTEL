@@ -1,5 +1,6 @@
 // THE CELLAR LEDGER's lines (pure, tested): what ripens on the keg racks, what comes first, the beds and who waits upstairs.
 // Drawn on the wall by three/tavern/ledgerBoard3d.ts and as a card by ledgerPanel.ts.
+import { moneyText } from './moneyWord.ts';
 import { brewFans, cellarPartyLine, getMaterialType, plantList, type Bonuses, type Cask, type CaskCap, type CaskTier, type MaterialId, type Room, type SeenMap, type TavernView } from '@pixel-hotel/shared';
 import { cookTimeText } from './cookingPanel.ts';
 import { caskChoice, tierLabel } from './caskText.ts';
@@ -40,7 +41,7 @@ export function cellarLedger(casks: readonly Cask[], caps: Readonly<Record<numbe
   const rows = casks.map((c): LedgerRow => {
     const cap = caps[c.rackUid] ?? 'vintage';
     const { now: current, later } = caskChoice(c, now, cap, skills);
-    const value = `${current.each * c.mugs} gems now` + (later ? ` · ${later.each * c.mugs} ${later.tier}` : '');
+    const value = `${moneyText(current.each * c.mugs)} now` + (later ? ` · ${later.each * c.mugs} ${later.tier}` : '');
     const packed = bagItems.some(i => i.uid === c.rackUid);
     const upstairs = !packed && cellarItems !== undefined && !cellarItems.some(i => i.uid === c.rackUid);
     return { rackUid: c.rackUid, upstairs, packed, slot: c.slot, drink: c.drink, mugs: c.mugs, tier: current.tier, best: !later,

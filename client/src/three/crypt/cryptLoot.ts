@@ -5,15 +5,19 @@ import type { groundDrops, Reward } from '../fx/groundDrops3d.ts';
 type Loot = Pick<DungeonRun, 'bag' | 'banked'>;
 
 /** Draw the direct part of a chest, boss or rock reward once. The rest already has run.drops. */
-export function showPaidLoot(spawn: ReturnType<typeof groundDrops>['spawn'], events: DungeonRun['events']): void {
+export function showPaidLoot(spawn: ReturnType<typeof groundDrops>['spawn'], money: (x: number, z: number, qty: number) => void, events: DungeonRun['events']): void {
   const piles = new Map<string, { x: number; z: number; items: Reward[] }>();
   for (const e of events) {
     if ((e.t !== 'loot' && e.t !== 'gem_pickup') || !e.visualAt) continue;
     const { x, y } = e.visualAt;
+    if (e.t === 'gem_pickup') {
+      money(x / DUNGEON_BLOCK, y / DUNGEON_BLOCK, e.qty); // money, never the item 'gem' (the rough jewel)
+      continue;
+    }
     const key = `${x},${y}`;
     let pile = piles.get(key);
     if (!pile) piles.set(key, pile = { x: x / DUNGEON_BLOCK, z: y / DUNGEON_BLOCK, items: [] });
-    pile.items.push(e.t === 'loot' ? { itemId: e.item, qty: e.qty, ...(e.rank ? { rank: e.rank } : {}) } : { itemId: 'gem', qty: e.qty });
+    pile.items.push({ itemId: e.item, qty: e.qty, ...(e.rank ? { rank: e.rank } : {}) });
   }
   for (const { x, z, items } of piles.values()) spawn(items, { x, y: 0, z });
 }

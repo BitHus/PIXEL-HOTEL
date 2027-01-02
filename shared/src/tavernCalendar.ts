@@ -114,7 +114,7 @@ export function weeklyRoundUp(state: Pick<GameState, 'ledger' | 'quests'> & Part
   const now = `This week guests crave ${nameOf(thisCravings.drink)} + ${thisCravings.taste ? `something ${thisCravings.taste}` : nameOf(thisCravings.dish)}.`;
   const line =
     tablesPaid > 0
-      ? `Last week: ${tablesPaid} ${tablesPaid === 1 ? 'table' : 'tables'} paid${coins > 0 ? `, ${coins} gems` : ''}. ${now}`
+      ? `Last week: ${tablesPaid} ${tablesPaid === 1 ? 'table' : 'tables'} paid${coins > 0 ? `, ${coins} ${coins === 1 ? 'gem' : 'gems'}` : ''}. ${now}`
       : `A quiet week last week. ${now}`;
   return { week: thisWeek - 1, tablesPaid, coins, lastCravings, thisCravings, line };
 }

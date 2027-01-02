@@ -16,6 +16,10 @@ export const FROG_SET_OFF = 2.2;
 /** The spots beside you he tries first. */
 const SIDES = [[1.1, 0.6], [-1.1, 0.6], [1.1, -0.8], [-1.1, -0.8], [0, 1.3]] as const;
 
+/** He hops behind you here on his tour: the frog that sits beside you (guideFrog3d.ts) then stays away, there is only one Frawg. Pure. */
+export const frogFollows = (along: boolean, place: string | null): boolean =>
+  along && (place === 'square' || place === 'park' || place === 'garden' || place === 'world');
+
 /** Where his next hop goes: null = he stays. Pure. */
 export function followHop(at: TrailPoint, trail: readonly TrailPoint[], me: TrailPoint): TrailPoint | null {
   if (Math.hypot(me.x - at.x, me.z - at.z) < FROG_SET_OFF) return null;

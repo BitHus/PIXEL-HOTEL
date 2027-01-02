@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FISH_FAMILIES, FISH_TYPES } from './fish.ts';
 import { FOOD_TYPES } from './cooking.ts';
-import { BAIT_FAMILY, baitDishes, baitFamilyOf, baitFitsRanks, baitMinValue, baitOk, baitPool } from './fishBait.ts';
+import { RANK_WEIGHTS } from './config.ts';
+import { BAIT_FAMILY, baitDishes, baitFamilyOf, baitFitsRanks, baitMinValue, baitMult, baitOk, baitPool, baitPull } from './fishBait.ts';
+import { FISH_MARKET_RODS } from './balanceFishMarket.ts';
+import { ownedRod } from './gear.ts';
+import { RANKS } from './ranks.ts';
+import type { GearId, Rank } from './types.ts';
 import { newFishSession, rollCatch } from './fishing.ts';
 import { seededRng } from './rng.ts';
 import { newBodySession } from './realm/waterFish.ts';
@@ -71,5 +76,50 @@ describe('bait from the kitchen (GP3-9)', () => {
         expect(s && (pool as string[]).includes(s.catchId as string)).toBe(true);
       }
     }
+  });
+});
+
+describe('the fishmonger\'s bait is worth its gems', () => {
+  /** The chance of every rank for one cast. */
+  const chances = (gear: readonly GearId[], bait?: string): Record<Rank, number> => {
+    const mult = baitMult(ownedRod(gear)?.rankMultiplier ?? {}, baitPull(bait));
+    const w = RANKS.map((r) => RANK_WEIGHTS[r] * (mult[r] ?? 1));
+    const sum = w.reduce((a, b) => a + b, 0);
+    return Object.fromEntries(RANKS.map((r, i) => [r, w[i]! / sum])) as Record<Rank, number>;
+  };
+  const rarer = (gear: readonly GearId[], bait?: string): number => 1 - chances(gear, bait).common;
+
+  it('with the first rod a grub brings about 1.5 times and a shrimp about 2 times the rare or better fish of a bare hook', () => {
+    const bare = rarer(['basic_rod']);
+    expect(bare).toBeCloseTo(0.25, 5);
+    expect(rarer(['basic_rod'], 'bait_grub') / bare).toBeCloseTo(1.5, 1);
+    expect(rarer(['basic_rod'], 'bait_shrimp') / bare).toBeCloseTo(2, 1);
+  });
+
+  it('with every rod: no bait makes rare fish rarer, grub and shrimp bring more of them, and a rare fish is never commoner than a common one', () => {
+    for (const { name, gear } of FISH_MARKET_RODS) {
+      const bare = chances(gear);
+      expect(rarer(gear, 'bait_crumbs'), name).toBeGreaterThanOrEqual(rarer(gear) - 1e-9);
+      expect(rarer(gear, 'bait_grub'), name).toBeGreaterThan(rarer(gear) * 1.05);
+      expect(rarer(gear, 'bait_shrimp'), name).toBeGreaterThan(rarer(gear, 'bait_grub'));
+      expect(chances(gear, 'bait_shrimp').ultra_rare, name).toBeGreaterThan(bare.ultra_rare * 1.25);
+      for (const b of ['bait_crumbs', 'bait_grub', 'bait_shrimp']) expect(chances(gear, b).legendary, `${name} ${b}`).toBeGreaterThanOrEqual(bare.legendary - 1e-9);
+      for (const b of ['bait_crumbs', 'bait_grub', 'bait_shrimp']) expect(chances(gear, b).rare, `${name} ${b}`).toBeLessThanOrEqual(chances(gear, b).common + 1e-9);
+    }
+  });
+
+  it('the real casts, in the pond and in your own water, follow those chances', () => {
+    const n = 8000;
+    const pull = baitPull('bait_shrimp')!;
+    const body = { surface: 400, depth: 6, natural: true, region: 'meadow' } as const;
+    const share = (cast: (rng: () => number) => Rank): number => {
+      const rng = seededRng(11);
+      let hits = 0;
+      for (let i = 0; i < n; i++) if (cast(rng) !== 'common') hits++;
+      return hits / n;
+    };
+    expect(share((rng) => newFishSession(rng, ['basic_rod'], undefined, baitPool('any'), pull).rank)).toBeCloseTo(rarer(['basic_rod'], 'bait_shrimp'), 1);
+    const own = (p?: typeof pull) => share((rng) => newBodySession(body, rng, ['basic_rod'], undefined, [], undefined, null, p)!.rank);
+    expect(own(pull) / own()).toBeGreaterThan(1.6);
   });
 });
