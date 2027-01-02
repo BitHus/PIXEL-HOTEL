@@ -272,12 +272,13 @@ export function setupSquare3d(h: Square3dHooks) {
     const front = stallFront(id);
     if (!s || !front) return;
     const here = scene, route = me.c.route;
-    const active = () => here === scene && !h.panels.open;
+    // The bag is a drawer, so opening it leaves panels.open empty.
+    const active = () => here === scene && !h.panels.open && !h.ui.classList.contains('inv3d-on');
     const current = () => active() && route === me.c.route;
     const v = (await api.getSquare()).stalls.find((x) => x.id === id);
     if (seed && !current()) return;
     walkThen(front, () => {
-      if (seed && !active()) return;
+      if (!active()) return;
       me.c.face(YAW.up);
       stalls?.greet(id);
       if (!v?.open) return toast(`${s.sign}: ${s.seller.name} is still setting up. Opens soon.`);

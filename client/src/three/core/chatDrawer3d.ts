@@ -163,6 +163,12 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     return p;
   };
   for (const l of h.bus.lines) log.append(lineEl(l));
+  h.bus.onClear(() => {
+    log.replaceChildren();
+    input.value = '';
+    hint.hidden = true;
+    dot.hidden = true;
+  });
   // CH-1: an empty log says so (CSS :empty), and the sheet is only as tall as its lines (chatDrawer3d.css), never a big empty box.
   log.dataset.empty = 'No messages yet. Say hello!';
 
