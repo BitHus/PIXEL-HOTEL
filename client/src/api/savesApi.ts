@@ -47,18 +47,38 @@ const NOT_KEPT = 'Your current game could not be backed up (storage is full or b
  * Keeps the current game before a save tool replaces it: as the backup, or (when the backup is from a newer build) as a copy.
  * False = it could not be kept, so nothing may be replaced. With nothing stored yet there is nothing to lose.
  */
-function keepCurrent(h: LocalGameAPI, importing = false): boolean {
+function keepCurrent(h: LocalGameAPI, importing = false, storage = h.storage): boolean {
   const text = toSaveText(h.state, h.stamp());
   const backup = h.storage.get(SAVE_BACKUP_KEY);
   // replaceKeeping has already saved the device game unless it changed since its last write.
   const kept = importing && [beforeCloudText(h.storage), backup].some(old => old !== null && saveContent(old) === saveContent(text));
   const canReplace = !importing || backup === null;
-  if (kept || (canReplace && writeBackup(h.storage, text)) || keepCopy(h.storage, text, 'running') || h.storage.get(saveKey()) === null) {
+  if (kept || (canReplace && writeBackup(storage, text)) || keepCopy(storage, text, 'running') || h.storage.get(saveKey()) === null) {
     h.pendingBackup = null;
     return true;
   }
   h.reportSaveTrouble();
   return false;
+}
+
+function loadGame(h: LocalGameAPI, text: string, importing: boolean): SaveResult {
+  const r = readSave(text);
+  if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
+  if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
+  const pending = h.pendingBackup;
+  let kept = false;
+  if (!withImportCopies(h.storage, copies => {
+    kept = keepCurrent(h, importing, copies);
+    if (!kept) return false;
+    if (importing && r.dropped > 0 && !keepCopy(copies, text)) return false;
+    worldsApi.leaveWorld(h);
+    return h.commitStored(r.state);
+  })) {
+    h.pendingBackup = pending;
+    return { ok: false, message: kept ? NOT_WRITTEN : NOT_KEPT };
+  }
+  if (importing) h.runPaused = r.state.run !== null;
+  return { ok: true };
 }
 
 export const savesApi = {
@@ -68,23 +88,7 @@ export const savesApi = {
 
   importSave(h: LocalGameAPI, text: string): SaveResult {
     if (!h.ownsSave()) return { ok: false, message: OTHER_TAB_NOTICE };
-    const r = readSave(text);
-    if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
-    if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
-    const pending = h.pendingBackup;
-    let kept = false;
-    if (!withImportCopies(h.storage, () => {
-      kept = keepCurrent(h, true);
-      if (!kept) return false;
-      worldsApi.leaveWorld(h);
-      return h.commitStored(r.state);
-    })) {
-      h.pendingBackup = pending;
-      return { ok: false, message: kept ? NOT_WRITTEN : NOT_KEPT };
-    }
-    if (r.dropped > 0) keepCopy(h.storage, text);
-    h.runPaused = r.state.run !== null;
-    return { ok: true };
+    return loadGame(h, text, true);
   },
 
   hasBackup(h: LocalGameAPI): boolean {
@@ -95,17 +99,8 @@ export const savesApi = {
   restoreBackup(h: LocalGameAPI): SaveResult {
     if (!h.ownsSave()) return { ok: false, message: OTHER_TAB_NOTICE };
     const b = h.storage.get(SAVE_BACKUP_KEY);
-    const r = b !== null ? readSave(b) : null;
-    if (!r) return { ok: false, message: 'There is no backup yet.' };
-    if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
-    if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
-    if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
-    worldsApi.leaveWorld(h);
-    if (!h.commitStored(r.state)) {
-      h.storage.set(SAVE_BACKUP_KEY, b!); // the current game took its place just now: the backup must not be lost with a failed swap
-      return { ok: false, message: NOT_WRITTEN };
-    }
-    return { ok: true };
+    if (b === null) return { ok: false, message: 'There is no backup yet.' };
+    return loadGame(h, b, false);
   },
 
   newGame(h: LocalGameAPI): void {

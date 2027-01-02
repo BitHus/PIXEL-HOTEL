@@ -6,7 +6,7 @@
 // A brand-new device only gets the epoch. Dev only: ?restorearchive (dev server / local host, api/pageQuery.ts) puts the newest archive back.
 import { SAVE_BACKUP_KEY, SAVE_VERSION, WORLD_EPOCH, saveKey } from '@pixel-hotel/shared';
 import { CLOUD_DEVICE_KEY, CLOUD_ENDED_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_OWNER_KEY, CLOUD_SENT_KEY, CLOUD_SESSION_KEY } from './cloudSave.ts';
-import { recoveryKeys } from './safeLoad.ts';
+import { recoveryKeys, recoveryText } from './safeLoad.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
 /** The device's world epoch (a whole number as text). */
@@ -62,7 +62,7 @@ export function presentSaveKeys(storage: SaveStorage): Record<string, string> {
   const out: Record<string, string> = {};
   for (const k of saveKeysAll(key => storage.get(key))) {
     const t = storage.get(k);
-    if (t !== null) out[k] = t;
+    if (t !== null) out[k] = recoveryText(k, t);
   }
   return out;
 }

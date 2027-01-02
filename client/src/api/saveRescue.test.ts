@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createNewPlayer, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_PROOF_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
+import { presentSaveKeys } from './epoch.ts';
 import { backBeforeCloud, replaceKeeping } from './beforeCloud.ts';
 import { damagedKeys, keepCopy, laterPlay, laterPlayLoaded, recoveryKeys, replaceSave } from './safeLoad.ts';
 import { recipeViewer } from './recipeViewer.ts';
@@ -240,6 +241,68 @@ it.each(['pushIfAhead', 'syncNow'] as const)('a late %s of the old game does not
   await late;
   expect(w.puts).toBe(0);
   expect(cloud.lastSyncedAt()).toBe(1000);
+});
+
+it('cannot spend space freed by a larger recovery copy on a partial import', () => {
+  const current = game(10, { turnips: 10 });
+  const incoming = game(20, { turnips: 20, partial: true }) + ' '.repeat(2000);
+  const st = memoryStorage({ [saveKey()]: current });
+  recoveryKeys().forEach((key, i) => st.set(key, i === 0 ? '{' + ' '.repeat(current.length + incoming.length) : 'broken' + i));
+  const before = new Map(st.data);
+  const used = () => [...st.data].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const limit = used() + 500;
+  const write = st.set;
+  st.set = (key, value) => {
+    const old = st.get(key);
+    return used() + value.length + (old === null ? key.length : -old.length) <= limit && write(key, value);
+  };
+  expect(replaceSave(st, incoming)).toBe(false);
+  expect(st.data).toEqual(before);
+});
+
+it('a compressed staging copy remains readable when the final move is refused', () => {
+  const current = game(10, { turnips: 10 });
+  const st = memoryStorage({ [saveKey()]: current });
+  recoveryKeys().forEach(key => st.set(key, key));
+  const before = new Map(st.data);
+  const write = st.set;
+  st.set = (key, value) => key === saveKey() || value.length < current.length ? write(key, value) : false;
+  expect(replaceSave(st, game(20))).toBe(true);
+  expect(recoveryKeys().map(st.get)).toEqual(recoveryKeys().map(key => before.get(key)));
+  expect(Object.values(presentSaveKeys(st))).toContain(current);
+});
+
+const stops = ['file', 'running', 'backup'].flatMap(source => [false, true].map(packed => ({ source, packed })));
+it.each(stops)('$source keeps all originals when writes stop at any step (compressed=$packed)', ({ source, packed }) => {
+  const current = game(10, { turnips: 10 });
+  const incoming = game(20, { turnips: 20, partial: true });
+  const copies = recoveryKeys().map((key, i) => [key, game(30 + i, { turnips: 30 + i }) + ' '.repeat(5000)] as const);
+  for (let stop = 1; ; stop++) {
+    const st = memoryStorage({ [saveKey()]: current, [SAVE_BACKUP_KEY]: game(40, { turnips: 40 }), ...Object.fromEntries(copies) });
+    const { api } = LocalGameAPI.open(st, now);
+    const before = new Map(st.data);
+    const running = api.exportSave();
+    const write = st.set;
+    let writes = 0;
+    st.set = (key, value) => {
+      if (packed && key.startsWith(saveKey() + '.rescue') && !recoveryKeys().includes(key) && value.startsWith('{')) return false;
+      return ++writes < stop && write(key, value);
+    };
+    const ok = source === 'file' ? replaceSave(st, incoming)
+      : source === 'running' ? api.importSave(incoming).ok : api.restoreBackup().ok;
+    if (!ok) {
+      expect(st.data, `refused write ${stop}`).toEqual(before);
+      expect(api.exportSave()).toBe(running);
+    } else {
+      const { [saveKey()]: main, ...kept } = presentSaveKeys(st);
+      expect(main).not.toBe(before.get(saveKey()));
+      expect(Object.values(kept)).toContain(source === 'file' ? before.get(saveKey()) : running);
+    }
+    if (writes < stop) {
+      expect(ok).toBe(true);
+      break;
+    }
+  }
 });
 
 it('an import that does not fit leaves every copy as it was', () => {

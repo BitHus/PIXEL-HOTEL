@@ -5,6 +5,7 @@
 // - old versioned keys are removed only after the new save and the backup were written; the newest old one stays.
 
 import { CELLAR_REFUND_NOTE, readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, saveSummary, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import { gzipSync, gunzipSync, strFromU8, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { forgetCloudSync } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
 
@@ -40,7 +41,7 @@ export function damagedKeys(): string[] {
   return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
 }
 
-/** Only these five slots may be written. Epoch archives also collect old append-only copies. */
+/** Five rotating slots. Archives also collect legacy copies and unfinished import promotions. */
 export function recoveryKeys(get?: SaveStorage['get']): string[] {
   const keys = [...damagedKeys(), `${saveKey()}.rescue1`, `${saveKey()}.rescue2`];
   if (get) {
@@ -230,22 +231,75 @@ export function canUseBackup(storage: SaveStorage): boolean {
   return backup !== null && backup !== storage.get(saveKey()) && readSave(backup).ok;
 }
 
-/** Undo provisional copies on a failed import. Free space before restoring larger values. */
-export function withImportCopies(storage: SaveStorage, attempt: () => boolean): boolean {
-  const copies = [...recoveryKeys(), RECOVERY_ORDER, SAVE_BACKUP_KEY].map((key) => ({ key, was: storage.get(key) }));
-  if (attempt()) return true;
-  for (const { key, was } of copies) if (was === null) storage.remove(key);
-  for (const { key, was } of copies) if (was !== null && storage.get(key) !== was) storage.set(key, was);
-  return false;
+// A full ring may have room only for a compressed staging copy. If the final
+// move fails, the archive must still be able to read that extra rescue slot.
+const PACKED = 'ph-rescue-gzip:';
+export function recoveryText(key: string, value: string): string {
+  if (!key.startsWith(`${saveKey()}.rescue`) || !value.startsWith(PACKED)) return value;
+  try {
+    return strFromU8(gunzipSync(strToU8(value.slice(PACKED.length), true)));
+  } catch {
+    return value;
+  }
+}
+
+/** Stage copies in empty slots only. A failed import must never need a write to undo it. */
+export function withImportCopies(storage: SaveStorage, attempt: (copies: SaveStorage) => boolean): boolean {
+  const staged = new Map<string, string>();
+  let order: string | null = null;
+  const copies: SaveStorage = {
+    get(key) {
+      if (key === RECOVERY_ORDER && order !== null) return order;
+      const slot = staged.get(key);
+      if (!slot) return storage.get(key);
+      const text = storage.get(slot);
+      return text === null ? null : recoveryText(slot, text);
+    },
+    set(key, text) {
+      if (key === RECOVERY_ORDER) {
+        order = text;
+        return true;
+      }
+      if (staged.has(key)) return false;
+      let slot = key;
+      if (storage.get(key) !== null) {
+        let i = 3;
+        do { slot = `${saveKey()}.rescue${i++}`; } while (storage.get(slot) !== null);
+      }
+      if (!storage.set(slot, text)) {
+        if (slot === key) return false;
+        const packed = PACKED + strFromU8(gzipSync(strToU8(text)), true);
+        if (packed.length >= text.length || !storage.set(slot, packed)) return false;
+      }
+      staged.set(key, slot);
+      return copies.get(key) === text;
+    },
+    remove() { throw new Error('Cannot remove copies during import'); },
+  };
+  const original = storage.get(saveKey());
+  const ok = attempt(copies);
+  // Another tab can take ownership just after the main write. Keep the staged games then.
+  if (!ok && storage.get(saveKey()) !== original) return false;
+  // Work backwards so a refused promotion never leaves a gap in the rescue keys.
+  for (const [key, slot] of [...staged].reverse()) {
+    if (ok) {
+      if (key === slot) continue;
+      const text = copies.get(key);
+      if (text === null || !storage.set(key, text) || storage.get(key) !== text) return true;
+    }
+    storage.remove(slot);
+  }
+  if (ok && order !== null) storage.set(RECOVERY_ORDER, order);
+  return ok;
 }
 
 /** Makes `text` the current save, after the current one was copied away. */
 export function replaceSave(storage: SaveStorage, text: string): boolean {
   const current = storage.get(saveKey()) ?? olderSaves(storage)[0]?.text ?? null;
   const r = readSave(text);
-  if (!withImportCopies(storage, () =>
-    (current === null || keepCopy(storage, current)) &&
-    (!r.ok || !r.dropped || keepCopy(storage, text)) &&
+  if (!withImportCopies(storage, copies =>
+    (current === null || keepCopy(copies, current)) &&
+    (!r.ok || !r.dropped || keepCopy(copies, text)) &&
     storage.set(saveKey(), text))) return false;
   forgetCloudSync(storage); // not the game that was synced: the cloud save is only replaced after a question
   return true;
